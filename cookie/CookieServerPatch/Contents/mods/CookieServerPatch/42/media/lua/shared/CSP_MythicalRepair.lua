@@ -161,9 +161,27 @@ local function alignWeapon(it, maxC, oneIn)
     return changed
 end
 
+-- syncItemFields reads the player's square field; while it is nil (the first
+-- minutes after login) the game logs a NullPointerException and sends nothing.
+-- getSquare() may answer from another field, isExistInTheWorld() reads this
+-- one. Changes made before the player is on the map are synced once it is.
+local unsynced = {}   -- username -> true
+
+local function onMap(p)
+    local ok, v = pcall(function() return p:isExistInTheWorld() end)
+    if ok then return v == true end
+    return p:getSquare() ~= nil
+end
+
 MI.fixGear = function(p, cfg, sync)
     local inv = p:getInventory()
     if not inv then return end
+    local name, canSync, resync, held = nil, false, false, false
+    if sync then
+        name = p:getUsername()
+        canSync = onMap(p)
+        resync = canSync and name ~= nil and unsynced[name] == true
+    end
     local maxC, oneIn = target()
     local treeDamage = MI.axeTreeDamage()
     local items = inv:getAllEvalRecurse(function(it) return MI.isMythicalType(it:getFullType()) end, ArrayList.new())
@@ -189,7 +207,16 @@ MI.fixGear = function(p, cfg, sync)
             it:setTreeDamage(treeDamage)
             changed = true
         end
-        if changed and sync and it.syncItemFields then pcall(it.syncItemFields, it) end
+        if (changed or resync) and canSync and it.syncItemFields then pcall(it.syncItemFields, it) end
+        if changed and sync and not canSync then held = true end
+    end
+    if name then
+        if canSync then
+            if resync then print(TAG .. ": synced held items once the player was on the map") end
+            unsynced[name] = nil
+        elseif held then
+            unsynced[name] = true
+        end
     end
 end
 
