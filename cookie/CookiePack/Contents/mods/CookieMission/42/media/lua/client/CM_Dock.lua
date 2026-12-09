@@ -74,10 +74,10 @@ local function setVis(el, v)
     pcall(function() el:setVisible(v) end)
 end
 
--- click a hidden element the way its own mouse handlers expect
-local function pokeElement(el)
-    if not el then return end
-    if el.forceClick then
+-- click an element the way its own mouse handlers expect
+local function clickElement(el)
+    -- vanilla forceClick needs an onclick; buttons that only override the mouse handlers go further down
+    if el.forceClick and (el.onclick or not ISButton or el.forceClick ~= ISButton.forceClick) then
         local ok = pcall(el.forceClick, el)
         if ok then return end
     end
@@ -88,6 +88,15 @@ local function pokeElement(el)
     local w, h = el.width or 10, el.height or 10
     pcall(function() el:onMouseDown(w / 2, h / 2) end)
     pcall(function() el:onMouseUp(w / 2, h / 2) end)
+end
+
+-- ISButton ignores clicks while hidden: show a button the dock hid, for the call only
+local function pokeElement(el)
+    if not el then return end
+    local ours = CMDock.hidden[el] and not visible(el)
+    if ours then setVis(el, true) end
+    clickElement(el)
+    if ours then setVis(el, false) end
 end
 
 local function sidebar()
