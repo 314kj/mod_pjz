@@ -363,5 +363,9 @@
     "UI_CookieSlicer_Pace_bands": "Zombie updates per second: near %1 | on screen %2 | off screen %3 (zombies loaded %4)",
     "UI_CookieSlicer_Pace_crowd": " | more than 300: off screen 1 in 15",
     "UI_CookieSlicer_Pace_probe": "Test handler ran on %1 of the updates (should be about %2)",
-    "UI_CookieSlicer_Pace_wait": "Counting the zombies around... (needs zombies near you)"
+    "UI_CookieSlicer_Pace_wait": "Counting the zombies around... (needs zombies near you)",
+    "UI_CookieSlicer_Pace_idle": "Waiting: the game runs fine (frame %1 ms), every handler runs every frame. Pacing starts by itself if it gets slow.",
+    "UI_CookieSlicer_Pace_active": "Pacing now: the game is slow (frame %1 ms).",
+    "UI_CookieSlicer_Pace_saved": "Saved about %1 ms of mod work each second.",
+    "UI_CookieSlicer_Pace_dead": "%1 handler(s) raised an error and went back to normal."
 }

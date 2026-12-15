@@ -363,5 +363,9 @@
     "UI_CookieSlicer_Pace_bands": "อัปเดตผีต่อวินาที: ใกล้ %1 | บนจอ %2 | นอกจอ %3 (ผีที่โหลด %4)",
     "UI_CookieSlicer_Pace_crowd": " | เกิน 300 ตัว: นอกจอ 1 ใน 15",
     "UI_CookieSlicer_Pace_probe": "handler ทดสอบทำงาน %1 ของการอัปเดต (ควรใกล้ %2)",
-    "UI_CookieSlicer_Pace_wait": "กำลังนับผีรอบตัว... (ต้องมีผีอยู่ใกล้ๆ)"
+    "UI_CookieSlicer_Pace_wait": "กำลังนับผีรอบตัว... (ต้องมีผีอยู่ใกล้ๆ)",
+    "UI_CookieSlicer_Pace_idle": "รอ: เกมยังลื่นอยู่ (เฟรม %1 ms) ทุก handler ทำงานทุกเฟรม ถ้าเริ่มช้าจะหน่วงให้เอง",
+    "UI_CookieSlicer_Pace_active": "กำลังหน่วง: เกมช้า (เฟรม %1 ms)",
+    "UI_CookieSlicer_Pace_saved": "ประหยัดงานม็อดได้ประมาณ %1 ms ต่อวินาที",
+    "UI_CookieSlicer_Pace_dead": "%1 handler เกิด error และกลับไปทำงานปกติแล้ว"
 }
