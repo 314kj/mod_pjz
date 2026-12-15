@@ -1130,6 +1130,19 @@ function CookieSlicerWindow:drawPace(cx, y, cw)
     end
     y = self:para(T("Pace_list", tostring(#paced), tostring(listed)) .. (#paced > 0 and (" | " .. table.concat(paced, " | ")) or ""),
         cx + 4, y, cw - 8, C.soft, F.small) + 2
+    if P.on then
+        local saved, dead = 0, 0
+        for _, rec in ipairs(P.paced) do
+            if not rec.entry.quiet then
+                saved = saved + (rec.saved or 0)
+                if rec.dead then dead = dead + 1 end
+            end
+        end
+        local st = T(P.active and "Pace_active" or "Pace_idle", tostring(round(P.frameMs)))
+        if P.active and #paced > 0 then st = st .. " " .. T("Pace_saved", tostring(round(saved))) end
+        if dead > 0 then st = st .. " " .. T("Pace_dead", tostring(dead)) end
+        y = self:para(st, cx + 4, y, cw - 8, C.soft, F.small) + 2
+    end
     local r, last = P.rate, P.probe.last
     local total = r.near + r.seen + r.unseen + r.crowd
     if not P.on then

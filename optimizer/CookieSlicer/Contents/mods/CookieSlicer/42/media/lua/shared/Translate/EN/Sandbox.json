@@ -1,5 +1,7 @@
 {
     "Sandbox_CookieSlicer": "Cookie Slicer",
+    "Sandbox_CookieSlicer_PaceOnlyWhenSlow": "Pace only when the game is slow",
+    "Sandbox_CookieSlicer_PaceOnlyWhenSlow_tooltip": "Pacing of the listed handlers starts only when a player's game gets slow (under about 36 fps) and stops when it runs well again (over about 50 fps), so a PC that is fine sees every mod work exactly as before. Off: always paced. Takes effect within a second, no restart.",
     "Sandbox_CookieSlicer_PaceModHandlers": "Pace listed mod handlers",
     "Sandbox_CookieSlicer_PaceModHandlers_tooltip": "In players' games, the mod handlers on Cookie Slicer's list (work a mod does for each zombie, or every frame) run less often for zombies far from players and off screen. Zombies move and look the same. Off: every handler runs every frame. Takes effect within a second, no restart."
 }

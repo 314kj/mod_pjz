@@ -27,6 +27,14 @@
 -- per call either. When the mod updates, its line moves and the entry simply stops
 -- matching (the log at game start says which entries matched): read it again.
 --
+-- Only when needed (governor): pacing is idle while the game runs well. It starts when the
+-- smoothed frame time goes over SLOW_MS (about 36 fps) and stops under FAST_MS (about
+-- 50 fps), so a PC that is fine sees every mod run exactly as before. Sandbox
+-- "only when slow" off = always paced.
+-- Brake: if a paced handler raises an error even once, it is handed back to the game as it
+-- was (never paced again in this game) and the error goes on to the game's log as usual.
+-- Cost: 1 call in SAMPLE of a paced handler is timed; the page shows what pacing saved.
+--
 -- Off for everyone: sandbox Cookie Slicer > Pace listed mod handlers. Off in this game
 -- only (admins, to measure with / without, back on at the next start): the switch on
 -- the Speed Slicer page, which also shows how many zombie updates fall in each band.
@@ -48,6 +56,10 @@ local EVERY_UNSEEN = 7
 local EVERY_CROWD = 15
 local CROWD = 300         -- zombies loaded in this game
 local TICK_MS = 100       -- OnTick entries without ms
+local SLOW_MS = 28        -- smoothed frame time above this: pace (about 36 fps)
+local FAST_MS = 20        -- below this: stop pacing (about 50 fps)
+local HOLD_MS = 5000      -- once started, pace at least this long (no flapping)
+local SAMPLE = 16         -- time 1 call in this many
 
 -- { ev = "OnZombieUpdate", mod = "<mod folder>", file = "<end of the path>", line = <n>, why = "<what it does>" }
 -- { ev = "OnTick", mod = "<mod folder>", file = "<end of the path>", line = <n>, ms = <n>, why = "<what it does>" }
@@ -110,7 +122,11 @@ end
 local P = {
     LIST = LIST, NEAR = NEAR, EVERY_SEEN = EVERY_SEEN, EVERY_UNSEEN = EVERY_UNSEEN,
     EVERY_CROWD = EVERY_CROWD, CROWD = CROWD,
-    on = true,            -- sandboxOn and not adminOff
+    on = true,            -- sandboxOn and not adminOff (the switch)
+    active = false,       -- on and the governor says the game needs it (what handlers see)
+    onlySlow = true,      -- SandboxVars.CookieSlicer.PaceOnlyWhenSlow
+    frameMs = 0,          -- smoothed frame time
+    SLOW_MS = SLOW_MS, FAST_MS = FAST_MS,
     sandboxOn = true,     -- SandboxVars.CookieSlicer.PaceModHandlers
     adminOff = false,     -- the switch on the Speed Slicer page (this game only)
     paced = {},           -- one record per handler that matched an entry
@@ -126,7 +142,8 @@ function P.addEntry(e)
     return e
 end
 
-local on = true
+local on = false     -- handlers read this: switch on and the governor active
+local always = true    -- switch on (the probe is paced whenever the switch is on)
 local frame = 0
 local nPlayers, px, py = 0, {}, {}
 local NEAR2 = NEAR * NEAR
@@ -168,10 +185,33 @@ local function profiled(w, fn)
     if CP and CP.alias then CP.alias[w] = { fn = fn, tag = "paced" } end
 end
 
+-- Runs fn once. Until the handler has failed it is called inside pcall: on the first
+-- error it is no longer paced, and the error goes on to the game exactly as before.
+local function guarded(rec, fn, ...)
+    if rec.dead then return fn(...) end
+    local n = rec.runs
+    if n % SAMPLE == 0 then
+        local t0 = getTimestampMs()
+        local ok, err = pcall(fn, ...)
+        rec.sampMs = rec.sampMs + (getTimestampMs() - t0)
+        rec.samples = rec.samples + 1
+        if not ok then rec.dead = true; rec.err = tostring(err) end
+        if ok then return end
+    else
+        local ok, err = pcall(fn, ...)
+        if ok then return end
+        rec.dead = true
+        rec.err = tostring(err)
+    end
+    print(TAG .. ": " .. tostring(rec.entry.mod) .. " " .. tostring(rec.entry.file) .. ":"
+        .. tostring(rec.entry.line or "*") .. " raised an error, not paced any more in this game")
+    error(rec.err, 0)
+end
+
 local function paceZombie(rec, fn)
     local k = rec.k
     return function(z, ...)
-        if on and z then
+        if z and not rec.dead and (rec.entry.always and always or on) then
             local every, base = bandOf(z)
             if every > 1 and (base + k) % every ~= 0 then
                 rec.skips = rec.skips + 1
@@ -179,7 +219,7 @@ local function paceZombie(rec, fn)
             end
         end
         rec.runs = rec.runs + 1
-        return fn(z, ...)
+        return guarded(rec, fn, z, ...)
     end
 end
 
@@ -187,7 +227,7 @@ local function paceTick(rec, fn)
     local ms = tonumber(rec.entry.ms) or TICK_MS
     local last = nil
     return function(...)
-        if on then
+        if on and not rec.dead then
             local now = getTimestampMs()
             if last and now >= last and now - last < ms then
                 rec.skips = rec.skips + 1
@@ -196,7 +236,7 @@ local function paceTick(rec, fn)
             last = now
         end
         rec.runs = rec.runs + 1
-        return fn(...)
+        return guarded(rec, fn, ...)
     end
 end
 
@@ -210,7 +250,8 @@ local function patch(evName, ev, make)
         if not w then
             local e = entryFor(evName, fn)
             if not e then return innerAdd(fn, ...) end
-            local rec = { entry = e, ev = evName, k = #P.paced, runs = 0, skips = 0 }
+            local rec = { entry = e, ev = evName, k = #P.paced, runs = 0, skips = 0,
+                sampMs = 0, samples = 0, saved = 0, savedTotal = 0, skips0 = 0 }
             w = make(rec, fn)
             P.paced[#P.paced + 1] = rec
             wrapped[fn] = w
@@ -242,15 +283,55 @@ local function readSandbox()
     return true
 end
 
+local function readOnlySlow()
+    local sv = SandboxVars and SandboxVars.CookieSlicer
+    local v = sv and sv.PaceOnlyWhenSlow
+    if type(v) == "boolean" then return v end
+    return true
+end
+
+-- The governor: the smoothed frame time decides whether pacing is on. A frame longer than
+-- 1 s (loading, pause, alt-tab) says nothing about the load and is not counted.
+local govSince = 0
+local lastFrameAt = nil
+local function govern(now)
+    if lastFrameAt and now >= lastFrameAt then
+        local dt = now - lastFrameAt
+        if dt <= 1000 then
+            P.frameMs = P.frameMs == 0 and dt or (P.frameMs * 0.95 + dt * 0.05)
+        end
+    end
+    lastFrameAt = now
+    local want = P.active
+    if not P.onlySlow then
+        want = true
+    elseif not P.active and P.frameMs > SLOW_MS then
+        want = true
+    elseif P.active and P.frameMs < FAST_MS and (now - govSince >= HOLD_MS or now < govSince) then
+        want = false
+    end
+    if want ~= P.active then
+        P.active = want
+        govSince = now
+        print(TAG .. ": " .. (want and "started" or "stopped") .. " (frame " .. math.floor(P.frameMs * 10 + 0.5) / 10 .. " ms)")
+    end
+end
+
 local function refresh()
     P.sandboxOn = readSandbox()
-    on = P.sandboxOn and not P.adminOff
-    P.on = on
+    P.onlySlow = readOnlySlow()
+    P.on = P.sandboxOn and not P.adminOff
+    always = P.on
+    if not P.on then P.active = false end
+    on = P.on and P.active
 end
 
 local secondAt = 0
 local function onTick()
     frame = frame + 1
+    local nowMs = getTimestampMs()
+    if P.on then govern(nowMs) end
+    on = P.on and P.active
     local n = 0
     local count = getNumActivePlayers and getNumActivePlayers() or 1
     for i = 0, count - 1 do
@@ -272,6 +353,13 @@ local function onTick()
         r.near, r.seen, r.unseen, r.crowd = b.near, b.seen, b.unseen, b.crowd
         b.near, b.seen, b.unseen, b.crowd = 0, 0, 0, 0
         refresh()
+        for _, rec in ipairs(P.paced) do
+            local d = rec.skips - rec.skips0
+            rec.skips0 = rec.skips
+            if d < 0 then d = 0 end
+            rec.saved = rec.samples > 0 and (rec.sampMs / rec.samples) * d or 0
+            rec.savedTotal = rec.savedTotal + rec.saved
+        end
         P.probeTick(now)
     end
 end
@@ -311,7 +399,7 @@ end
 -- few seconds after, so the page can show that pacing works on the zombies around.
 local probeRec = nil
 local function probe(z) end
-P.addEntry({ ev = "OnZombieUpdate", fn = probe, mod = "CookieSlicer", file = "probe", quiet = true })
+P.addEntry({ ev = "OnZombieUpdate", fn = probe, mod = "CookieSlicer", file = "probe", quiet = true, always = true })
 P.probe = { added = false, wantAt = 0 }
 
 function P.wantProbe()
