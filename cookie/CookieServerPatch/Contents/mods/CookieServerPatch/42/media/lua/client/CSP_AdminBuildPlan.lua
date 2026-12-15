@@ -684,7 +684,7 @@ function BP.addBuildingCraft(cat)
         if type(i) == "number" and type(tab) == "table" and type(tab.subBuildData) == "table" then tabs[#tabs + 1] = i end
     end
     if #tabs == 0 then return end
-    table.sort(tabs)
+    table.sort(tabs, function(a, b) return a < b end)   -- explicit comparator: a bare table.sort(x) can pick up a stale 1.0 as its comparator on 42.23
     local root = BP.node(cat, "bc", "Building Craft", nil)
     for t = 1, #tabs do
         local i = tabs[t]
