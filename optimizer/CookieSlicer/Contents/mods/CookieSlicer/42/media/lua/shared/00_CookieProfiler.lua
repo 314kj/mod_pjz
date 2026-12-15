@@ -38,6 +38,29 @@ local MINUTES = "CookieProfile_" .. SIDE .. "_minutes.txt"
 local OWNER = "CookieSlicer"
 local TAG = (OWNER == "CookieSlicer" and "[CookieSlicer]" or "[CookieServerPatch]") .. " profiler"
 
+-- The window's switch (Speed Slicer page, admins) writes this file: "once" = measure the
+-- next start only (the file is set to "off" as soon as it has been read), "on" = every
+-- start until it is switched off. Same measuring as the flag file above.
+local MEASURE = "CookieSlicer_measure_" .. SIDE .. ".txt"
+
+local function measureOn()
+    if not getFileReader then return false end
+    local ok, r = pcall(getFileReader, MEASURE, false)
+    if not ok or not r then return false end
+    local okL, line = pcall(function() return r:readLine() end)
+    pcall(function() r:close() end)
+    line = okL and line and string.lower(string.gsub(tostring(line), "%s", "")) or ""
+    if line == "once" then
+        local okW, w = pcall(getFileWriter, MEASURE, true, false)
+        if okW and w then
+            w:writeln("off")
+            w:close()
+        end
+        return true
+    end
+    return line == "on"
+end
+
 local function flagOn()
     if not getFileReader then return false end
     local ok, r = pcall(getFileReader, FLAG, false)
@@ -45,7 +68,7 @@ local function flagOn()
         pcall(function() r:close() end)
         return true
     end
-    return false
+    return measureOn()
 end
 
 if not Events or not getTimestampMs or not flagOn() then
