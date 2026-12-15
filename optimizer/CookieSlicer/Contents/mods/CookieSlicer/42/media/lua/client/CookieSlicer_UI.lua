@@ -1130,6 +1130,7 @@ function CookieSlicerWindow:drawPace(cx, y, cw)
     end
     y = self:para(T("Pace_list", tostring(#paced), tostring(listed)) .. (#paced > 0 and (" | " .. table.concat(paced, " | ")) or ""),
         cx + 4, y, cw - 8, C.soft, F.small) + 2
+    y = self:drawMeasure(cx, y, cw)
     if P.on then
         local saved, dead = 0, 0
         for _, rec in ipairs(P.paced) do
@@ -1158,6 +1159,80 @@ function CookieSlicerWindow:drawPace(cx, y, cw)
         y = self:para(T("Pace_wait"), cx + 4, y, cw - 8, C.dim, F.small) + 2
     end
     return y + gap - 2
+end
+
+-- Cookie Profiler (shared/00_CookieProfiler.lua) from the window: one switch writes the
+-- file the profiler reads at the next start, the page then lists the heaviest handlers
+-- from the report it wrote. Admins only (the Pace block is).
+local MEASURE_FILE = "CookieSlicer_measure_client.txt"
+local REPORT_FILE = "CookieProfile_client_report.txt"
+
+local function readFirstLine(name)
+    if not getFileReader then return nil end
+    local ok, r = pcall(getFileReader, name, false)
+    if not ok or not r then return nil end
+    local okL, line = pcall(function() return r:readLine() end)
+    pcall(function() r:close() end)
+    return okL and line and tostring(line) or nil
+end
+
+-- the first rows of "Top functions" in the report: share of the main thread, mod, file:line
+local function heavyRows(n)
+    if not getFileReader then return nil end
+    local ok, r = pcall(getFileReader, REPORT_FILE, false)
+    if not ok or not r then return nil end
+    local rows, inTop, skip = {}, false, 0
+    for _ = 1, 400 do
+        local okL, line = pcall(function() return r:readLine() end)
+        if not okL or not line then break end
+        line = tostring(line)
+        if string.sub(line, 1, 16) == "== Top functions" then
+            inTop, skip = true, 1
+        elseif inTop and skip > 0 then
+            skip = skip - 1
+        elseif inTop then
+            if line == "" or string.sub(line, 1, 3) == "== " then break end
+            line = string.gsub(line, "%s+", " ")
+            rows[#rows + 1] = line
+            if #rows >= n then break end
+        end
+    end
+    pcall(function() r:close() end)
+    return rows
+end
+
+function CookieSlicerWindow:drawMeasure(cx, y, cw)
+    local F = self.F
+    -- the files are read again every 2 s at most (this is drawn every frame)
+    local now = getTimestampMs()
+    local m = CookieSlicerWindow.measureCache
+    if not m or now - m.at > 2000 or now < m.at then
+        local want = string.lower(string.gsub(readFirstLine(MEASURE_FILE) or "", "%s", ""))
+        m = { at = now, on = want == "once" or want == "on", rows = heavyRows(6) }
+        CookieSlicerWindow.measureCache = m
+    end
+    local on = m.on
+    y = self:switchRow(cx, y, cw, T("Measure_switch"), on, CookieSlicerWindow.onMeasure, not on)
+    y = self:para(T(on and "Measure_next" or "Measure_note"), cx + 4, y + 2, cw - 8, C.dim, F.small) + 2
+    local rows = m.rows
+    if rows and #rows > 0 then
+        y = self:para(T("Measure_last"), cx + 4, y, cw - 8, C.soft, F.small) + 2
+        for _, line in ipairs(rows) do
+            y = self:para(line, cx + 8, y, cw - 12, C.soft, F.small) + 1
+        end
+        y = y + 2
+    end
+    return y
+end
+
+function CookieSlicerWindow:onMeasure(on)
+    if not getFileWriter then return end
+    local ok, w = pcall(getFileWriter, MEASURE_FILE, true, false)
+    if ok and w then
+        w:writeln(on and "once" or "off")
+        w:close()
+    end
+    CookieSlicerWindow.measureCache = nil
 end
 
 function CookieSlicerWindow:drawSpeed(cx, y, cw, labelW)

@@ -367,5 +367,9 @@
     "UI_CookieSlicer_Pace_idle": "Waiting: the game runs fine (frame %1 ms), every handler runs every frame. Pacing starts by itself if it gets slow.",
     "UI_CookieSlicer_Pace_active": "Pacing now: the game is slow (frame %1 ms).",
     "UI_CookieSlicer_Pace_saved": "Saved about %1 ms of mod work each second.",
-    "UI_CookieSlicer_Pace_dead": "%1 handler(s) raised an error and went back to normal."
+    "UI_CookieSlicer_Pace_dead": "%1 handler(s) raised an error and went back to normal.",
+    "UI_CookieSlicer_Measure_switch": "Measure mods' Lua at the next start (admin)",
+    "UI_CookieSlicer_Measure_note": "Switch on, then restart the game once and play a while (driving shows the most). The game measures every mod's Lua for that one start only, and the heaviest ones are listed here afterwards.",
+    "UI_CookieSlicer_Measure_next": "Measuring at the next start (one start only). Restart the game, play 10 minutes or more, then open this page.",
+    "UI_CookieSlicer_Measure_last": "Heaviest mod functions in the last measured start (share of the main thread, calls per second, mod, file:line):"
 }
