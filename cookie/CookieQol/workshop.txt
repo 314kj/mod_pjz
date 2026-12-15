@@ -1,0 +1,6 @@
+version=1
+id=
+title=Cookie QoL
+description=CookieCheetah License
+tags=Interface;Multiplayer
+visibility=public

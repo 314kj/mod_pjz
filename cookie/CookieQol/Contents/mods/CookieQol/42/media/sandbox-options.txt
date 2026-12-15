@@ -1,0 +1,103 @@
+VERSION = 1,
+
+option CookieQol.WoodDropPlanks
+{
+    type = boolean, default = true,
+    page = CookieQol, translation = CookieQol_WoodDropPlanks,
+}
+
+option CookieQol.WoodSawSpeed
+{
+    type = enum, numValues = 3, default = 1,
+    page = CookieQol, translation = CookieQol_WoodSawSpeed, valueTranslation = CookieQol_Speed,
+}
+
+option CookieQol.WoodPlankWeight
+{
+    type = enum, numValues = 4, default = 1,
+    page = CookieQol, translation = CookieQol_WoodPlankWeight, valueTranslation = CookieQol_Weight,
+}
+
+option CookieQol.WoodLogWeight
+{
+    type = enum, numValues = 4, default = 1,
+    page = CookieQol, translation = CookieQol_WoodLogWeight, valueTranslation = CookieQol_Weight,
+}
+
+option CookieQol.WoodBranchWeight
+{
+    type = enum, numValues = 4, default = 1,
+    page = CookieQol, translation = CookieQol_WoodBranchWeight, valueTranslation = CookieQol_Weight,
+}
+
+option CookieQol.EngineWeldOutput
+{
+    type = integer, min = 1, max = 40, default = 20,
+    page = CookieQolEngine, translation = CookieQol_EngineWeldOutput,
+}
+
+option CookieQol.EngineWeldTime
+{
+    type = integer, min = 20, max = 2000, default = 500,
+    page = CookieQolEngine, translation = CookieQol_EngineWeldTime,
+}
+
+option CookieQol.EngineWeldLevel
+{
+    type = integer, min = 0, max = 10, default = 2,
+    page = CookieQolEngine, translation = CookieQol_EngineWeldLevel,
+}
+
+option CookieQol.EngineMechOutput
+{
+    type = integer, min = 1, max = 40, default = 20,
+    page = CookieQolEngine, translation = CookieQol_EngineMechOutput,
+}
+
+option CookieQol.EngineMechTime
+{
+    type = integer, min = 20, max = 2000, default = 500,
+    page = CookieQolEngine, translation = CookieQol_EngineMechTime,
+}
+
+option CookieQol.EngineMechLevel
+{
+    type = integer, min = 0, max = 10, default = 2,
+    page = CookieQolEngine, translation = CookieQol_EngineMechLevel,
+}
+
+option CookieQol.EngineElecOutput
+{
+    type = integer, min = 1, max = 40, default = 20,
+    page = CookieQolEngine, translation = CookieQol_EngineElecOutput,
+}
+
+option CookieQol.EngineElecTime
+{
+    type = integer, min = 20, max = 2000, default = 500,
+    page = CookieQolEngine, translation = CookieQol_EngineElecTime,
+}
+
+option CookieQol.EngineElecLevel
+{
+    type = integer, min = 0, max = 10, default = 2,
+    page = CookieQolEngine, translation = CookieQol_EngineElecLevel,
+}
+
+option CookieQol.EngineSmithOutput
+{
+    type = integer, min = 1, max = 40, default = 20,
+    page = CookieQolEngine, translation = CookieQol_EngineSmithOutput,
+}
+
+option CookieQol.EngineSmithTime
+{
+    type = integer, min = 20, max = 2000, default = 500,
+    page = CookieQolEngine, translation = CookieQol_EngineSmithTime,
+}
+
+option CookieQol.EngineSmithLevel
+{
+    type = integer, min = 0, max = 10, default = 2,
+    page = CookieQolEngine, translation = CookieQol_EngineSmithLevel,
+}

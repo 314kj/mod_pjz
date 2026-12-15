@@ -1,0 +1,8 @@
+name=Cookie QoL - Saw All and Engine Parts
+id=CookieQol
+author=lookchinnoi (AKA)
+description=CookieCheetah quality-of-life crafting: saw a whole pile of logs or large branches in one click (planks drop at your feet), lighter wood and faster sawing and chopping by sandbox, and four ways to craft spare engine parts (welding, mechanics, electrical, blacksmithing) with tunable output, time and skill.
+poster=poster.png
+icon=icon.png
+versionMin=42.13.0
+modversion=0.1.0

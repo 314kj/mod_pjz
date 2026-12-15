@@ -1,0 +1,131 @@
+module Base
+{
+    /* ---- Wood: own saw recipes so planks can drop at the feet ---- */
+
+    craftRecipe CQSawLog
+    {
+        timedAction = SawLogs,
+        time = 230,
+        OnCreate = RecipeCodeOnCreate.CQPlanksToFloor,
+        Tags = InHandCraft;CanBeDoneFromFloor,
+        category = Carpentry,
+        xpAward = Woodwork:5,
+        inputs
+        {
+            item 1 [Base.Log] flags[Prop2],
+            item 1 tags[base:saw] mode:keep flags[MayDegradeLight;Prop1],
+        }
+        outputs
+        {
+            item 3 Base.Plank,
+        }
+    }
+
+    craftRecipe CQSawBranch
+    {
+        timedAction = SawLogs,
+        time = 160,
+        OnCreate = RecipeCodeOnCreate.CQPlanksToFloor,
+        Tags = InHandCraft;CanBeDoneFromFloor,
+        category = Carpentry,
+        xpAward = Woodwork:5,
+        inputs
+        {
+            item 1 [Base.LargeBranch] flags[Prop2;InheritCondition],
+            item 1 tags[base:saw;base:crudesaw] mode:keep flags[MayDegradeLight;Prop1],
+        }
+        outputs
+        {
+            item 1 Base.Plank,
+        }
+    }
+
+    /* ---- Engine parts: four routes, same result ---- */
+
+    craftRecipe CQEngineWeld
+    {
+        timedAction = Welding,
+        time = 500,
+        Tags = InHandCraft;Welding,
+        category = Repair,
+        SkillRequired = MetalWelding:2,
+        xpAward = MetalWelding:10,
+        inputs
+        {
+            item 1 tags[base:hammer] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:weldingmask] mode:keep,
+            item 4 [Base.BlowTorch],
+            item 2 [Base.WeldingRods],
+            item 4 [Base.ScrapMetal;Base.UnusableMetal],
+            item 4 [Base.Screws],
+        }
+        outputs
+        {
+            item 20 Base.EngineParts,
+        }
+    }
+
+    craftRecipe CQEngineMech
+    {
+        timedAction = Making,
+        time = 500,
+        Tags = InHandCraft,
+        category = Repair,
+        SkillRequired = Mechanics:2,
+        xpAward = Mechanics:10,
+        inputs
+        {
+            item 1 tags[base:hammer] mode:keep flags[MayDegradeVeryLight],
+            item 1 tags[base:wrench] mode:keep flags[MayDegradeLight],
+            item 1 [Base.DuctTape],
+            item 4 [Base.ScrapMetal;Base.UnusableMetal],
+            item 6 [Base.Screws],
+        }
+        outputs
+        {
+            item 20 Base.EngineParts,
+        }
+    }
+
+    craftRecipe CQEngineElec
+    {
+        timedAction = MakingElectrical,
+        time = 500,
+        Tags = InHandCraft;Electrical,
+        category = Repair,
+        SkillRequired = Electricity:2,
+        xpAward = Electricity:10,
+        inputs
+        {
+            item 1 tags[base:screwdriver] mode:keep,
+            item 4 [Base.ElectronicsScrap],
+            item 2 [Base.ElectricWire],
+            item 4 [Base.ScrapMetal;Base.UnusableMetal],
+            item 4 [Base.Screws],
+        }
+        outputs
+        {
+            item 20 Base.EngineParts,
+        }
+    }
+
+    craftRecipe CQEngineSmith
+    {
+        timedAction = Making,
+        time = 500,
+        Tags = InHandCraft,
+        category = Repair,
+        SkillRequired = Blacksmith:2,
+        xpAward = Blacksmith:10,
+        inputs
+        {
+            item 1 tags[base:hammer] mode:keep flags[MayDegradeVeryLight],
+            item 6 [Base.ScrapMetal;Base.UnusableMetal],
+            item 4 [Base.Screws],
+        }
+        outputs
+        {
+            item 20 Base.EngineParts,
+        }
+    }
+}
