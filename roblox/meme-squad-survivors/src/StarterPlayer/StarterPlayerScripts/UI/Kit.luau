@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Sounds = require(script.Parent.Sounds)
 
 local Kit = {}
 
@@ -113,7 +114,7 @@ function Kit.panel(parent, size, pos, title, opts)
 		Kit.star(rib, UDim2.new(1, 6, 0.5, 0), 22, Kit.C.gold)
 	end
 	if opts.close then
-		local x = Kit.button(f, "✕", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
+		local x = Kit.button(f, "X", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
 		x.AnchorPoint = Vector2.new(1, 0)
 		x.ZIndex = 6
 	end
@@ -139,11 +140,15 @@ function Kit.button(parent, text, style, size, pos, onClick)
 	Kit.corner(shine, 10)
 	local l = Kit.text(b, { Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), Text = text, Name = "Label" })
 	local scale = new("UIScale", { Parent = b })
-	b.MouseEnter:Connect(function() TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.06 }):Play() end)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.06 }):Play()
+		Sounds.play("hover", 1 + math.random() * 0.1)
+	end)
 	b.MouseLeave:Connect(function() TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play() end)
 	b.MouseButton1Click:Connect(function()
 		scale.Scale = 0.9
 		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		Sounds.play("click")
 		if onClick then onClick() end
 	end)
 	b:SetAttribute("Style", style)
@@ -158,7 +163,7 @@ function Kit.coin(parent, size, pos, kind)
 	Kit.corner(f, 99)
 	Kit.gradient(f, c1, c2, 45)
 	new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Parent = f })
-	Kit.text(f, { Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.15, 0.15), Text = kind == "seed" and "S" or "✦", Stroke = false, TextColor3 = Color3.new(1, 1, 1) })
+	Kit.text(f, { Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.15, 0.15), Text = kind == "seed" and "S" or "★", Stroke = false, TextColor3 = Color3.new(1, 1, 1) })
 	return f
 end
 

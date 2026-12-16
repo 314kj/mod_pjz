@@ -74,7 +74,7 @@ function LobbyService.buildLobby()
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Text = "HAMSTER HAVOC ✦ Spark Squad"
+	t.Text = "HAMSTER HAVOC ★ Spark Squad"
 	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.TextColor3 = Color3.fromRGB(255, 220, 250)
@@ -162,7 +162,7 @@ end)
 local function roomInfo(room, viewer)
 	local names = {}
 	for _, p in ipairs(room.members) do table.insert(names, p.DisplayName) end
-	return { id = room.id, mode = room.mode, host = room.host.DisplayName, hostId = room.host.UserId, members = names, max = Meta.Modes[room.mode].maxPlayers, map = room.map, countdown = room.countdownAt and math.max(0, math.ceil(room.countdownAt - os.clock())) or nil, mine = viewer and LobbyService.roomOf[viewer] == room }
+	return { id = room.id, mode = room.mode, host = room.host.DisplayName, hostId = room.host.UserId, members = names, max = Meta.Modes[room.mode].maxPlayers, map = room.map, difficulty = room.difficulty, countdown = room.countdownAt and math.max(0, math.ceil(room.countdownAt - os.clock())) or nil, mine = viewer and LobbyService.roomOf[viewer] == room }
 end
 
 function LobbyService.pushRooms()
@@ -205,14 +205,14 @@ local function startRoom(room)
 		local lp = lobbyPets[p]
 		if lp then lp.model:Destroy() lobbyPets[p] = nil end
 	end
-	RunManager.start(room.members, room.mode, room.map)
+	RunManager.start(room.members, room.mode, room.map, room.difficulty)
 	LobbyService.pushRooms()
 end
 
 local function newRoom(player, mode)
 	nextRoom += 1
 	local d = DataService.get(player)
-	local room = { id = nextRoom, mode = mode, host = player, members = { player }, map = d and d.mapSelected or "Stage" }
+	local room = { id = nextRoom, mode = mode, host = player, members = { player }, map = d and d.mapSelected or "Stage", difficulty = d and d.difficultySelected or 1 }
 	LobbyService.rooms[room.id] = room
 	LobbyService.roomOf[player] = room
 	if mode == "Public" then room.countdownAt = os.clock() + 15 end
@@ -234,7 +234,8 @@ function LobbyService.action(player, action, arg)
 		elseif mode == "Public" then
 			local joined = false
 			for _, room in pairs(LobbyService.rooms) do
-				if room.mode == "Public" and not room.started and #room.members < Meta.Modes.Public.maxPlayers then
+				local myDiff = (DataService.get(player) or {}).difficultySelected or 1
+				if room.mode == "Public" and not room.started and room.difficulty == myDiff and #room.members < Meta.Modes.Public.maxPlayers then
 					table.insert(room.members, player)
 					LobbyService.roomOf[player] = room
 					joined = true
@@ -257,6 +258,17 @@ function LobbyService.action(player, action, arg)
 		return true
 	elseif action == "leave" then
 		removeFromRoom(player)
+		LobbyService.pushRooms()
+		return true
+	elseif action == "difficulty" then
+		local d = DataService.get(player)
+		local lv = math.floor(tonumber(arg) or 1)
+		local maxAllowed = math.min(#Meta.Difficulties, ((d.stats.maxDiff or 0) + 1))
+		if RunService:IsStudio() then maxAllowed = #Meta.Difficulties end
+		if lv < 1 or lv > maxAllowed then return false, "ปลดล็อกระดับ " .. lv .. " ด้วยการผ่าน wave " .. Meta.CLEAR_WAVE .. " ในระดับ " .. (lv - 1) end
+		d.difficultySelected = lv
+		local room = LobbyService.roomOf[player]
+		if room and room.host == player and room.mode ~= "Public" then room.difficulty = lv end
 		LobbyService.pushRooms()
 		return true
 	elseif action == "start" then

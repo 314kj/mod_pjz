@@ -145,7 +145,7 @@ local function pushRun(run, extra)
 	for p, ps in pairs(run.players) do
 		table.insert(plist, { name = p.DisplayName, alive = ps.alive, level = ps.level, kills = ps.kills })
 	end
-	local msg = { id = run.id, state = run.state, wave = run.wave, timeLeft = math.ceil(run.timeLeft), mode = run.mode, map = run.map.id, players = plist, origin = run.origin, afkWave = run.afkWave }
+	local msg = { id = run.id, state = run.state, wave = run.wave, timeLeft = math.ceil(run.timeLeft), mode = run.mode, map = run.map.id, difficulty = run.difficulty, players = plist, origin = run.origin, afkWave = run.afkWave }
 	if extra then for k, v in pairs(extra) do msg[k] = v end end
 	for p in pairs(run.players) do
 		if RunManager.push then RunManager.push(p, "Run", msg) end
@@ -1168,7 +1168,7 @@ local function endRun(run, reason)
 	for p, ps in pairs(run.players) do
 		local wave = run.wave
 		local xp = math.floor((wave ^ 1.35 * 12 + ps.kills * 0.4) * run.modeDef.xp)
-		local coins = math.floor((wave * 18 + ps.kills * 0.5) * (RunManager.isVIP(p) and 1.25 or 1))
+		local coins = math.floor((wave * 18 + ps.kills * 0.5) * run.modeDef.reward * (RunManager.isVIP(p) and 1.25 or 1))
 		local d = DataService.get(p)
 		local ups, petUps = 0, 0
 		if d then
@@ -1177,12 +1177,18 @@ local function endRun(run, reason)
 			d.stats.runs += 1
 			d.stats.kills += ps.kills
 			d.stats.bestWave = math.max(d.stats.bestWave, wave)
+			d.stats.totalWaves = (d.stats.totalWaves or 0) + math.max(0, wave - 1)
+			if wave > Meta.CLEAR_WAVE then
+				d.stats.maxDiff = math.max(d.stats.maxDiff or 0, run.difficulty)
+			end
+			d.stats.hardest = math.max(d.stats.hardest or 0, run.difficulty * 1000 + wave)
+			if RunManager.onStats then RunManager.onStats(p, d.stats) end
 			local prof = d.profiles[d.active]
 			prof.bestWave = math.max(prof.bestWave or 0, wave)
 			local pet = d.petEquipped and d.pets[d.petEquipped]
 			if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
 		end
-		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason }
+		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE }
 	end
 	pushRun(run)
 	for p, r in pairs(results) do
@@ -1214,14 +1220,17 @@ function RunManager.leave(player)
 end
 
 -- players: list of Player; mode: "Solo"/"Friends"/"Public"; mapId
-function RunManager.start(playerList, mode, mapId)
+function RunManager.start(playerList, mode, mapId, difficulty)
+	difficulty = math.clamp(math.floor(tonumber(difficulty) or 1), 1, #Meta.Difficulties)
+	local md, dd = Meta.Modes[mode], Meta.Difficulties[difficulty]
+	local modeDef = { enemyHP = md.enemyHP * dd.hp, enemyDmg = md.enemyDmg * dd.dmg, spawn = md.spawn * dd.spawn, xp = md.xp * dd.reward, reward = dd.reward }
 	nextId += 1
 	local slot = 1
 	while usedSlots[slot] do slot += 1 end
 	usedSlots[slot] = true
 	local mapDef = Meta.MapById[mapId] or Meta.Maps[1]
 	local run = {
-		id = nextId, slot = slot, mode = mode, modeDef = Meta.Modes[mode], map = mapDef,
+		id = nextId, slot = slot, mode = mode, modeDef = modeDef, difficulty = difficulty, map = mapDef,
 		origin = Vector3.new((slot - 1) * SLOT_SPACING, 0, ARENA_Z), players = {}, wave = 1, state = "Starting", timeLeft = 0,
 		enemies = {}, enemyCount = 0, projectiles = {}, hazards = {}, orbs = {}, rng = Random.new(), bossCycle = 0,
 		maxEnemies = MAX_ENEMIES, afkWave = Meta.AFK_WAVE,

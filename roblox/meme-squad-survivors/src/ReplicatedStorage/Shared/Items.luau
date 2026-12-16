@@ -120,7 +120,7 @@ for fi, fam in ipairs(Items.Families) do
 		}
 		local lines = Stats.describe(stats)
 		if item.effect then
-			table.insert(lines, "✦ " .. Items.Effects[item.effect])
+			table.insert(lines, "★ " .. Items.Effects[item.effect])
 		end
 		item.desc = table.concat(lines, "\n")
 		table.insert(Items.List, item)

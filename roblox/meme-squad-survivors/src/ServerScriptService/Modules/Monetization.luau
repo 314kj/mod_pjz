@@ -97,7 +97,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 		for key, p in pairs(Meta.Products) do
 			if p.id == passId then passCache[player][key] = true end
 		end
-		if Monetization.onGranted then Monetization.onGranted(player, "ขอบคุณที่สนับสนุน! ✦") end
+		if Monetization.onGranted then Monetization.onGranted(player, "ขอบคุณที่สนับสนุน! ★") end
 	end
 end)
 

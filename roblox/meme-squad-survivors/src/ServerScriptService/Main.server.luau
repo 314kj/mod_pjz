@@ -9,6 +9,7 @@ local RunManager = require(Modules.RunManager)
 local LobbyService = require(Modules.LobbyService)
 local PetService = require(Modules.PetService)
 local Monetization = require(Modules.Monetization)
+local Leaderboard = require(Modules.Leaderboard)
 
 Players.CharacterAutoLoads = false
 
@@ -27,6 +28,8 @@ local function push(player, topic, data)
 end
 RunManager.push = push
 LobbyService.push = push
+Leaderboard.push = push
+RunManager.onStats = Leaderboard.report
 
 local function profileSnapshot(player)
 	local d = DataService.get(player)
@@ -52,6 +55,8 @@ local function profileSnapshot(player)
 		maxProfiles = Monetization.ownsPass(player, "ProfileSlots") and Meta.MAX_PROFILES_PASS or Meta.MAX_PROFILES_FREE,
 		paidRandom = Monetization.paidRandomAllowed(player),
 		online = DataService.online and not DataService.noSave[player],
+		difficultySelected = d.difficultySelected or 1,
+		maxDiff = d.stats.maxDiff or 0,
 	}
 end
 
@@ -171,6 +176,10 @@ handlers.pet = function(player, arg)
 	return PetService.action(player, arg.action, arg.value)
 end
 
+handlers.leaderboard = function(player)
+	return true, nil, Leaderboard.data
+end
+
 handlers.buy = function(player, key)
 	return Monetization.buy(player, key)
 end
@@ -187,7 +196,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end
@@ -196,6 +205,7 @@ end
 
 ---------------------------------------------------------------- join / leave
 LobbyService.buildLobby()
+Leaderboard.buildBoards()
 
 local function onJoin(player)
 	DataService.load(player)

@@ -330,7 +330,7 @@ for fi, fam in ipairs(Items.Families) do
 		}
 		local lines = Stats.describe(stats)
 		if item.effect then
-			table.insert(lines, "✦ " .. Items.Effects[item.effect])
+			table.insert(lines, "★ " .. Items.Effects[item.effect])
 		end
 		item.desc = table.concat(lines, "\n")
 		table.insert(Items.List, item)
@@ -358,6 +358,19 @@ Meta.Modes = {
 	Public = { name = "เล่นสาธารณะ", xp = 2.0, enemyHP = 1.8, enemyDmg = 1.45, spawn = 1.5, maxPlayers = 6, color = Color3.fromRGB(255, 200, 60), desc = "XP 200% ศัตรูโหดสุด" },
 }
 Meta.ModeOrder = { "Solo", "Friends", "Public" }
+
+---------------------------------------------------------------- difficulty 1-10 (picked per room)
+-- reaching past CLEAR_WAVE on a difficulty "clears" it and unlocks the next one
+Meta.CLEAR_WAVE = 20
+local DIFF_NAMES = { "ชิลๆ", "อุ่นเครื่อง", "เริ่มมันส์", "เหงื่อตก", "ใจสั่น", "โหด", "โหดมาก", "บ้าคลั่ง", "หายนะ", "นรกแฮมสเตอร์" }
+Meta.Difficulties = {}
+for d = 1, 10 do
+	Meta.Difficulties[d] = {
+		level = d, name = DIFF_NAMES[d],
+		hp = 0.8 + (d - 1) * 0.36, dmg = 0.8 + (d - 1) * 0.2, spawn = 0.9 + (d - 1) * 0.1, reward = 0.9 + (d - 1) * 0.25,
+		color = Color3.fromRGB(80, 220, 255):Lerp(Color3.fromRGB(255, 40, 90), (d - 1) / 9),
+	}
+end
 
 Meta.AFK_WAVE = 30 -- auto-play unlocks from this wave
 Meta.SHOP_TIME = 25
@@ -858,7 +871,7 @@ function Weapons.traitBonuses(list)
 end
 
 return Weapons
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX21"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX12"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Hamster Havoc: server entry. Wires remotes to the services.
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX22"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX12"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Hamster Havoc: server entry. Wires remotes to the services.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -869,6 +882,7 @@ local RunManager = require(Modules.RunManager)
 local LobbyService = require(Modules.LobbyService)
 local PetService = require(Modules.PetService)
 local Monetization = require(Modules.Monetization)
+local Leaderboard = require(Modules.Leaderboard)
 
 Players.CharacterAutoLoads = false
 
@@ -887,6 +901,8 @@ local function push(player, topic, data)
 end
 RunManager.push = push
 LobbyService.push = push
+Leaderboard.push = push
+RunManager.onStats = Leaderboard.report
 
 local function profileSnapshot(player)
 	local d = DataService.get(player)
@@ -912,6 +928,8 @@ local function profileSnapshot(player)
 		maxProfiles = Monetization.ownsPass(player, "ProfileSlots") and Meta.MAX_PROFILES_PASS or Meta.MAX_PROFILES_FREE,
 		paidRandom = Monetization.paidRandomAllowed(player),
 		online = DataService.online and not DataService.noSave[player],
+		difficultySelected = d.difficultySelected or 1,
+		maxDiff = d.stats.maxDiff or 0,
 	}
 end
 
@@ -1031,6 +1049,10 @@ handlers.pet = function(player, arg)
 	return PetService.action(player, arg.action, arg.value)
 end
 
+handlers.leaderboard = function(player)
+	return true, nil, Leaderboard.data
+end
+
 handlers.buy = function(player, key)
 	return Monetization.buy(player, key)
 end
@@ -1047,7 +1069,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end
@@ -1056,6 +1078,7 @@ end
 
 ---------------------------------------------------------------- join / leave
 LobbyService.buildLobby()
+Leaderboard.buildBoards()
 
 local function onJoin(player)
 	DataService.load(player)
@@ -1089,7 +1112,7 @@ end)
 RunManager.onRunEnded.Event:Connect(function(player)
 	if player.Parent then pushProfile(player) end
 end)
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX20"><Properties><string name="Name">Modules</string></Properties><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Player save data (DataStore), with an in-memory fallback when API access is off (Studio).
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX21"><Properties><string name="Name">Modules</string></Properties><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Player save data (DataStore), with an in-memory fallback when API access is off (Studio).
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
@@ -1509,7 +1532,180 @@ end
 
 HamsterBuilder.Outfit = Outfit
 return HamsterBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">LobbyService</string><ProtectedString name="Source"><![CDATA[-- Lobby world, rooms (solo / friends / public) and the pet that follows you around the lobby.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">Leaderboard</string><ProtectedString name="Source"><![CDATA[-- Global leaderboards (OrderedDataStore):
+--   TotalWaves = all waves a player has cleared, across every run
+--   Hardest    = highest difficulty cleared, then wave reached (stored as difficulty*1000 + wave)
+-- Also builds two glowing boards in the lobby.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Build = require(ReplicatedStorage.Shared.Build)
+local Meta = require(ReplicatedStorage.Shared.Meta)
+
+local Leaderboard = {}
+Leaderboard.push = nil -- function(player, topic, data)
+Leaderboard.data = { total = {}, hardest = {}, offline = false }
+
+local stores = {}
+local ok = pcall(function()
+	stores.total = DataStoreService:GetOrderedDataStore("MSS_LB_TotalWaves_v1")
+	stores.hardest = DataStoreService:GetOrderedDataStore("MSS_LB_Hardest_v1")
+end)
+if not ok then Leaderboard.data.offline = true end
+
+local nameCache = {}
+local function nameOf(userId)
+	if nameCache[userId] then return nameCache[userId] end
+	local p = Players:GetPlayerByUserId(userId)
+	if p then nameCache[userId] = p.DisplayName return p.DisplayName end
+	local s, n = pcall(function() return Players:GetNameFromUserIdAsync(userId) end)
+	nameCache[userId] = s and n or ("ผู้เล่น " .. userId)
+	return nameCache[userId]
+end
+
+local pending = {} -- [userId] = stats, written in batches to respect DataStore limits
+function Leaderboard.report(player, stats)
+	pending[player.UserId] = { total = stats.totalWaves or 0, hardest = stats.hardest or 0 }
+end
+
+function Leaderboard.formatHardest(v)
+	local diff, wave = math.floor(v / 1000), v % 1000
+	return diff, wave
+end
+
+---------------------------------------------------------------- lobby boards
+local boards = {}
+local function makeBoard(title, pos, color)
+	local part = Build.part({ Size = Vector3.new(22, 26, 1), CFrame = CFrame.lookAt(pos, Vector3.new(0, pos.Y, 0)), Color = Color3.fromRGB(25, 10, 45), Parent = workspace:WaitForChild("Lobby") })
+	part.CanCollide = true
+	local frame = Build.part({ Size = Vector3.new(23, 27, 0.6), CFrame = part.CFrame * CFrame.new(0, 0, 0.5), Color = color, Material = Enum.Material.Neon, Parent = part.Parent })
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.LightInfluence = 0
+	sg.Brightness = 1.5
+	sg.CanvasSize = Vector2.new(440, 520)
+	sg.Parent = part
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(30, 12, 55)
+	bg.Parent = sg
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(color:Lerp(Color3.new(0, 0, 0), 0.5), Color3.fromRGB(20, 8, 40))
+	grad.Rotation = 90
+	grad.Parent = bg
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, -20, 0, 56)
+	t.Position = UDim2.fromOffset(10, 8)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.Text = title
+	t.Parent = bg
+	local list = Instance.new("Frame")
+	list.Size = UDim2.new(1, -20, 1, -76)
+	list.Position = UDim2.fromOffset(10, 70)
+	list.BackgroundTransparency = 1
+	list.Parent = bg
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 3)
+	layout.Parent = list
+	return { list = list, color = color }
+end
+
+local MEDAL = { Color3.fromRGB(255, 210, 60), Color3.fromRGB(210, 220, 240), Color3.fromRGB(230, 150, 90) }
+
+local function fillBoard(b, rows, fmt)
+	for _, c in ipairs(b.list:GetChildren()) do
+		if c:IsA("TextLabel") then c:Destroy() end
+	end
+	if #rows == 0 then
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.new(1, 0, 0, 40)
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.GothamMedium
+		l.TextScaled = true
+		l.TextColor3 = Color3.fromRGB(200, 180, 230)
+		l.Text = Leaderboard.data.offline and "เปิด API Services เพื่อดูอันดับ" or "ยังไม่มีใครติดอันดับ ลุยเลย!"
+		l.Parent = b.list
+		return
+	end
+	for i = 1, math.min(10, #rows) do
+		local r = rows[i]
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.new(1, 0, 0, 40)
+		l.BackgroundColor3 = i <= 3 and MEDAL[i]:Lerp(Color3.fromRGB(30, 12, 55), 0.6) or Color3.fromRGB(45, 20, 75)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.TextColor3 = i <= 3 and MEDAL[i] or Color3.new(1, 1, 1)
+		l.Text = string.format("  #%d  %s  -  %s", i, r.name, fmt(r.value))
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = l
+		l.Parent = b.list
+	end
+end
+
+local function fmtTotal(v) return v .. " wave" end
+local function fmtHardest(v)
+	local d, w = Leaderboard.formatHardest(v)
+	return "ระดับ " .. d .. " (" .. (Meta.Difficulties[d] and Meta.Difficulties[d].name or "?") .. ") wave " .. w
+end
+Leaderboard.fmtHardest = fmtHardest
+
+function Leaderboard.buildBoards()
+	boards.total = makeBoard("🏆 ผ่าน wave รวมมากสุด", Vector3.new(-40, 14, -38), Color3.fromRGB(255, 70, 200))
+	boards.hardest = makeBoard("🔥 ผ่านด่านยากสุด", Vector3.new(40, 14, -38), Color3.fromRGB(80, 220, 255))
+	fillBoard(boards.total, {}, fmtTotal)
+	fillBoard(boards.hardest, {}, fmtHardest)
+end
+
+local function readTop(store)
+	local rows = {}
+	local s, pages = pcall(function() return store:GetSortedAsync(false, 50) end)
+	if not s then
+		Leaderboard.data.offline = true
+		return rows
+	end
+	Leaderboard.data.offline = false
+	for _, e in ipairs(pages:GetCurrentPage()) do
+		local uid = tonumber((tostring(e.key):gsub("u_", "")))
+		table.insert(rows, { userId = uid, name = uid and nameOf(uid) or tostring(e.key), value = e.value })
+	end
+	return rows
+end
+
+function Leaderboard.refresh()
+	if not stores.total then return end
+	-- write queued scores
+	for uid, s in pairs(pending) do
+		pcall(function() stores.total:SetAsync("u_" .. uid, s.total) end)
+		pcall(function() stores.hardest:SetAsync("u_" .. uid, s.hardest) end)
+		pending[uid] = nil
+	end
+	Leaderboard.data.total = readTop(stores.total)
+	Leaderboard.data.hardest = readTop(stores.hardest)
+	if boards.total then
+		fillBoard(boards.total, Leaderboard.data.total, fmtTotal)
+		fillBoard(boards.hardest, Leaderboard.data.hardest, fmtHardest)
+	end
+	if Leaderboard.push then
+		for _, p in ipairs(Players:GetPlayers()) do Leaderboard.push(p, "Leaderboard", Leaderboard.data) end
+	end
+end
+
+task.spawn(function()
+	task.wait(5)
+	while true do
+		Leaderboard.refresh()
+		task.wait(90)
+	end
+end)
+
+return Leaderboard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">LobbyService</string><ProtectedString name="Source"><![CDATA[-- Lobby world, rooms (solo / friends / public) and the pet that follows you around the lobby.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1585,7 +1781,7 @@ function LobbyService.buildLobby()
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Text = "HAMSTER HAVOC ✦ Spark Squad"
+	t.Text = "HAMSTER HAVOC ★ Spark Squad"
 	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.TextColor3 = Color3.fromRGB(255, 220, 250)
@@ -1673,7 +1869,7 @@ end)
 local function roomInfo(room, viewer)
 	local names = {}
 	for _, p in ipairs(room.members) do table.insert(names, p.DisplayName) end
-	return { id = room.id, mode = room.mode, host = room.host.DisplayName, hostId = room.host.UserId, members = names, max = Meta.Modes[room.mode].maxPlayers, map = room.map, countdown = room.countdownAt and math.max(0, math.ceil(room.countdownAt - os.clock())) or nil, mine = viewer and LobbyService.roomOf[viewer] == room }
+	return { id = room.id, mode = room.mode, host = room.host.DisplayName, hostId = room.host.UserId, members = names, max = Meta.Modes[room.mode].maxPlayers, map = room.map, difficulty = room.difficulty, countdown = room.countdownAt and math.max(0, math.ceil(room.countdownAt - os.clock())) or nil, mine = viewer and LobbyService.roomOf[viewer] == room }
 end
 
 function LobbyService.pushRooms()
@@ -1716,14 +1912,14 @@ local function startRoom(room)
 		local lp = lobbyPets[p]
 		if lp then lp.model:Destroy() lobbyPets[p] = nil end
 	end
-	RunManager.start(room.members, room.mode, room.map)
+	RunManager.start(room.members, room.mode, room.map, room.difficulty)
 	LobbyService.pushRooms()
 end
 
 local function newRoom(player, mode)
 	nextRoom += 1
 	local d = DataService.get(player)
-	local room = { id = nextRoom, mode = mode, host = player, members = { player }, map = d and d.mapSelected or "Stage" }
+	local room = { id = nextRoom, mode = mode, host = player, members = { player }, map = d and d.mapSelected or "Stage", difficulty = d and d.difficultySelected or 1 }
 	LobbyService.rooms[room.id] = room
 	LobbyService.roomOf[player] = room
 	if mode == "Public" then room.countdownAt = os.clock() + 15 end
@@ -1745,7 +1941,8 @@ function LobbyService.action(player, action, arg)
 		elseif mode == "Public" then
 			local joined = false
 			for _, room in pairs(LobbyService.rooms) do
-				if room.mode == "Public" and not room.started and #room.members < Meta.Modes.Public.maxPlayers then
+				local myDiff = (DataService.get(player) or {}).difficultySelected or 1
+				if room.mode == "Public" and not room.started and room.difficulty == myDiff and #room.members < Meta.Modes.Public.maxPlayers then
 					table.insert(room.members, player)
 					LobbyService.roomOf[player] = room
 					joined = true
@@ -1768,6 +1965,17 @@ function LobbyService.action(player, action, arg)
 		return true
 	elseif action == "leave" then
 		removeFromRoom(player)
+		LobbyService.pushRooms()
+		return true
+	elseif action == "difficulty" then
+		local d = DataService.get(player)
+		local lv = math.floor(tonumber(arg) or 1)
+		local maxAllowed = math.min(#Meta.Difficulties, ((d.stats.maxDiff or 0) + 1))
+		if RunService:IsStudio() then maxAllowed = #Meta.Difficulties end
+		if lv < 1 or lv > maxAllowed then return false, "ปลดล็อกระดับ " .. lv .. " ด้วยการผ่าน wave " .. Meta.CLEAR_WAVE .. " ในระดับ " .. (lv - 1) end
+		d.difficultySelected = lv
+		local room = LobbyService.roomOf[player]
+		if room and room.host == player and room.mode ~= "Public" then room.difficulty = lv end
 		LobbyService.pushRooms()
 		return true
 	elseif action == "start" then
@@ -1815,7 +2023,7 @@ RunManager.onRunEnded.Event:Connect(function(player)
 end)
 
 return LobbyService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">MapBuilder</string><ProtectedString name="Source"><![CDATA[-- Builds the 10 themed arenas. Each theme has its own floor pattern, border and props
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">MapBuilder</string><ProtectedString name="Source"><![CDATA[-- Builds the 10 themed arenas. Each theme has its own floor pattern, border and props
 -- (props sit outside the play area so they never block movement).
 local Build = require(game:GetService("ReplicatedStorage").Shared.Build)
 
@@ -2119,7 +2327,7 @@ function MapBuilder.build(mapDef, origin, parent)
 end
 
 return MapBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">Monetization</string><ProtectedString name="Source"><![CDATA[-- Robux purchases: developer products (ProcessReceipt) and game passes.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">Monetization</string><ProtectedString name="Source"><![CDATA[-- Robux purchases: developer products (ProcessReceipt) and game passes.
 -- Product/pass ids live in Shared/Meta.Products. While an id is 0, Studio grants it for free (testing only).
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
@@ -2218,7 +2426,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 		for key, p in pairs(Meta.Products) do
 			if p.id == passId then passCache[player][key] = true end
 		end
-		if Monetization.onGranted then Monetization.onGranted(player, "ขอบคุณที่สนับสนุน! ✦") end
+		if Monetization.onGranted then Monetization.onGranted(player, "ขอบคุณที่สนับสนุน! ★") end
 	end
 end)
 
@@ -2255,7 +2463,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 return Monetization
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Pets outside runs: equip, feed (level up), fuse 3 -> next tier, hatch eggs, gift, market.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Pets outside runs: equip, feed (level up), fuse 3 -> next tier, hatch eggs, gift, market.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MemoryStoreService = game:GetService("MemoryStoreService")
@@ -2470,7 +2678,7 @@ function PetService.reconcileListings(player)
 end
 
 return PetService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">RunManager</string><ProtectedString name="Source"><![CDATA[-- One "run" = one arena instance with its own players, waves, enemies, shop.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">RunManager</string><ProtectedString name="Source"><![CDATA[-- One "run" = one arena instance with its own players, waves, enemies, shop.
 -- Several runs can happen at once in one server (each in its own arena slot).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2617,7 +2825,7 @@ local function pushRun(run, extra)
 	for p, ps in pairs(run.players) do
 		table.insert(plist, { name = p.DisplayName, alive = ps.alive, level = ps.level, kills = ps.kills })
 	end
-	local msg = { id = run.id, state = run.state, wave = run.wave, timeLeft = math.ceil(run.timeLeft), mode = run.mode, map = run.map.id, players = plist, origin = run.origin, afkWave = run.afkWave }
+	local msg = { id = run.id, state = run.state, wave = run.wave, timeLeft = math.ceil(run.timeLeft), mode = run.mode, map = run.map.id, difficulty = run.difficulty, players = plist, origin = run.origin, afkWave = run.afkWave }
 	if extra then for k, v in pairs(extra) do msg[k] = v end end
 	for p in pairs(run.players) do
 		if RunManager.push then RunManager.push(p, "Run", msg) end
@@ -3640,7 +3848,7 @@ local function endRun(run, reason)
 	for p, ps in pairs(run.players) do
 		local wave = run.wave
 		local xp = math.floor((wave ^ 1.35 * 12 + ps.kills * 0.4) * run.modeDef.xp)
-		local coins = math.floor((wave * 18 + ps.kills * 0.5) * (RunManager.isVIP(p) and 1.25 or 1))
+		local coins = math.floor((wave * 18 + ps.kills * 0.5) * run.modeDef.reward * (RunManager.isVIP(p) and 1.25 or 1))
 		local d = DataService.get(p)
 		local ups, petUps = 0, 0
 		if d then
@@ -3649,12 +3857,18 @@ local function endRun(run, reason)
 			d.stats.runs += 1
 			d.stats.kills += ps.kills
 			d.stats.bestWave = math.max(d.stats.bestWave, wave)
+			d.stats.totalWaves = (d.stats.totalWaves or 0) + math.max(0, wave - 1)
+			if wave > Meta.CLEAR_WAVE then
+				d.stats.maxDiff = math.max(d.stats.maxDiff or 0, run.difficulty)
+			end
+			d.stats.hardest = math.max(d.stats.hardest or 0, run.difficulty * 1000 + wave)
+			if RunManager.onStats then RunManager.onStats(p, d.stats) end
 			local prof = d.profiles[d.active]
 			prof.bestWave = math.max(prof.bestWave or 0, wave)
 			local pet = d.petEquipped and d.pets[d.petEquipped]
 			if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
 		end
-		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason }
+		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE }
 	end
 	pushRun(run)
 	for p, r in pairs(results) do
@@ -3686,14 +3900,17 @@ function RunManager.leave(player)
 end
 
 -- players: list of Player; mode: "Solo"/"Friends"/"Public"; mapId
-function RunManager.start(playerList, mode, mapId)
+function RunManager.start(playerList, mode, mapId, difficulty)
+	difficulty = math.clamp(math.floor(tonumber(difficulty) or 1), 1, #Meta.Difficulties)
+	local md, dd = Meta.Modes[mode], Meta.Difficulties[difficulty]
+	local modeDef = { enemyHP = md.enemyHP * dd.hp, enemyDmg = md.enemyDmg * dd.dmg, spawn = md.spawn * dd.spawn, xp = md.xp * dd.reward, reward = dd.reward }
 	nextId += 1
 	local slot = 1
 	while usedSlots[slot] do slot += 1 end
 	usedSlots[slot] = true
 	local mapDef = Meta.MapById[mapId] or Meta.Maps[1]
 	local run = {
-		id = nextId, slot = slot, mode = mode, modeDef = Meta.Modes[mode], map = mapDef,
+		id = nextId, slot = slot, mode = mode, modeDef = modeDef, difficulty = difficulty, map = mapDef,
 		origin = Vector3.new((slot - 1) * SLOT_SPACING, 0, ARENA_Z), players = {}, wave = 1, state = "Starting", timeLeft = 0,
 		enemies = {}, enemyCount = 0, projectiles = {}, hazards = {}, orbs = {}, rng = Random.new(), bossCycle = 0,
 		maxEnemies = MAX_ENEMIES, afkWave = Meta.AFK_WAVE,
@@ -3790,7 +4007,7 @@ end
 
 RunManager.Items = Items
 return RunManager
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX26"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX25"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX22"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Hamster Havoc: client. Lobby menus, run HUD, level-up cards, shop, results.
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX29"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX28"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX23"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Hamster Havoc: client. Lobby menus, run HUD, level-up cards, shop, results.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -3805,14 +4022,18 @@ local Weapons = require(Shared.Weapons)
 local Pets = require(Shared.Pets)
 local Meta = require(Shared.Meta)
 local PetBuilder = require(Shared.PetBuilder)
-local Kit = require(script.Parent:WaitForChild("UI"):WaitForChild("Kit"))
+local UI = script.Parent:WaitForChild("UI")
+local Kit = require(UI:WaitForChild("Kit"))
+local FX = require(UI:WaitForChild("FX"))
+local Sounds = require(UI:WaitForChild("Sounds"))
 local C, new = Kit.C, Kit.new
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
 
-local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil }
+local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
+local revealItems, revealPet -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
@@ -3829,23 +4050,24 @@ local function rescale()
 end
 
 layers = {}
-for _, name in ipairs({ "Lobby", "Run", "Modal", "Toast" }) do
+for _, name in ipairs({ "Lobby", "Run", "Modal", "Toast", "FX" }) do
 	layers[name] = new("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 	new("UIScale", { Parent = layers[name] })
 end
+FX.layer = layers.FX
 rescale()
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 
 ---------------------------------------------------------------- toasts
 local toastY = 0
 local function toast(text, color)
-	local t = new("Frame", { Size = UDim2.fromOffset(520, 46), Position = UDim2.new(0.5, 0, 0, 120 + toastY), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Parent = layers.Toast })
+	local t = new("Frame", { Size = UDim2.fromOffset(520, 46), Position = UDim2.new(0.5, 0, 1, -110 - toastY), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Parent = layers.Toast })
 	Kit.corner(t, 14)
 	Kit.glowStroke(t, 2, color or C.pink, C.cyan)
 	Kit.text(t, { Size = UDim2.new(1, -20, 1, -10), Position = UDim2.fromOffset(10, 5), Text = text, TextColor3 = color or C.text })
 	toastY += 52
 	task.delay(2.8, function()
-		TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1, Position = t.Position - UDim2.fromOffset(0, 20) }):Play()
+		TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1, Position = t.Position + UDim2.fromOffset(0, 20) }):Play()
 		task.wait(0.4)
 		t:Destroy()
 		toastY = math.max(0, toastY - 52)
@@ -3855,6 +4077,7 @@ end
 local function req(kind, arg)
 	local ok, msg, data = Request:InvokeServer(kind, arg)
 	if msg then toast(msg, ok and C.green or C.red) end
+	if not ok then Sounds.play("error") end
 	return ok, data
 end
 
@@ -3882,7 +4105,7 @@ Kit.corner(profXp, 5)
 Kit.gradient(profXp, C.cyan, C.pink, 0)
 
 ---------------------------------------------------------------- lobby: nav + panels
-local nav = new("Frame", { Size = UDim2.fromOffset(150, 460), Position = UDim2.new(0, 16, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
+local nav = new("Frame", { Size = UDim2.fromOffset(150, 540), Position = UDim2.new(0, 16, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
 new("UIListLayout", { Padding = UDim.new(0, 10), Parent = nav })
 local panelHolder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = layers.Lobby })
 
@@ -3901,57 +4124,143 @@ local function refreshScreen()
 end
 local function closeBtn() return function() clear(panelHolder) state.screen = nil end end
 
-for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
+for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Store", "💎 ร้านเติม", "pink" } }) do
 	Kit.button(nav, n[2], n[3], UDim2.fromOffset(150, 62), nil, function() openScreen(n[1]) end)
 end
 
 -- PLAY
 screens.Play = function(holder)
-	local p = Kit.panel(holder, UDim2.fromOffset(820, 520), UDim2.fromScale(0.55, 0.53), "เลือกโหมด", { close = closeBtn() })
+	local prof = state.profile
+	local p = Kit.panel(holder, UDim2.fromOffset(900, 610), UDim2.fromScale(0.55, 0.53), "เลือกโหมด + ความโหด", { close = closeBtn() })
 	for i, id in ipairs(Meta.ModeOrder) do
 		local m = Meta.Modes[id]
-		local card = new("Frame", { Size = UDim2.fromOffset(240, 190), Position = UDim2.fromOffset(25 + (i - 1) * 262, 50), BackgroundColor3 = Color3.new(1, 1, 1), Parent = p })
+		local card = new("Frame", { Size = UDim2.fromOffset(272, 160), Position = UDim2.fromOffset(20 + (i - 1) * 286, 44), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = p })
 		Kit.corner(card, 16)
-		Kit.gradient(card, m.color:Lerp(C.bg, 0.35), C.bg, 140)
+		Kit.gradient(card, m.color:Lerp(C.bg, 0.3), C.bg, 140)
 		Kit.glowStroke(card, 2, m.color, Color3.new(1, 1, 1))
+		FX.rays(card, m.color, 340, 1).Position = UDim2.fromScale(0.85, 0.2)
 		Kit.sparkles(card, 3, m.color)
-		Kit.text(card, { Size = UDim2.new(1, -20, 0, 36), Position = UDim2.fromOffset(10, 10), Text = m.name })
-		Kit.text(card, { Size = UDim2.new(1, -20, 0, 50), Position = UDim2.fromOffset(10, 50), Text = "XP x" .. m.xp, TextColor3 = m.color })
-		Kit.text(card, { Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 102), Text = m.desc, TextColor3 = C.dim, Font = Kit.BODY })
-		Kit.button(card, id == "Friends" and "สร้างห้อง" or (id == "Public" and "หาห้อง" or "เริ่มเลย"), "pink", UDim2.new(1, -24, 0, 42), UDim2.new(0, 12, 1, -54), function()
+		local icon = ({ Solo = "🎮", Friends = "👯", Public = "🌍" })[id]
+		Kit.text(card, { Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(10, 8), Text = icon, Stroke = false, ZIndex = 2 })
+		Kit.text(card, { Size = UDim2.new(1, -80, 0, 30), Position = UDim2.fromOffset(70, 10), Text = m.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+		Kit.text(card, { Size = UDim2.new(1, -80, 0, 26), Position = UDim2.fromOffset(70, 40), Text = "XP x" .. m.xp, TextColor3 = m.color, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+		Kit.text(card, { Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 72), Text = m.desc, TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, ZIndex = 2 })
+		local b = Kit.button(card, id == "Friends" and "สร้างห้อง" or (id == "Public" and "หาห้อง" or "เริ่มเลย!"), id == "Solo" and "green" or "pink", UDim2.new(1, -24, 0, 44), UDim2.new(0, 12, 1, -54), function()
 			req("room", { action = "play", value = id })
 		end)
+		b.ZIndex = 3
 	end
+	-- difficulty 1-10
+	local sel = prof and prof.difficultySelected or 1
+	local maxOpen = prof and math.min(10, (prof.maxDiff or 0) + 1) or 1
+	if game:GetService("RunService"):IsStudio() then maxOpen = 10 end
+	Kit.text(p, { Size = UDim2.fromOffset(400, 26), Position = UDim2.fromOffset(22, 214), Text = "🔥 ระดับความโหด", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
+	for lv = 1, 10 do
+		local dd = Meta.Difficulties[lv]
+		local locked = lv > maxOpen
+		local tile = new("TextButton", { Size = UDim2.fromOffset(80, 92), Position = UDim2.fromOffset(20 + (lv - 1) * 86, 244), Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = p })
+		Kit.corner(tile, 14)
+		Kit.gradient(tile, locked and Color3.fromRGB(60, 50, 80) or dd.color, locked and Color3.fromRGB(30, 25, 45) or dd.color:Lerp(C.bg, 0.6), 135)
+		if lv == sel then
+			Kit.glowStroke(tile, 4, C.gold, Color3.new(1, 1, 1))
+			FX.rays(tile, Color3.new(1, 1, 1), 160, 1)
+			FX.bob(tile, 4)
+		else
+			new("UIStroke", { Color = locked and Color3.fromRGB(90, 80, 110) or dd.color, Thickness = 2, Parent = tile })
+		end
+		Kit.text(tile, { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 6), Text = locked and "🔒" or tostring(lv), ZIndex = 2, Stroke = not locked })
+		-- flame pips: more flames = scarier
+		local flames = math.ceil(lv / 2)
+		Kit.text(tile, { Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 52), Text = string.rep("🔥", flames), Stroke = false, ZIndex = 2 })
+		Kit.text(tile, { Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 70), Text = dd.name, Font = Kit.BODY, ZIndex = 2, Stroke = false })
+		tile.MouseButton1Click:Connect(function()
+			Sounds.play("click")
+			if req("room", { action = "difficulty", value = lv }) then
+				FX.burst(FX.centreOf(tile), { dd.color, C.gold }, 12, 100)
+			end
+		end)
+	end
+	local dsel = Meta.Difficulties[sel]
+	Kit.text(p, { Size = UDim2.fromOffset(860, 24), Position = UDim2.fromOffset(20, 342), Text = string.format("ระดับ %d %s · ศัตรูเลือด x%.1f · ดาเมจ x%.1f · รางวัล x%.2f · ผ่าน wave %d เพื่อปลดล็อกระดับถัดไป", sel, dsel.name, dsel.hp, dsel.dmg, dsel.reward, Meta.CLEAR_WAVE), TextColor3 = dsel.color, Font = Kit.BODY })
 	-- rooms list
-	local list = new("ScrollingFrame", { Size = UDim2.new(0.62, 0, 0, 200), Position = UDim2.fromOffset(25, 260), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = p })
+	local list = new("ScrollingFrame", { Size = UDim2.new(0.6, 0, 0, 200), Position = UDim2.fromOffset(20, 376), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = p })
 	Kit.corner(list, 12)
 	new("UIListLayout", { Padding = UDim.new(0, 6), Parent = list })
 	new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = list })
 	local mine
 	for _, r in ipairs(state.rooms) do
 		if r.mine then mine = r end
-		local row = new("Frame", { Size = UDim2.new(1, -12, 0, 44), BackgroundColor3 = Meta.Modes[r.mode].color:Lerp(C.bg, 0.6), Parent = list })
+		local row = new("Frame", { Size = UDim2.new(1, -12, 0, 46), BackgroundColor3 = Meta.Modes[r.mode].color:Lerp(C.bg, 0.6), Parent = list })
 		Kit.corner(row, 10)
-		Kit.text(row, { Size = UDim2.new(0.68, 0, 1, -10), Position = UDim2.fromOffset(10, 5), Text = string.format("%s ห้องของ %s (%d/%d) %s", Meta.Modes[r.mode].name, r.host, #r.members, r.max, r.countdown and ("เริ่มใน " .. r.countdown .. "s") or ""), TextXAlignment = Enum.TextXAlignment.Left })
+		local d = Meta.Difficulties[r.difficulty or 1]
+		Kit.text(row, { Size = UDim2.new(0.7, 0, 1, -10), Position = UDim2.fromOffset(10, 5), Text = string.format("%s · %s (%d/%d) · ระดับ %d %s", Meta.Modes[r.mode].name, r.host, #r.members, r.max, d.level, r.countdown and ("· เริ่มใน " .. r.countdown .. "s") or ""), TextXAlignment = Enum.TextXAlignment.Left })
 		if not r.mine then
-			Kit.button(row, "เข้าร่วม", "cyan", UDim2.fromOffset(110, 34), UDim2.new(1, -116, 0, 5), function() req("room", { action = "join", value = r.id }) end)
+			Kit.button(row, "เข้าร่วม", "cyan", UDim2.fromOffset(110, 36), UDim2.new(1, -116, 0, 5), function() req("room", { action = "join", value = r.id }) end)
 		end
 	end
 	if #state.rooms == 0 then
-		Kit.text(list, { Size = UDim2.new(1, -12, 0, 30), Text = "ยังไม่มีห้อง ลองสร้างห้องเล่นกับเพื่อนดูสิ", TextColor3 = C.dim, Font = Kit.BODY })
+		Kit.text(list, { Size = UDim2.new(1, -12, 0, 30), Text = "ยังไม่มีห้อง ลองสร้างห้องเล่นกับเพื่อนดูสิ", TextColor3 = C.dim, Font = Kit.BODY, Stroke = false })
 	end
 	-- right side: my room / map / rare pack
-	local side = new("Frame", { Size = UDim2.new(0.3, 0, 0, 200), Position = UDim2.new(0.67, 0, 0, 260), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, Parent = p })
+	local side = new("Frame", { Size = UDim2.new(0.36, 0, 0, 200), Position = UDim2.new(0.62, 4, 0, 376), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, Parent = p })
 	Kit.corner(side, 12)
-	local prof = state.profile
 	local map = prof and Meta.MapById[prof.mapSelected]
-	Kit.text(side, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 8), Text = "แมพ: " .. (map and map.name or "-"), TextColor3 = C.cyan })
-	Kit.text(side, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 36), Text = (prof and prof.pendingRareItems > 0) and ("✦ ไอเท็มแรร์ " .. prof.pendingRareItems .. " ชิ้น รอสุ่มตอนเริ่ม") or "ซื้อแพ็กไอเท็มแรร์ได้ที่ร้านเติม", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.gold })
+	Kit.text(side, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 8), Text = "🗺 แมพ: " .. (map and map.name or "-"), TextColor3 = C.cyan })
+	local pack = prof and prof.pendingRareItems or 0
+	local packLabel = Kit.text(side, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 38), Text = pack > 0 and ("🎁 ไอเท็มแรร์ " .. pack .. " ชิ้น รอสุ่มตอนเริ่ม!") or "🎁 ยังไม่มีแพ็กไอเท็มแรร์", TextWrapped = true, TextColor3 = C.gold })
+	if pack > 0 then FX.punch(packLabel, 0.3) end
 	if mine then
-		Kit.text(side, { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.fromOffset(8, 80), Text = "ห้องของฉัน: " .. table.concat(mine.members, ", "), TextWrapped = true, Font = Kit.BODY })
-		Kit.button(side, "เริ่ม!", "green", UDim2.new(0.5, -12, 0, 40), UDim2.new(0, 8, 1, -48), function() req("room", { action = "start" }) end)
-		Kit.button(side, "ออก", "red", UDim2.new(0.5, -12, 0, 40), UDim2.new(0.5, 4, 1, -48), function() req("room", { action = "leave" }) end)
+		Kit.text(side, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 82), Text = "ห้องของฉัน: " .. table.concat(mine.members, ", "), TextWrapped = true, Font = Kit.BODY, Stroke = false })
+		local go = Kit.button(side, "เริ่ม!", "green", UDim2.new(0.5, -12, 0, 44), UDim2.new(0, 8, 1, -52), function() req("room", { action = "start" }) end)
+		FX.bob(go)
+		Kit.button(side, "ออก", "red", UDim2.new(0.5, -12, 0, 44), UDim2.new(0.5, 4, 1, -52), function() req("room", { action = "leave" }) end)
+	else
+		Kit.button(side, "ซื้อแพ็กแรร์ 💎", "gold", UDim2.new(1, -16, 0, 44), UDim2.new(0, 8, 1, -52), function() openScreen("Store") end)
 	end
+end
+
+-- RANKS (leaderboard)
+screens.Ranks = function(holder)
+	local p = Kit.panel(holder, UDim2.fromOffset(900, 560), UDim2.fromScale(0.55, 0.54), "🏆 อันดับทั่วโลก", { close = closeBtn(), sparkles = 10 })
+	local lb = state.leaderboard
+	if not lb then
+		task.spawn(function()
+			local ok, data = req("leaderboard")
+			if ok and data then state.leaderboard = data if state.screen == "Ranks" then refreshScreen() end end
+		end)
+	end
+	local MEDAL = { C.gold, Color3.fromRGB(210, 220, 240), Color3.fromRGB(230, 150, 90) }
+	local cols = {
+		{ "🏆 ผ่าน wave รวมมากสุด", lb and lb.total or {}, C.pink, function(v) return v .. " wave" end },
+		{ "🔥 ผ่านด่านยากสุด", lb and lb.hardest or {}, C.cyan, function(v)
+			local d, w = math.floor(v / 1000), v % 1000
+			return "ระดับ " .. d .. " · wave " .. w
+		end },
+	}
+	for ci, col in ipairs(cols) do
+		local box = new("Frame", { Size = UDim2.fromOffset(420, 470), Position = UDim2.fromOffset(20 + (ci - 1) * 440, 50), BackgroundColor3 = Color3.new(1, 1, 1), Parent = p })
+		Kit.corner(box, 16)
+		Kit.gradient(box, col[3]:Lerp(C.bg, 0.55), C.bg, 90)
+		Kit.glowStroke(box, 2, col[3], Color3.new(1, 1, 1))
+		Kit.text(box, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 8), Text = col[1] })
+		local list = new("ScrollingFrame", { Size = UDim2.new(1, -16, 1, -56), Position = UDim2.fromOffset(8, 48), BackgroundTransparency = 1, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = box })
+		new("UIListLayout", { Padding = UDim.new(0, 4), Parent = list })
+		if #col[2] == 0 then
+			Kit.text(list, { Size = UDim2.new(1, 0, 0, 60), Text = (lb and lb.offline) and "เปิด API Services ใน Game Settings เพื่อดูอันดับ" or "ยังไม่มีใครติดอันดับ เป็นคนแรกเลย!", TextWrapped = true, TextColor3 = C.dim, Font = Kit.BODY, Stroke = false })
+		end
+		for i, r in ipairs(col[2]) do
+			local top = i <= 3
+			local row = new("Frame", { Size = UDim2.new(1, -6, 0, top and 52 or 38), BackgroundColor3 = top and MEDAL[i]:Lerp(C.bg, 0.55) or C.panel, Parent = list })
+			Kit.corner(row, 10)
+			if top then Kit.glowStroke(row, 2, MEDAL[i], Color3.new(1, 1, 1)) FX.shine(row, 2 + i) end
+			local me = r.userId == player.UserId
+			Kit.text(row, { Size = UDim2.fromOffset(50, top and 40 or 28), Position = UDim2.fromOffset(6, 6), Text = top and ({ "🥇", "🥈", "🥉" })[i] or ("#" .. i), Stroke = not top, ZIndex = 4 })
+			Kit.text(row, { Size = UDim2.new(0.5, -60, 1, -12), Position = UDim2.fromOffset(62, 6), Text = r.name .. (me and " (คุณ)" or ""), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = me and C.gold or C.text, ZIndex = 4 })
+			Kit.text(row, { Size = UDim2.new(0.5, -14, 1, -12), Position = UDim2.new(0.5, 0, 0, 6), Text = col[4](r.value), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = col[3], ZIndex = 4 })
+		end
+	end
+	local st = state.profile and state.profile.stats or {}
+	Kit.text(p, { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.new(0, 20, 1, -34), Text = string.format("ของคุณ: ผ่านรวม %d wave · ระดับสูงสุดที่ผ่าน %d · เล่นไป %d รอบ", st.totalWaves or 0, st.maxDiff or 0, st.runs or 0), TextColor3 = C.gold, Font = Kit.BODY })
 end
 
 -- PETS
@@ -3972,7 +4281,12 @@ screens.Pets = function(holder)
 		Kit.text(box, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 28), Text = "โอกาส: " .. table.concat(odds, ", "), TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 		local label = egg.currency == "Coins" and ("เปิด " .. egg.price .. " เหรียญ") or ("เปิด R$" .. Meta.Products.StarEgg.robux)
 		local b = Kit.button(box, label, e[2], UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -40), function()
-			if egg.currency == "Coins" then req("pet", { action = "hatch", value = e[1] }) else req("buy", "StarEgg") end
+			if egg.currency == "Coins" then
+				local ok, res = req("pet", { action = "hatch", value = e[1] })
+				if ok and res then task.spawn(revealPet, res.tier) end
+			else
+				req("buy", "StarEgg")
+			end
 		end)
 		if egg.currency == "Robux" and not prof.paidRandom then b.Visible = false end
 	end
@@ -4010,7 +4324,7 @@ screens.Pets = function(holder)
 	for _, pet in ipairs(prof.pets) do if pet.uid == petSel.uid then sel = pet end end
 	if petSel.fuseMode then
 		Kit.text(det, { Size = UDim2.new(1, -16, 0, 60), Position = UDim2.fromOffset(8, 10), Text = "เลือก 3 ตัวขั้นเดียวกัน (" .. #petSel.fuse .. "/3)", TextWrapped = true })
-		Kit.button(det, "รวมร่าง ✦", "gold", UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 80), function()
+		Kit.button(det, "รวมร่าง ★", "gold", UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 80), function()
 			local ok = req("pet", { action = "fuse", value = petSel.fuse })
 			if ok then petSel.fuse = {} petSel.fuseMode = false end
 		end)
@@ -4136,37 +4450,109 @@ screens.Market = function(holder)
 	Kit.button(p, "รีเฟรช", "cyan", UDim2.fromOffset(140, 36), UDim2.new(1, -160, 1, -48), refreshScreen)
 end
 
--- STORE (Robux)
+-- STORE (Robux): hero banner + tabs, every card with its own look
+local storeTab = "Packs"
 screens.Store = function(holder)
 	local prof = state.profile
-	local p = Kit.panel(holder, UDim2.fromOffset(900, 540), UDim2.fromScale(0.55, 0.54), "ร้านเติม ✦", { close = closeBtn() })
-	local items = {
-		{ "RarePack5", "🎁", "สุ่มไอเท็มขั้นมหากาพย์ขึ้นไป 5 ชิ้น ตอนเริ่มรอบถัดไป" },
-		{ "RarePack10", "🎁", "สุ่มไอเท็มแรร์ 10 ชิ้น ตอนเริ่มรอบ" },
-		{ "RarePack20", "🎁", "สุ่มไอเท็มแรร์ 20 ชิ้น เริ่มมาก็เทพเลย" },
-		{ "CoinsS", "💰", "เหรียญ 2,500" },
-		{ "CoinsM", "💰", "เหรียญ 7,000" },
-		{ "CoinsL", "💰", "เหรียญ 20,000" },
-		{ "StarEgg", "🥚", "ไข่ดาว: สัตว์เลี้ยงขั้น 8-15 (ดูโอกาสที่หน้าสัตว์เลี้ยง)" },
-		{ "VIP", "👑", "+25% เหรียญ, AFK ได้ตั้งแต่ wave 20" },
-		{ "ProfileSlots", "📁", "สร้างโปรไฟล์ได้ 5 ช่อง" },
-	}
-	local grid = new("ScrollingFrame", { Size = UDim2.new(1, -40, 1, -70), Position = UDim2.fromOffset(20, 50), BackgroundTransparency = 1, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = p })
-	new("UIGridLayout", { CellSize = UDim2.fromOffset(270, 140), CellPadding = UDim2.fromOffset(12, 12), Parent = grid })
-	for i, it in ipairs(items) do
-		local prod = Meta.Products[it[1]]
-		if not (it[1] == "StarEgg" and prof and not prof.paidRandom) then
-			local tierLook = Rarity.Tiers[(i % 4) + 1]
-			local card = new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Parent = grid })
-			Kit.corner(card, 14)
-			Kit.gradient(card, tierLook.glow:Lerp(C.bg, 0.4), C.bg, 135)
-			Kit.glowStroke(card, 2, tierLook.color, C.pink)
-			Kit.sparkles(card, 2, tierLook.color)
-			Kit.text(card, { Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(10, 10), Text = it[2], Stroke = false })
-			Kit.text(card, { Size = UDim2.new(1, -86, 0, 26), Position = UDim2.fromOffset(78, 10), Text = prod.name, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true })
-			Kit.text(card, { Size = UDim2.new(1, -86, 0, 40), Position = UDim2.fromOffset(78, 38), Text = it[3], TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false })
-			Kit.button(card, "R$ " .. prod.robux, "gold", UDim2.new(1, -20, 0, 38), UDim2.new(0, 10, 1, -46), function() req("buy", it[1]) end)
+	local p = Kit.panel(holder, UDim2.fromOffset(960, 600), UDim2.fromScale(0.55, 0.53), nil, { close = closeBtn(), sparkles = 12 })
+	-- hero banner
+	local hero = new("Frame", { Size = UDim2.new(1, -24, 0, 120), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = p })
+	Kit.corner(hero, 16)
+	Kit.gradient(hero, Color3.fromRGB(255, 60, 190), Color3.fromRGB(110, 40, 255), 0)
+	FX.rays(hero, Color3.new(1, 1, 1), 700, 1).Position = UDim2.fromScale(0.82, 0.5)
+	Kit.sparkles(hero, 10, Color3.new(1, 1, 1))
+	Kit.text(hero, { Size = UDim2.fromOffset(560, 56), Position = UDim2.fromOffset(24, 12), Text = "✨ SPARK SHOP ✨", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	Kit.text(hero, { Size = UDim2.fromOffset(560, 30), Position = UDim2.fromOffset(24, 70), Text = "เริ่มเกมเทพตั้งแต่ wave 1 ด้วยแพ็กไอเท็มแรร์!", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold, ZIndex = 3 })
+	local mascot = Kit.text(hero, { Size = UDim2.fromOffset(110, 110), Position = UDim2.new(1, -150, 0, 5), Text = "🎁", Stroke = false, ZIndex = 3 })
+	FX.bob(mascot, 8)
+	FX.shine(hero, 2.5)
+	-- tabs
+	local tabs = { { "Packs", "🎁 แพ็กแรร์" }, { "Coins", "💰 เหรียญ" }, { "Pets", "🥚 ไข่ดาว" }, { "Passes", "👑 พาส" } }
+	for i, tb in ipairs(tabs) do
+		local b = Kit.button(p, tb[2], storeTab == tb[1] and "gold" or "dark", UDim2.fromOffset(200, 44), UDim2.fromOffset(20 + (i - 1) * 212, 144), function()
+			storeTab = tb[1]
+			refreshScreen()
+		end)
+		if storeTab == tb[1] then FX.punch(b, 0.1) end
+	end
+	local area = new("Frame", { Size = UDim2.new(1, -40, 1, -214), Position = UDim2.fromOffset(20, 200), BackgroundTransparency = 1, Parent = p })
+
+	-- one big product card
+	local function productCard(key, x, w, look)
+		local prod = Meta.Products[key]
+		local card = new("Frame", { Size = UDim2.new(0, w, 1, -10), Position = UDim2.fromOffset(x, 4), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = area })
+		Kit.corner(card, 18)
+		Kit.gradient(card, look.c1, look.c2, 150)
+		Kit.glowStroke(card, look.best and 4 or 2, look.stroke or C.gold, Color3.new(1, 1, 1))
+		FX.rays(card, look.ray or Color3.new(1, 1, 1), w * 1.6, 1).Position = UDim2.fromScale(0.5, 0.33)
+		Kit.sparkles(card, look.best and 8 or 4, Color3.new(1, 1, 1))
+		-- the big icon, stacked for bigger packs
+		local n = look.stack or 1
+		for k = 1, n do
+			local ic = Kit.text(card, { Size = UDim2.fromOffset(90, 90), Position = UDim2.new(0.5, (k - (n + 1) / 2) * 34, 0, 26 + math.abs(k - (n + 1) / 2) * 10), AnchorPoint = Vector2.new(0.5, 0), Text = look.icon, Stroke = false, Rotation = (k - (n + 1) / 2) * 12, ZIndex = 3 })
+			FX.bob(ic, 3 + k)
 		end
+		Kit.text(card, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 130), Text = look.title or prod.name, TextWrapped = true, ZIndex = 4 })
+		Kit.text(card, { Size = UDim2.new(1, -20, 0, 48), Position = UDim2.fromOffset(10, 166), Text = look.desc, TextWrapped = true, Font = Kit.BODY, TextColor3 = Color3.fromRGB(255, 235, 250), Stroke = false, ZIndex = 4 })
+		if look.ribbon then
+			local rib = new("Frame", { Size = UDim2.fromOffset(170, 30), Position = UDim2.new(1, -52, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 35, BackgroundColor3 = look.ribbonColor or C.red, ZIndex = 6, Parent = card })
+			Kit.text(rib, { Size = UDim2.new(1, 0, 1, -6), Position = UDim2.fromOffset(0, 3), Text = look.ribbon, ZIndex = 7 })
+		end
+		if look.bonus then
+			local bon = new("Frame", { Size = UDim2.fromOffset(86, 86), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = C.gold, Rotation = -12, ZIndex = 6, Parent = card })
+			Kit.corner(bon, 99)
+			new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3, Parent = bon })
+			Kit.text(bon, { Size = UDim2.fromScale(0.8, 0.6), Position = UDim2.fromScale(0.1, 0.2), Text = look.bonus, TextColor3 = Color3.fromRGB(120, 40, 0), Stroke = false, ZIndex = 7 })
+			FX.punch(bon, 0.3)
+		end
+		local price = Kit.button(card, "R$ " .. prod.robux, look.best and "green" or "gold", UDim2.new(1, -28, 0, 54), UDim2.new(0, 14, 1, -68), function()
+			local from = FX.centreOf(card)
+			if req("buy", key) then
+				FX.burst(from, { look.stroke or C.gold, C.pink, Color3.new(1, 1, 1) }, 30, 260)
+				FX.flash(C.gold, 0.3)
+				Sounds.play("reveal")
+			end
+		end)
+		price.ZIndex = 5
+		if look.best then FX.bob(price, 3) FX.shine(card, 2) end
+		return card
+	end
+
+	if storeTab == "Packs" then
+		local pending = prof and prof.pendingRareItems or 0
+		if pending > 0 then
+			Kit.text(area, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, -18), Text = "มีไอเท็มแรร์รอสุ่มอยู่ " .. pending .. " ชิ้น (จะสุ่มตอนเริ่มรอบถัดไป)", TextColor3 = C.gold, Font = Kit.BODY })
+		end
+		productCard("RarePack5", 0, 286, { icon = "🎁", stack = 1, c1 = Color3.fromRGB(60, 140, 255), c2 = Color3.fromRGB(40, 20, 90), stroke = C.cyan, title = "แพ็กแรร์ x5", desc = "ไอเท็มขั้นมหากาพย์ขึ้นไป 5 ชิ้น ตอนเริ่มรอบ" })
+		productCard("RarePack10", 300, 286, { icon = "🎁", stack = 2, c1 = Color3.fromRGB(200, 60, 255), c2 = Color3.fromRGB(50, 15, 90), stroke = C.pink, title = "แพ็กแรร์ x10", desc = "10 ชิ้น! เริ่มมาก็แรงกว่าเพื่อน", ribbon = "ยอดนิยม", ribbonColor = C.pink })
+		productCard("RarePack20", 600, 300, { icon = "🎁", stack = 3, c1 = Color3.fromRGB(255, 190, 40), c2 = Color3.fromRGB(120, 30, 120), stroke = C.gold, title = "แพ็กแรร์ x20", desc = "20 ชิ้น สายเปย์ตัวจริง เทพตั้งแต่ wave 1", ribbon = "คุ้มสุด!", best = true, bonus = "-19%" })
+	elseif storeTab == "Coins" then
+		productCard("CoinsS", 0, 286, { icon = "💰", stack = 1, c1 = Color3.fromRGB(255, 200, 80), c2 = Color3.fromRGB(90, 40, 20), desc = "ซื้อไข่ ปลดแมพ เลี้ยงสัตว์" })
+		productCard("CoinsM", 300, 286, { icon = "💰", stack = 2, c1 = Color3.fromRGB(255, 170, 60), c2 = Color3.fromRGB(100, 30, 40), desc = "เหรียญต่อ R$ มากกว่า 6%", bonus = "+6%" })
+		productCard("CoinsL", 600, 300, { icon = "💰", stack = 3, c1 = Color3.fromRGB(255, 120, 40), c2 = Color3.fromRGB(110, 20, 60), desc = "กองเหรียญยักษ์ เหรียญต่อ R$ มากกว่า 19%", ribbon = "คุ้มสุด!", best = true, bonus = "+19%" })
+	elseif storeTab == "Pets" then
+		if prof and prof.paidRandom then
+			local card = productCard("StarEgg", 0, 420, { icon = "🥚", stack = 1, c1 = Color3.fromRGB(120, 230, 255), c2 = Color3.fromRGB(60, 20, 120), stroke = C.cyan, title = "ไข่ดาว", desc = "สัตว์เลี้ยงขั้น 8-15 สุ่ม 1 ตัว", ribbon = "ใหม่!", best = true })
+			local odds = new("Frame", { Size = UDim2.new(0, 470, 1, -10), Position = UDim2.fromOffset(440, 4), BackgroundColor3 = C.bg, BackgroundTransparency = 0.2, Parent = area })
+			Kit.corner(odds, 16)
+			Kit.text(odds, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 8), Text = "โอกาสที่จะได้ (เปิดเผยตามกฎ Roblox)", TextColor3 = C.gold })
+			for i, o in ipairs(Pets.Eggs.Star.odds) do
+				local spec = Pets.Tiers[o[1]]
+				local y = 44 + (i - 1) * 36
+				Kit.text(odds, { Size = UDim2.new(0.6, -10, 0, 30), Position = UDim2.fromOffset(14, y), Text = spec.name .. " (ขั้น " .. o[1] .. ")", TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY, Stroke = false })
+				local barBg = new("Frame", { Size = UDim2.new(0.3, 0, 0, 14), Position = UDim2.new(0.6, 0, 0, y + 8), BackgroundColor3 = Color3.fromRGB(50, 30, 80), Parent = odds })
+				Kit.corner(barBg, 7)
+				local bar = new("Frame", { Size = UDim2.fromScale(o[2] / 30, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = barBg })
+				Kit.corner(bar, 7)
+				Kit.gradient(bar, C.cyan, C.pink, 0)
+				Kit.text(odds, { Size = UDim2.new(0.1, -4, 0, 30), Position = UDim2.new(0.9, 0, 0, y), Text = o[2] .. "%", TextColor3 = C.cyan })
+			end
+		else
+			Kit.text(area, { Size = UDim2.new(1, 0, 0, 60), Text = "ไข่ดาวแบบเติมเงินไม่เปิดในประเทศของคุณ เปิดไข่ด้วยเหรียญได้ที่หน้าสัตว์เลี้ยง", TextWrapped = true, TextColor3 = C.dim })
+		end
+	elseif storeTab == "Passes" then
+		productCard("VIP", 0, 440, { icon = "👑", stack = 1, c1 = Color3.fromRGB(255, 210, 80), c2 = Color3.fromRGB(120, 20, 100), title = prof and prof.vip and "VIP (มีแล้ว ✓)" or "VIP ถาวร", desc = "+25% เหรียญทุกรอบ, กด AFK ได้ตั้งแต่ wave 20, มงกุฎข้างชื่อ", ribbon = "ถาวร", best = true })
+		productCard("ProfileSlots", 460, 440, { icon = "📁", stack = 2, c1 = Color3.fromRGB(80, 200, 255), c2 = Color3.fromRGB(40, 20, 100), stroke = C.cyan, title = "โปรไฟล์ 5 ช่อง", desc = "ลองบิลด์ talent ได้หลายแบบ ไม่ต้องรีเซ็ต" })
 	end
 end
 
@@ -4290,7 +4676,11 @@ local function renderLevelUp()
 		Kit.text(card, { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 152), Text = string.format(st.fmt, c.amount), TextColor3 = st.color })
 		Kit.text(card, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 188), Text = st.name, Font = Kit.BODY })
 		Kit.text(card, { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.fromOffset(8, 240), Text = tier.name, TextColor3 = tier.color })
-		card.MouseButton1Click:Connect(function() req("levelUp", i) end)
+		card.MouseButton1Click:Connect(function()
+			FX.burst(FX.centreOf(card), { tier.color, st.color, Color3.new(1, 1, 1) }, 20, 180)
+			Sounds.play("levelup", 1.1)
+			req("levelUp", i)
+		end)
 	end
 end
 
@@ -4300,9 +4690,25 @@ local function renderShop()
 	if me.pendingLevelUps > 0 and me.levelChoices then return renderLevelUp() end
 	clear(modal)
 	local p = Kit.panel(modal, UDim2.fromOffset(1060, 600), UDim2.fromScale(0.5, 0.54), "🛒 MEME MARKET · พักระหว่าง wave", { sparkles = 10 })
+	local animate = state.shopAnim
+	state.shopAnim = false
+	local ownedTarget -- set below, used by the buy animation
 	for i, o in ipairs(shop.offer) do
+		local card
 		local opts = { tier = o.tier, price = o.price, sold = o.sold, locked = shop.locked[i], size = UDim2.fromOffset(180, 270), pos = UDim2.fromOffset(20 + (i - 1) * 192, 46),
-			onBuy = function() req("shop", { action = "buy", value = i }) end, onLock = function() req("shop", { action = "lock", value = i }) end }
+			onLock = function() req("shop", { action = "lock", value = i }) end }
+		opts.onBuy = function()
+			local from = FX.centreOf(card)
+			local ok = req("shop", { action = "buy", value = i })
+			if ok then
+				local t = Rarity.Tiers[o.tier]
+				Sounds.play("buy")
+				FX.burst(from, { t.color, C.gold, Color3.new(1, 1, 1) }, 18 + o.tier * 4, 140 + o.tier * 30)
+				FX.flash(t.color, 0.12 + o.tier * 0.05)
+				FX.floatText(from, "-" .. o.price, Color3.fromRGB(160, 255, 120))
+				if ownedTarget and ownedTarget.Parent then FX.flyTo(from, ownedTarget, opts.icon, t.color) end
+			end
+		end
 		if o.kind == "weapon" then
 			local def = Weapons.Types[o.id]
 			opts.icon, opts.name, opts.kindLabel, opts.pattern = def.icon, def.name, "อาวุธ", "rings"
@@ -4313,7 +4719,21 @@ local function renderShop()
 			local it = Items.ById[o.id]
 			opts.icon, opts.badge, opts.name, opts.kindLabel, opts.pattern, opts.desc = it.icon, it.badge, it.name, "ไอเท็ม", it.pattern, it.desc
 		end
-		Kit.itemCard(p, opts)
+		card = Kit.itemCard(p, opts)
+		if o.tier >= 3 and not o.sold then
+			card.ClipsDescendants = true
+			local glow = FX.rays(card, Rarity.Tiers[o.tier].color, 260, 0)
+			glow.Position = UDim2.fromScale(0.5, 0.25)
+		end
+		if animate then
+			local sc = new("UIScale", { Scale = 0, Parent = card })
+			card.Rotation = -12
+			task.delay(i * 0.08, function()
+				FX.tween(sc, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+				FX.tween(card, 0.4, { Rotation = 0 }, Enum.EasingStyle.Back)
+				Sounds.play("hover", 0.9 + i * 0.1)
+			end)
+		end
 	end
 	-- right column: stats
 	local statBox = new("ScrollingFrame", { Size = UDim2.fromOffset(250, 380), Position = UDim2.new(1, -270, 0, 46), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = p })
@@ -4348,6 +4768,7 @@ local function renderShop()
 	end
 	-- owned items strip
 	local owned = new("ScrollingFrame", { Size = UDim2.new(0, 760, 0, 70), Position = UDim2.fromOffset(20, 440), BackgroundColor3 = C.bg, BackgroundTransparency = 0.4, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = p })
+	ownedTarget = owned
 	Kit.corner(owned, 10)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), Parent = owned })
 	for _, e in ipairs(me.items) do
@@ -4360,7 +4781,10 @@ local function renderShop()
 		if e.n > 1 then Kit.text(b, { Size = UDim2.fromOffset(26, 18), Position = UDim2.new(1, -28, 1, -20), Text = "x" .. e.n }) end
 	end
 	Kit.text(p, { Size = UDim2.fromOffset(300, 24), Position = UDim2.new(1, -270, 0, 436), Text = "ไอเท็มทั้งหมดในเกม: " .. Items.Count .. " ชิ้น", TextColor3 = C.dim, Font = Kit.BODY })
-	Kit.button(p, "🎲 สุ่มใหม่ (" .. shop.rerollCost .. ")", "cyan", UDim2.fromOffset(220, 50), UDim2.new(0, 20, 1, -66), function() req("shop", { action = "reroll" }) end)
+	Kit.button(p, "🎲 สุ่มใหม่ (" .. shop.rerollCost .. ")", "cyan", UDim2.fromOffset(220, 50), UDim2.new(0, 20, 1, -66), function()
+		state.shopAnim = true
+		if req("shop", { action = "reroll" }) then Sounds.play("reroll") else state.shopAnim = false end
+	end)
 	Kit.text(p, { Size = UDim2.fromOffset(260, 40), Position = UDim2.new(0, 260, 1, -62), Text = "เมล็ด " .. me.seeds, TextColor3 = Color3.fromRGB(160, 255, 120) })
 	Kit.button(p, "พร้อม! ไปต่อ ▶", "green", UDim2.fromOffset(260, 50), UDim2.new(1, -280, 1, -66), function()
 		req("shop", { action = "ready" })
@@ -4391,7 +4815,7 @@ local function renderResults(r)
 		Kit.text(p, { Size = UDim2.new(0.4, -30, 0, 34), Position = UDim2.new(0.6, 0, 0, 40 + i * 42), Text = l[2], TextColor3 = l[3], TextXAlignment = Enum.TextXAlignment.Right })
 	end
 	if r.levelUps > 0 then
-		Kit.text(p, { Size = UDim2.new(1, -40, 0, 30), Position = UDim2.new(0, 20, 1, -110), Text = "✦ เลเวลไอดีขึ้น " .. r.levelUps .. " ระดับ! ไปอัป talent ได้เลย", TextColor3 = C.pink })
+		Kit.text(p, { Size = UDim2.new(1, -40, 0, 30), Position = UDim2.new(0, 20, 1, -110), Text = "★ เลเวลไอดีขึ้น " .. r.levelUps .. " ระดับ! ไปอัป talent ได้เลย", TextColor3 = C.pink })
 	end
 	Kit.button(p, "กลับล็อบบี้", "pink", UDim2.fromOffset(220, 48), UDim2.new(0.5, -110, 1, -64), function() clear(modal) end)
 end
@@ -4413,12 +4837,88 @@ local function applyMapLighting(mapId)
 	end
 end
 
+---------------------------------------------------------------- big reveals (rare item pack, egg hatch)
+function revealItems(ids)
+	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.25, ZIndex = 30, Parent = layers.FX })
+	FX.glow(holder, C.gold, 30)
+	local title = Kit.text(holder, { Size = UDim2.fromOffset(700, 60), Position = UDim2.new(0.5, 0, 0, 60), AnchorPoint = Vector2.new(0.5, 0), Text = "✨ แพ็กไอเท็มแรร์ ✨", TextColor3 = C.gold, ZIndex = 31 })
+	FX.punch(title, 0.5)
+	local grid = new("Frame", { Size = UDim2.fromOffset(1000, 520), Position = UDim2.new(0.5, 0, 0, 140), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, ZIndex = 31, Parent = holder })
+	new("UIGridLayout", { CellSize = UDim2.fromOffset(120, 160), CellPadding = UDim2.fromOffset(8, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = grid })
+	Sounds.play("reveal")
+	for i, id in ipairs(ids) do
+		task.delay(0.12 * i, function()
+			local it = Items.ById[id]
+			local t = Rarity.Tiers[it.tier]
+			local cell = new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 32, Parent = grid })
+			Kit.corner(cell, 12)
+			Kit.gradient(cell, t.glow:Lerp(C.bg, 0.2), C.bg, 150)
+			Kit.glowStroke(cell, 3, t.color, Color3.new(1, 1, 1))
+			Kit.text(cell, { Size = UDim2.new(1, 0, 0, 70), Position = UDim2.fromOffset(0, 10), Text = it.icon, Stroke = false, ZIndex = 33 })
+			Kit.text(cell, { Size = UDim2.new(1, -8, 0, 40), Position = UDim2.fromOffset(4, 86), Text = it.name, TextWrapped = true, ZIndex = 33 })
+			Kit.text(cell, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 132), Text = t.name, TextColor3 = t.color, ZIndex = 33 })
+			FX.punch(cell, 0.6)
+			Sounds.play("coin", 1 + i * 0.05)
+			if it.tier >= 4 then FX.flash(t.color, 0.25) end
+		end)
+	end
+	task.delay(0.12 * #ids + 0.6, function()
+		local b = Kit.button(holder, "เยี่ยม! ไปลุย", "gold", UDim2.fromOffset(260, 56), UDim2.new(0.5, -130, 1, -90), function() holder:Destroy() end)
+		b.ZIndex = 35
+		FX.bob(b)
+		task.delay(4, function() if holder.Parent then FX.tween(holder, 0.3, { BackgroundTransparency = 1 }) task.wait(0.3) holder:Destroy() end end)
+	end)
+end
+
+function revealPet(tier)
+	local spec = Pets.Tiers[tier]
+	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.25, ZIndex = 30, Parent = layers.FX })
+	local col = Rarity.Tiers[math.clamp(math.ceil(tier / 8), 1, 4)].color
+	FX.glow(holder, col, 30)
+	Sounds.play("hatch")
+	-- egg wobbles, then cracks open
+	local egg = Kit.text(holder, { Size = UDim2.fromOffset(200, 200), Position = UDim2.fromScale(0.5, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), Text = "🥚", Stroke = false, ZIndex = 31 })
+	for k = 1, 6 do
+		FX.tween(egg, 0.12, { Rotation = (k % 2 == 0) and 15 or -15 })
+		task.wait(0.13)
+	end
+	egg:Destroy()
+	FX.flash(Color3.new(1, 1, 1), 0.7)
+	FX.burst(UDim2.fromScale(0.5, 0.45), { col, C.gold, Color3.new(1, 1, 1) }, 26, 300)
+	Sounds.play("reveal")
+	local vpHolder = new("Frame", { Size = UDim2.fromOffset(360, 360), Position = UDim2.fromScale(0.5, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 31, Parent = holder })
+	local vp = Kit.viewport(vpHolder, PetBuilder.build(spec, nil), UDim2.fromScale(1, 1), UDim2.new(), true)
+	vp.ZIndex = 32
+	FX.punch(vpHolder, 0.8)
+	Kit.text(holder, { Size = UDim2.fromOffset(600, 56), Position = UDim2.new(0.5, 0, 0.45, 190), AnchorPoint = Vector2.new(0.5, 0), Text = spec.name, TextColor3 = col, ZIndex = 33 })
+	Kit.text(holder, { Size = UDim2.fromOffset(600, 30), Position = UDim2.new(0.5, 0, 0.45, 248), AnchorPoint = Vector2.new(0.5, 0), Text = "ขั้น " .. tier .. " / " .. Pets.COUNT, TextColor3 = C.text, ZIndex = 33 })
+	local b = Kit.button(holder, "เย้!", "pink", UDim2.fromOffset(200, 52), UDim2.new(0.5, -100, 1, -90), function() holder:Destroy() end)
+	b.ZIndex = 35
+end
+
 ---------------------------------------------------------------- push handling
 local lastRunState
 Push.OnClientEvent:Connect(function(topic, data)
 	if topic == "Profile" then
+		local oldCoins = state.profile and state.profile.coins
 		state.profile = data
-		coinText.Text = tostring(data.coins)
+		if oldCoins and data.coins > oldCoins then
+			-- coins rain into the wallet
+			FX.countTo(coinText, oldCoins, data.coins)
+			Sounds.play("cash")
+			local from = UDim2.new(0.5, 0, 0.5, 0)
+			for i = 1, math.clamp(math.floor((data.coins - oldCoins) / 50), 3, 12) do
+				task.delay(i * 0.05, function()
+					FX.flyTo(from + UDim2.fromOffset(math.random(-120, 120), math.random(-60, 60)), coinBox, "$", C.gold, function() Sounds.play("coin", 1 + i * 0.04) end)
+				end)
+			end
+			FX.floatText(FX.centreOf(coinBox) + UDim2.fromOffset(0, 40), "+" .. (data.coins - oldCoins), C.gold)
+		elseif oldCoins and data.coins < oldCoins then
+			FX.countTo(coinText, oldCoins, data.coins)
+			FX.punch(coinBox, -0.1)
+		else
+			coinText.Text = tostring(data.coins)
+		end
 		local cur = data.profiles[data.active]
 		profText.Text = string.format("%s · Lv.%d%s", cur.name, cur.level, data.vip and " 👑" or "")
 		profXp.Size = UDim2.fromScale(math.clamp(cur.xp / cur.xpNeed, 0, 1), 1)
@@ -4433,6 +4933,8 @@ Push.OnClientEvent:Connect(function(topic, data)
 			nav.Visible, panelHolder.Visible = true, true
 			applyMapLighting(nil)
 			lastRunState = nil
+			state.bossShown = false
+			Sounds.music("musicLobby")
 			return
 		end
 		state.run = data
@@ -4454,32 +4956,75 @@ Push.OnClientEvent:Connect(function(topic, data)
 				bossBar.Visible = false
 			end
 		end
+		if data.boss and not state.bossShown then
+			state.bossShown = true
+			FX.banner("BOSS!", "👑 " .. data.boss.name, C.red)
+			FX.flash(C.red, 0.4)
+			Sounds.play("boss")
+		elseif data.boss == false then
+			state.bossShown = false
+		end
 		if data.state ~= lastRunState then
 			if data.state == "Wave" or data.state == "Starting" then clear(modal) bossBar.Visible = data.boss and true or false end
+			if data.state == "Wave" then
+				local diff = Meta.Difficulties[data.difficulty or 1]
+				FX.banner("WAVE " .. data.wave, "ระดับ " .. diff.level .. " · " .. diff.name, diff.color)
+				Sounds.play("waveStart")
+				Sounds.music("musicBattle")
+			elseif data.state == "Shop" and lastRunState == "Wave" then
+				FX.banner("CLEAR!", "รอด wave " .. data.wave .. " แล้ว", C.green)
+				Sounds.play("waveClear")
+			elseif data.state == "Starting" then
+				Sounds.music("musicBattle")
+			end
 			if data.state == "Down" then renderDown() end
 			lastRunState = data.state
 		elseif data.state == "Down" then
 			renderDown()
 		end
 	elseif topic == "RunPlayer" then
+		local old = state.me
 		state.me = data
 		renderMe()
+		if old then
+			if data.seeds > old.seeds then
+				FX.countTo(seedText, old.seeds, data.seeds)
+				FX.punch(statusBox, 0.06)
+				Sounds.play("coin", 1 + math.min(0.5, (data.seeds - old.seeds) * 0.03))
+				FX.floatText(FX.centreOf(seedText) + UDim2.fromOffset(0, 30), "+" .. (data.seeds - old.seeds), Color3.fromRGB(160, 255, 120), 26)
+			end
+			if data.level > old.level then
+				FX.banner("LEVEL UP!", "Lv " .. data.level, C.cyan)
+				Sounds.play("levelup")
+			end
+			if data.kills > old.kills then Sounds.play("kill", 0.9 + math.random() * 0.3) end
+			if #data.weapons ~= #old.weapons or (function()
+				for i, w in ipairs(data.weapons) do
+					if old.weapons[i] and old.weapons[i].tier ~= w.tier and old.weapons[i].type == w.type then return true end
+				end
+				return false
+			end)() then
+				FX.burst(FX.centreOf(weaponRow), { C.gold, C.pink, C.cyan }, 18, 140)
+			end
+		end
 		if state.run and state.run.state == "Shop" and data.pendingLevelUps > 0 and data.levelChoices then
 			renderLevelUp()
 		elseif state.run and state.run.state == "Shop" and modal:FindFirstChildWhichIsA("Frame") then
 			renderShop()
 		end
 	elseif topic == "Shop" then
+		local wave = state.run and state.run.wave or 0
+		if state.shopWave ~= wave then state.shopAnim = true end
+		state.shopWave = wave
 		state.shop = data
 		renderShop()
 	elseif topic == "Results" then
 		renderResults(data)
 	elseif topic == "RarePack" then
-		local names = {}
-		for i, id in ipairs(data.items) do
-			if i <= 6 then table.insert(names, Items.ById[id].icon) end
-		end
-		toast("✦ แพ็กแรร์: ได้ไอเท็ม " .. #data.items .. " ชิ้น " .. table.concat(names, ""), C.gold)
+		revealItems(data.items)
+	elseif topic == "Leaderboard" then
+		state.leaderboard = data
+		if state.screen == "Ranks" then refreshScreen() end
 	elseif topic == "Toast" then
 		toast(data.text, data.color)
 	end
@@ -4490,6 +5035,12 @@ game:GetService("RunService").RenderStepped:Connect(function()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum and hud.Visible then
+		if state.lastHP and hum.Health < state.lastHP - 0.5 and hum.MaxHealth == state.lastMax then
+			FX.flash(C.red, math.clamp((state.lastHP - hum.Health) / hum.MaxHealth * 2, 0.08, 0.35))
+			FX.punch(hpBg, 0.15)
+			Sounds.play("hurt", 0.9 + math.random() * 0.2)
+		end
+		state.lastHP, state.lastMax = hum.Health, hum.MaxHealth
 		hpFill.Size = UDim2.fromScale(math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1), 1)
 		hpText.Text = math.floor(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
 	end
@@ -4549,14 +5100,247 @@ task.spawn(function()
 		coinText.Text = tostring(snap.coins)
 	end
 	applyMapLighting(nil)
-	openScreen("Play")
+	Sounds.music("musicLobby")
+	local okOpen, errOpen = pcall(openScreen, "Play")
+	if not okOpen then
+		warn("[Client] open Play failed:", errOpen)
+		player:SetAttribute("ClientError", tostring(errOpen))
+	end
+	-- Studio-only hook so automated playtests can open screens
+	if game:GetService("RunService"):IsStudio() then
+		player:GetAttributeChangedSignal("DebugScreen"):Connect(function()
+			local s = player:GetAttribute("DebugScreen")
+			state.screen = nil
+			if s and s ~= "" then openScreen(s) end
+		end)
+	end
 end)
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX24"><Properties><string name="Name">UI</string></Properties><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Kit</string><ProtectedString name="Source"><![CDATA[-- UI kit: neon idol-stage look (deep purple, magenta/cyan glow, sparkles, gradient strokes).
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX27"><Properties><string name="Name">UI</string></Properties><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">FX</string><ProtectedString name="Source"><![CDATA[-- Juicy UI feedback: bursts, flying icons, punchy counters, big banners, screen flashes.
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local Kit = require(script.Parent.Kit)
+local C, new = Kit.C, Kit.new
+
+local FX = {}
+FX.layer = nil -- set by the client: a full-screen frame on top of everything
+
+local function tween(o, t, props, style, dir)
+	local tw = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+	tw:Play()
+	return tw
+end
+FX.tween = tween
+
+-- position of a gui object's centre inside FX.layer coordinates
+local function centreOf(obj)
+	local layer = FX.layer
+	local scale = layer:FindFirstChildOfClass("UIScale")
+	local s = scale and scale.Scale or 1
+	local p = obj.AbsolutePosition + obj.AbsoluteSize / 2 - layer.AbsolutePosition
+	return UDim2.fromOffset(p.X / s, p.Y / s)
+end
+FX.centreOf = centreOf
+
+-- star/confetti burst at a gui position
+function FX.burst(pos, colors, count, power)
+	colors = colors or { C.pink, C.cyan, C.gold, Color3.new(1, 1, 1) }
+	count = count or 14
+	power = power or 120
+	for i = 1, count do
+		local col = colors[(i % #colors) + 1]
+		local piece
+		if i % 3 == 0 then
+			piece = Kit.star(FX.layer, pos, math.random(14, 24), col)
+		else
+			piece = new("Frame", { Size = UDim2.fromOffset(math.random(6, 12), math.random(4, 8)), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = col, BorderSizePixel = 0, Rotation = math.random(0, 360), ZIndex = 50, Parent = FX.layer })
+			Kit.corner(piece, 3)
+		end
+		piece.ZIndex = 50
+		local a = math.random() * math.pi * 2
+		local d = power * (0.5 + math.random() * 0.8)
+		local target = pos + UDim2.fromOffset(math.cos(a) * d, math.sin(a) * d)
+		tween(piece, 0.55 + math.random() * 0.3, { Position = target, Rotation = piece.Rotation + math.random(-200, 200) }, Enum.EasingStyle.Quart)
+		task.delay(0.45, function()
+			if piece.Parent then
+				tween(piece, 0.35, { Size = UDim2.fromOffset(0, 0) })
+				task.delay(0.36, function() piece:Destroy() end)
+			end
+		end)
+	end
+	-- expanding glow ring
+	local ring = new("Frame", { Size = UDim2.fromOffset(10, 10), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 49, Parent = FX.layer })
+	Kit.corner(ring, 999)
+	local st = new("UIStroke", { Color = colors[1], Thickness = 6, Parent = ring })
+	tween(ring, 0.45, { Size = UDim2.fromOffset(power * 1.6, power * 1.6) })
+	tween(st, 0.45, { Transparency = 1, Thickness = 1 })
+	task.delay(0.5, function() ring:Destroy() end)
+end
+
+-- an icon (emoji text or coin) that flies from one place to a target gui, then pops the target
+function FX.flyTo(fromPos, target, icon, color, onArrive)
+	local l = Kit.text(FX.layer, { Size = UDim2.fromOffset(36, 36), Position = fromPos, AnchorPoint = Vector2.new(0.5, 0.5), Text = icon or "S", TextColor3 = color or C.gold, ZIndex = 60 })
+	local to = centreOf(target)
+	local mid = UDim2.new(0, (fromPos.X.Offset + to.X.Offset) / 2 + math.random(-80, 80), 0, math.min(fromPos.Y.Offset, to.Y.Offset) - math.random(40, 120))
+	local tw = tween(l, 0.25, { Position = mid, Size = UDim2.fromOffset(48, 48) }, Enum.EasingStyle.Sine)
+	tw.Completed:Once(function()
+		local tw2 = tween(l, 0.3, { Position = to, Size = UDim2.fromOffset(22, 22) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tw2.Completed:Once(function()
+			l:Destroy()
+			FX.punch(target)
+			if onArrive then onArrive() end
+		end)
+	end)
+end
+
+-- squash-and-stretch pop on any gui object (adds a UIScale if missing)
+function FX.punch(obj, amount)
+	if not obj or not obj.Parent then return end
+	local sc = obj:FindFirstChild("PunchScale") or new("UIScale", { Name = "PunchScale", Parent = obj })
+	sc.Scale = 1 + (amount or 0.25)
+	tween(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Elastic)
+end
+
+-- number that ticks up with a flash
+local counting = {}
+function FX.countTo(label, from, to, prefix)
+	prefix = prefix or ""
+	counting[label] = (counting[label] or 0) + 1
+	local id = counting[label]
+	local start = os.clock()
+	local dur = math.clamp(math.abs(to - from) / 200, 0.25, 1.2)
+	local baseColor = label.TextColor3
+	label.TextColor3 = Color3.new(1, 1, 1)
+	task.spawn(function()
+		while os.clock() - start < dur do
+			if counting[label] ~= id then return end
+			local t = (os.clock() - start) / dur
+			label.Text = prefix .. tostring(math.floor(from + (to - from) * (1 - (1 - t) ^ 3)))
+			RunService.RenderStepped:Wait()
+		end
+		if counting[label] == id then
+			label.Text = prefix .. tostring(to)
+			tween(label, 0.4, { TextColor3 = baseColor })
+		end
+	end)
+end
+
+-- floating "+12" text that rises and fades
+function FX.floatText(pos, text, color, size)
+	local l = Kit.text(FX.layer, { Size = UDim2.fromOffset(160, size or 34), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5), Text = text, TextColor3 = color or C.gold, ZIndex = 55 })
+	FX.punch(l, 0.6)
+	tween(l, 0.9, { Position = pos - UDim2.fromOffset(0, 60), TextTransparency = 1 })
+	task.delay(0.95, function() l:Destroy() end)
+end
+
+-- full-screen colour flash
+function FX.flash(color, strength)
+	local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color or Color3.new(1, 1, 1), BackgroundTransparency = 1 - (strength or 0.35), ZIndex = 40, Parent = FX.layer })
+	tween(f, 0.4, { BackgroundTransparency = 1 })
+	task.delay(0.45, function() f:Destroy() end)
+end
+
+-- giant slam-in banner with light rays ("WAVE 5", "LEVEL UP!", "CLEAR!")
+function FX.banner(text, sub, color)
+	color = color or C.pink
+	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 45, Parent = FX.layer })
+	local rays = new("Frame", { Size = UDim2.fromOffset(900, 900), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 45, Parent = holder })
+	for i = 0, 5 do
+		local r = new("Frame", { Size = UDim2.new(0, 60, 1, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = i * 30, BackgroundColor3 = color, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 45, Parent = rays })
+		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = r })
+	end
+	tween(rays, 1.6, { Rotation = 60 }, Enum.EasingStyle.Linear)
+	local box = new("Frame", { Size = UDim2.fromOffset(720, 150), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 46, Parent = holder })
+	local sc = new("UIScale", { Scale = 3, Parent = box })
+	local t = Kit.text(box, { Size = UDim2.new(1, 0, 0.7, 0), Text = text, TextColor3 = Color3.new(1, 1, 1), ZIndex = 47 })
+	local stroke = t:FindFirstChildOfClass("UIStroke")
+	if stroke then stroke.Color = color stroke.Thickness = 5 end
+	Kit.gradient(t, Color3.new(1, 1, 1), color:Lerp(Color3.new(1, 1, 1), 0.4), 90)
+	if sub then Kit.text(box, { Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.7), Text = sub, TextColor3 = C.gold, ZIndex = 47 }) end
+	tween(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	FX.burst(UDim2.new(0.5, 0, 0.42, 0), { color, C.gold, Color3.new(1, 1, 1) }, 22, 260)
+	task.delay(1.4, function()
+		tween(sc, 0.3, { Scale = 0.2 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		for _, d in ipairs(holder:GetDescendants()) do
+			if d:IsA("TextLabel") then tween(d, 0.3, { TextTransparency = 1 }) end
+			if d:IsA("Frame") and d.BackgroundTransparency < 1 then tween(d, 0.3, { BackgroundTransparency = 1 }) end
+		end
+		task.delay(0.35, function() holder:Destroy() end)
+	end)
+end
+
+-- shimmering light sweep across a frame (store cards, best-value badges)
+function FX.shine(frame, period)
+	local s = new("Frame", { Size = UDim2.new(0.25, 0, 1.6, 0), Position = UDim2.new(-0.4, 0, -0.3, 0), Rotation = 20, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = (frame.ZIndex or 1) + 2, Parent = frame })
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }), Parent = s })
+	frame.ClipsDescendants = true
+	task.spawn(function()
+		while s.Parent do
+			s.Position = UDim2.new(-0.4, 0, -0.3, 0)
+			tween(s, 0.9, { Position = UDim2.new(1.2, 0, -0.3, 0) }, Enum.EasingStyle.Sine)
+			task.wait((period or 3) + math.random())
+		end
+	end)
+end
+
+-- gentle idle bob for important buttons ("buy me!")
+function FX.bob(obj, amount)
+	local base = obj.Position
+	task.spawn(function()
+		while obj.Parent do
+			tween(obj, 0.7, { Position = base - UDim2.fromOffset(0, amount or 4) }, Enum.EasingStyle.Sine)
+			task.wait(0.7)
+			tween(obj, 0.7, { Position = base }, Enum.EasingStyle.Sine)
+			task.wait(0.7)
+		end
+	end)
+end
+
+-- big soft pulsing glow in the middle of a full-screen frame (reveals)
+function FX.glow(parent, color, z)
+	local g = new("Frame", { Size = UDim2.fromOffset(700, 700), Position = UDim2.fromScale(0.5, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = color, BackgroundTransparency = 0.2, ZIndex = z or 1, Parent = parent })
+	Kit.corner(g, 999)
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0.75), NumberSequenceKeypoint.new(1, 1) }), Parent = g }).Rotation = 0
+	-- radial look: a second, smaller, brighter core
+	local core = new("Frame", { Size = UDim2.fromScale(0.45, 0.45), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, ZIndex = z or 1, Parent = g })
+	Kit.corner(core, 999)
+	g.BackgroundTransparency = 0.7
+	task.spawn(function()
+		while g.Parent do
+			tween(g, 0.9, { Size = UDim2.fromOffset(780, 780) }, Enum.EasingStyle.Sine)
+			task.wait(0.9)
+			tween(g, 0.9, { Size = UDim2.fromOffset(660, 660) }, Enum.EasingStyle.Sine)
+			task.wait(0.9)
+		end
+	end)
+	Kit.sparkles(parent, 14, color)
+	return g
+end
+
+-- spinning light rays behind a frame (store hero, rare reveals)
+function FX.rays(parent, color, size, z)
+	local rays = new("Frame", { Size = UDim2.fromOffset(size or 400, size or 400), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = z or 1, Parent = parent })
+	for i = 0, 4 do
+		local r = new("Frame", { Size = UDim2.new(0, 40, 1, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = i * 36, BackgroundColor3 = color or C.gold, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = z or 1, Parent = rays })
+		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = r })
+	end
+	task.spawn(function()
+		while rays.Parent do
+			rays.Rotation = (rays.Rotation + 0.4) % 360
+			RunService.RenderStepped:Wait()
+		end
+	end)
+	return rays
+end
+
+return FX
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">Kit</string><ProtectedString name="Source"><![CDATA[-- UI kit: neon idol-stage look (deep purple, magenta/cyan glow, sparkles, gradient strokes).
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Sounds = require(script.Parent.Sounds)
 
 local Kit = {}
 
@@ -4666,7 +5450,7 @@ function Kit.panel(parent, size, pos, title, opts)
 		Kit.star(rib, UDim2.new(1, 6, 0.5, 0), 22, Kit.C.gold)
 	end
 	if opts.close then
-		local x = Kit.button(f, "✕", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
+		local x = Kit.button(f, "X", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
 		x.AnchorPoint = Vector2.new(1, 0)
 		x.ZIndex = 6
 	end
@@ -4692,11 +5476,15 @@ function Kit.button(parent, text, style, size, pos, onClick)
 	Kit.corner(shine, 10)
 	local l = Kit.text(b, { Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), Text = text, Name = "Label" })
 	local scale = new("UIScale", { Parent = b })
-	b.MouseEnter:Connect(function() TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.06 }):Play() end)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.06 }):Play()
+		Sounds.play("hover", 1 + math.random() * 0.1)
+	end)
 	b.MouseLeave:Connect(function() TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play() end)
 	b.MouseButton1Click:Connect(function()
 		scale.Scale = 0.9
 		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		Sounds.play("click")
 		if onClick then onClick() end
 	end)
 	b:SetAttribute("Style", style)
@@ -4711,7 +5499,7 @@ function Kit.coin(parent, size, pos, kind)
 	Kit.corner(f, 99)
 	Kit.gradient(f, c1, c2, 45)
 	new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Parent = f })
-	Kit.text(f, { Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.15, 0.15), Text = kind == "seed" and "S" or "✦", Stroke = false, TextColor3 = Color3.new(1, 1, 1) })
+	Kit.text(f, { Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.15, 0.15), Text = kind == "seed" and "S" or "★", Stroke = false, TextColor3 = Color3.new(1, 1, 1) })
 	return f
 end
 
@@ -4810,4 +5598,73 @@ function Kit.viewport(parent, model, size, pos, spin)
 end
 
 return Kit
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">Sounds</string><ProtectedString name="Source"><![CDATA[-- Sound effects + music. Free Creator Store audio picked as placeholders; swap any id here.
+local SoundService = game:GetService("SoundService")
+
+local Sounds = {}
+
+Sounds.Ids = {
+	coin = 135483737426662, -- picking up seeds / coins
+	cash = 134810204798705, -- account coins added (end of run, purchases)
+	buy = 81978059279787, -- shop purchase
+	reroll = 9114073627, -- shop reroll
+	levelup = 112485797063762, -- run level up
+	hit = 74500363762909, -- player hurt thud
+	kill = 113631083378540, -- hamster pops
+	hurt = 112620617966713, -- player takes damage
+	waveStart = 81049048264853, -- wave begins
+	waveClear = 9047103106, -- wave cleared jingle
+	boss = 132266019842296, -- boss appears
+	click = 87437544236708, -- button click
+	hover = 122592977568483, -- button hover
+	error = 91501650514390, -- not enough money / not allowed
+	fuse = 3406813517, -- weapon / pet fuse
+	hatch = 9113959343, -- egg crack
+	reveal = 73774648241042, -- rare item / pet reveal
+	musicLobby = 89402602954424,
+	musicBattle = 1842261711,
+}
+Sounds.Volume = { musicLobby = 0.25, musicBattle = 0.22, hover = 0.25, coin = 0.35, kill = 0.3 }
+
+local cache = {}
+local function get(name)
+	if cache[name] then return cache[name] end
+	local id = Sounds.Ids[name]
+	if not id or id == 0 then return nil end
+	local s = Instance.new("Sound")
+	s.Name = "SFX_" .. name
+	s.SoundId = "rbxassetid://" .. id
+	s.Volume = Sounds.Volume[name] or 0.6
+	s.Parent = SoundService
+	cache[name] = s
+	return s
+end
+
+local lastPlay = {}
+function Sounds.play(name, pitch)
+	local now = os.clock()
+	if lastPlay[name] and now - lastPlay[name] < 0.05 then return end -- avoid stacking 50 coin sounds in one frame
+	lastPlay[name] = now
+	local s = get(name)
+	if not s then return end
+	local c = s:Clone()
+	c.PlaybackSpeed = pitch or 1
+	c.Parent = SoundService
+	c:Play()
+	c.Ended:Once(function() c:Destroy() end)
+	task.delay(8, function() if c.Parent then c:Destroy() end end)
+end
+
+local current
+function Sounds.music(name)
+	if current and current.Name == "SFX_" .. tostring(name) then return end
+	if current then current:Stop() end
+	current = name and get(name)
+	if current then
+		current.Looped = true
+		current:Play()
+	end
+end
+
+return Sounds
 ]]></ProtectedString></Properties></Item></Item></Item></Item></roblox>
