@@ -1,4 +1,4 @@
--- 32 pet tiers, from a weak chick up to a round cute dragon.
+-- 32 pet tiers: candy ghost spirits (ภูต), from a dust puff up to the Rainbow King.
 -- Each pet is built from parts by the PetBuilder using these feature specs, so they differ
 -- in shape (ears, snout, tail, wings, extras) and not only in colour.
 -- ability: shoot = fires at enemies, magnet = pulls pickups, heal = heals owner, buff = owner damage %,
@@ -49,44 +49,64 @@ add("Sky Whale", { body = Color3.fromRGB(110, 160, 255), belly = Color3.fromRGB(
 add("Cloud Serpent", { body = Color3.fromRGB(200, 180, 255), belly = Color3.fromRGB(255, 240, 255), ears = "horns", snout = "muzzle", tail = "long", wings = "none", extras = { "clouds", "whiskerlong", "pearl" }, abilities = { "zap", "nova", "buff" } })
 add("Round Dragon", { body = Color3.fromRGB(255, 140, 200), belly = Color3.fromRGB(255, 235, 190), ears = "horns", snout = "muzzle", tail = "spade", wings = "bat", extras = { "spikes", "crown", "stars", "halo" }, abilities = { "nova", "zap", "heal", "buff", "magnet" } })
 
+-- Candy ghost spirit line-up (ภูตผีลูกกวาด): names + colours override the old animal list.
+-- The 3D look comes from ReplicatedStorage.PetModels (generated from the concept sheets).
+local SPIRITS = {
+	{ "Dust Puff", 170, 170, 175 }, { "Mallow", 245, 245, 250 }, { "Drip Bow", 140, 225, 180 }, { "Chef Flame", 250, 180, 130 },
+	{ "Zappy Cap", 250, 230, 100 }, { "Nightcap Moon", 195, 165, 240 }, { "Frost Muff", 130, 195, 245 }, { "Sakura Crown", 250, 175, 205 },
+	{ "Pumpkin Boo", 250, 150, 60 }, { "Lantern Boo", 90, 200, 200 }, { "Bubblegum Boo", 250, 150, 200 }, { "Snow Beanie", 235, 245, 255 },
+	{ "Mushroom Boo", 160, 170, 100 }, { "Beat Boo", 170, 120, 230 }, { "Honey Drip", 245, 195, 80 }, { "Storm Hood", 70, 80, 150 },
+	{ "Heart Boo", 225, 80, 110 }, { "Ring Rider", 120, 220, 240 }, { "Leaf Parasol", 100, 190, 130 }, { "Sunflower Boo", 245, 175, 60 },
+	{ "Crystal Boo", 205, 215, 240 }, { "Storm Horn", 95, 85, 185 }, { "Butterfly Boo", 240, 175, 170 }, { "Twig Crown", 85, 145, 90 },
+	{ "Aurora Scarf", 160, 205, 240 }, { "Phoenix Boo", 250, 140, 60 }, { "Moon Priestess", 250, 225, 140 }, { "Galaxy Cape", 110, 70, 170 },
+	{ "Frost Queen", 140, 220, 240 }, { "Coral Crown", 110, 200, 140 }, { "Thunder King", 70, 80, 170 }, { "Rainbow King", 250, 165, 200 },
+}
+for i, s in ipairs(SPIRITS) do
+	if P[i] then
+		P[i].name = s[1]
+		P[i].body = Color3.fromRGB(s[2], s[3], s[4])
+		P[i].belly = P[i].body:Lerp(Color3.new(1, 1, 1), 0.55)
+	end
+end
+
 Pets.Tiers = P
 Pets.COUNT = #P
 
 -- Every pet has its own signature skill (on top of a small basic attack all pets share).
 -- kind is the behaviour in server RunManager; numbers scale with the pet's power.
 Pets.Skills = {
-	{ name = "จิกรัว Peck Peck", kind = "shot", cd = 1.6, n = 2, desc = "จิกใส่ 2 ทีติด" },
-	{ name = "ฟองก๊าบ Bubble Quack", kind = "slow", cd = 5, r = 8, t = 1.5, desc = "ฟองสบู่ทำศัตรูช้า" },
-	{ name = "ระเบิดแครอท Carrot Bomb", kind = "lob", cd = 3, r = 6, n = 1, desc = "โยนแครอทระเบิดเป็นวง" },
-	{ name = "ข่วนรัว Scratch Fury", kind = "aoe", cd = 2.5, r = 6, desc = "ข่วนรอบตัว" },
-	{ name = "คาบมา! Fetch", kind = "magnet", cd = 6, r = 35, desc = "คาบเมล็ดทั่วสนามมาให้" },
-	{ name = "โคลนกระเด็น Mud Splash", kind = "slow", cd = 5, r = 10, t = 2, dmg = 0.5, desc = "โคลนทำช้า+ดาเมจ" },
-	{ name = "ลิ้นดีด Tongue Snap", kind = "pull", cd = 4, r = 18, desc = "ดึงศัตรูเข้ามาตี" },
-	{ name = "กระดองกัน Shell Guard", kind = "shield", cd = 8, amt = 1.2, desc = "ให้โล่เจ้าของ" },
-	{ name = "สไลด์น้ำแข็ง Ice Slide", kind = "beam", cd = 4, freeze = 1.5, desc = "ลำแสงน้ำแข็งแช่แข็ง" },
-	{ name = "หนามระเบิด Spike Burst", kind = "radial", cd = 3, n = 8, desc = "ยิงหนามรอบตัว 8 ทิศ" },
-	{ name = "ไฟจิ้งจอก Foxfire", kind = "burn", cd = 4, r = 8, desc = "วงไฟเผาต่อเนื่อง" },
-	{ name = "ไผ่ฮีล Bamboo Heal", kind = "heal", cd = 5, pct = 0.08, desc = "ฮีลเจ้าของ 8%" },
-	{ name = "เมฆง่วง Sleepy Cloud", kind = "slow", cd = 6, r = 12, t = 2.5, stun = true, desc = "ทำศัตรูหลับนิ่ง" },
-	{ name = "มือไว Sticky Fingers", kind = "coin", cd = 6, n = 3, desc = "ขโมยเมล็ดมาให้" },
-	{ name = "ปาหอย Shell Throw", kind = "chain", cd = 3, n = 4, desc = "หอยเด้งไป 4 ตัว" },
-	{ name = "ตาปราชญ์ Wise Eyes", kind = "buff", cd = 9, atk = 0.3, t = 4, desc = "เจ้าของยิงเร็วขึ้น 30%" },
-	{ name = "ทอร์นาโดใบไม้ Leaf Tornado", kind = "aoe", cd = 4, r = 10, knock = 8, desc = "ลมหมุนดีดศัตรูออก" },
-	{ name = "ลูกบอลเด้ง Ball Bounce", kind = "chain", cd = 3, n = 6, desc = "บอลเด้ง 6 ตัว" },
-	{ name = "โล่ขนแกะ Wool Shield", kind = "shield", cd = 7, amt = 1.6, desc = "โล่นุ่มหนา" },
-	{ name = "มอกระทืบ Moo Stomp", kind = "aoe", cd = 5, r = 10, knock = 12, desc = "กระทืบดีดกระจาย" },
-	{ name = "พรป่า Forest Blessing", kind = "heal", cd = 6, pct = 0.12, desc = "ฮีล 12%" },
-	{ name = "กับดักน้ำผึ้ง Honey Trap", kind = "slow", cd = 5, r = 10, t = 3, dmg = 0.8, desc = "น้ำผึ้งเหนียวหนึบ" },
-	{ name = "หอนจันทร์ Moon Howl", kind = "buff", cd = 10, dmg = 0.3, t = 5, desc = "เจ้าของแรงขึ้น 30%" },
-	{ name = "ตะครุบ Pounce", kind = "beam", cd = 3, width = 4, desc = "พุ่งตะปบเป็นแนว" },
-	{ name = "คำรามราชา King's Roar", kind = "aoe", cd = 7, r = 14, knock = 10, stun = 1.5, desc = "ดีด+มึนทั้งวง" },
-	{ name = "ลำแสงรุ้ง Rainbow Beam", kind = "beam", cd = 3.5, width = 5, desc = "ลำแสงรุ้งเส้นใหญ่" },
-	{ name = "พายุขนนก Feather Storm", kind = "radial", cd = 3, n = 12, desc = "ขนนก 12 ทิศ" },
-	{ name = "เปลวเกิดใหม่ Rebirth Flame", kind = "burn", cd = 6, r = 12, heal = 0.1, desc = "วงไฟใหญ่+ฮีล" },
-	{ name = "ดาวตก Star Fall", kind = "lob", cd = 5, r = 7, n = 5, desc = "ดาวตก 5 ลูก" },
+	{ name = "ฝุ่นฟู่ Dust Pop", kind = "shot", cd = 1.6, n = 2, desc = "พ่นฝุ่น 2 ทีติด" },
+	{ name = "ฟองมาร์ชเมลโล่ Mallow Bubble", kind = "slow", cd = 5, r = 8, t = 1.5, desc = "ฟองสบู่ทำศัตรูช้า" },
+	{ name = "หยดน้ำระเบิด Splash Drop", kind = "lob", cd = 3, r = 6, n = 1, desc = "โยนหยดน้ำระเบิดเป็นวง" },
+	{ name = "ไฟเชฟ Chef Flambé", kind = "aoe", cd = 2.5, r = 6, desc = "ไฟลุกรอบตัว" },
+	{ name = "ใบพัดดูด Propeller Pull", kind = "magnet", cd = 6, r = 35, desc = "ใบพัดดูดเมล็ดทั่วสนามมาให้" },
+	{ name = "เพลงกล่อม Moon Lullaby", kind = "slow", cd = 5, r = 10, t = 2, dmg = 0.5, desc = "เพลงกล่อมทำช้า+ดาเมจ" },
+	{ name = "ลมหนาวดูด Frost Draw", kind = "pull", cd = 4, r = 18, desc = "ดึงศัตรูเข้ามาตี" },
+	{ name = "มงกุฎดอกไม้ Bloom Guard", kind = "shield", cd = 8, amt = 1.2, desc = "ให้โล่เจ้าของ" },
+	{ name = "แสงฟักทอง Pumpkin Ray", kind = "beam", cd = 4, freeze = 1.5, desc = "ลำแสงทำศัตรูแข็งนิ่ง" },
+	{ name = "ประกายตะเกียง Lantern Sparks", kind = "radial", cd = 3, n = 8, desc = "ยิงประกายรอบตัว 8 ทิศ" },
+	{ name = "ฟองร้อน Hot Bubble", kind = "burn", cd = 4, r = 8, desc = "วงฟองร้อนเผาต่อเนื่อง" },
+	{ name = "หิมะอุ่น Cozy Snow", kind = "heal", cd = 5, pct = 0.08, desc = "ฮีลเจ้าของ 8%" },
+	{ name = "สปอร์ง่วง Sleepy Spores", kind = "slow", cd = 6, r = 12, t = 2.5, stun = true, desc = "ทำศัตรูหลับนิ่ง" },
+	{ name = "บีทเรียกเมล็ด Coin Beat", kind = "coin", cd = 6, n = 3, desc = "เรียกเมล็ดมาให้" },
+	{ name = "น้ำผึ้งเด้ง Honey Bounce", kind = "chain", cd = 3, n = 4, desc = "น้ำผึ้งเด้งไป 4 ตัว" },
+	{ name = "เมฆฟ้าร้อง Storm Rally", kind = "buff", cd = 9, atk = 0.3, t = 4, desc = "เจ้าของยิงเร็วขึ้น 30%" },
+	{ name = "หัวใจระเบิด Heart Burst", kind = "aoe", cd = 4, r = 10, knock = 8, desc = "หัวใจดีดศัตรูออก" },
+	{ name = "วงน้ำเด้ง Ring Ricochet", kind = "chain", cd = 3, n = 6, desc = "วงน้ำเด้ง 6 ตัว" },
+	{ name = "ร่มใบไม้ Leaf Parasol", kind = "shield", cd = 7, amt = 1.6, desc = "โล่ร่มใบไม้หนา" },
+	{ name = "แสงทานตะวัน Sunflower Flash", kind = "aoe", cd = 5, r = 10, knock = 12, desc = "แสงดีดกระจาย" },
+	{ name = "คริสตัลรักษา Crystal Mend", kind = "heal", cd = 6, pct = 0.12, desc = "ฮีล 12%" },
+	{ name = "สนามไฟฟ้า Static Field", kind = "slow", cd = 5, r = 10, t = 3, dmg = 0.8, desc = "สนามไฟฟ้าทำช้า+ดาเมจ" },
+	{ name = "ผงผีเสื้อ Butterfly Dust", kind = "buff", cd = 10, dmg = 0.3, t = 5, desc = "เจ้าของแรงขึ้น 30%" },
+	{ name = "หอกกิ่งไม้ Twig Lance", kind = "beam", cd = 3, width = 4, desc = "พุ่งกิ่งไม้เป็นแนว" },
+	{ name = "คลื่นออโรร่า Aurora Wave", kind = "aoe", cd = 7, r = 14, knock = 10, stun = 1.5, desc = "ดีด+มึนทั้งวง" },
+	{ name = "ลำแสงเพลิง Phoenix Ray", kind = "beam", cd = 3.5, width = 5, desc = "ลำแสงเพลิงเส้นใหญ่" },
+	{ name = "เสี้ยวจันทร์ Moon Shards", kind = "radial", cd = 3, n = 12, desc = "เสี้ยวจันทร์ 12 ทิศ" },
+	{ name = "ดอกเนบิวลา Nebula Bloom", kind = "burn", cd = 6, r = 12, heal = 0.1, desc = "วงเนบิวลาเผา+ฮีล" },
+	{ name = "ลูกเห็บตก Hail Fall", kind = "lob", cd = 5, r = 7, n = 5, desc = "ลูกเห็บตก 5 ลูก" },
 	{ name = "คลื่นยักษ์ Tidal Splash", kind = "aoe", cd = 6, r = 16, knock = 14, desc = "คลื่นซัดทั้งสนาม" },
 	{ name = "พายุขด Storm Coil", kind = "chain", cd = 4, n = 8, desc = "สายฟ้าขด 8 ตัว" },
-	{ name = "โนวามังกร Dragon Nova", kind = "aoe", cd = 5, r = 18, burn = true, heal = 0.08, desc = "ระเบิดมังกร+ไฟ+ฮีล" },
+	{ name = "โนวาสายรุ้ง Rainbow Nova", kind = "aoe", cd = 5, r = 18, burn = true, heal = 0.08, desc = "ระเบิดรุ้ง+ไฟ+ฮีล" },
 }
 for i, s in ipairs(Pets.Skills) do
 	if P[i] then P[i].skill = s end
