@@ -85,3 +85,62 @@ local function onClientCommand(module, command, player, args)
 end
 
 Events.OnClientCommand.Add(onClientCommand)
+
+-- Alarm: the agent says "NOT WORKING" in its status file when it could not switch on (the game
+-- was updated, or it turned itself off after an error). Tell every admin once when they are
+-- online, and leave one loud line in the server log. "OFF" (an admin's own choice) is no alarm.
+local ALARM_MS = 60000
+local alarmNext = 0
+local alarmText = nil -- the status line the admins were told about
+local alarmTold = {}  -- username -> true
+local alarmSeen = {}  -- username -> true: online at the last check (told one check later, when the game has loaded)
+
+local function alarmLine()
+    local text = readStatus()
+    local first = string.match(text, "^[^\n]+") or ""
+    if string.find(first, "NOT WORKING", 1, true) then return first end
+    return nil
+end
+
+local function alarmCheck()
+    local line = alarmLine()
+    if not line then
+        if alarmText then print("[CookieWatch] Cookie Slicer works again") end
+        alarmText = nil
+        alarmTold = {}
+        alarmSeen = {}
+        return
+    end
+    if line ~= alarmText then
+        alarmText = line
+        alarmTold = {}
+        print("[CookieWatch] ALERT " .. line)
+    end
+    local list = getOnlinePlayers()
+    if not list then return end
+    local seen = {}
+    for i = 0, list:size() - 1 do
+        local p = list:get(i)
+        local u = p and p:getUsername()
+        if u and not alarmTold[u] and allowed(p) then
+            if alarmSeen[u] then
+                alarmTold[u] = true
+                reply(p, line .. "\nThe server runs without Cookie Slicer (slower map loading). Tell the server owner.", true)
+            else
+                seen[u] = true
+            end
+        end
+    end
+    alarmSeen = seen
+end
+
+local function alarmTick()
+    local now = getTimestampMs()
+    if now < alarmNext then return end
+    alarmNext = now + ALARM_MS
+    local ok, err = pcall(alarmCheck)
+    if not ok then print("[CookieWatch] slicer alarm error: " .. tostring(err)) end
+end
+
+Events.OnTick.Add(alarmTick)
+Events.EveryOneMinute.Add(alarmTick) -- backup timer; throttled by the same real-time check

@@ -26,8 +26,16 @@ final class Config {
     static boolean runBeforeUnload;
     /** Run all waiting square work before the world is saved (default no). */
     static boolean runBeforeSave;
-    /** Game revision this was tested on; "any" skips the check. */
+    /** Game revisions this was tested on, separated by commas; "any" skips the check. */
     static String revision;
+
+    /** True when the running game revision is one of the listed ones (or the check is off). */
+    static boolean revisionOk(String rev) {
+        if ("any".equalsIgnoreCase(revision)) return true;
+        if (rev == null) return false;
+        for (String r : revision.split(",")) if (r.trim().equals(rev)) return true;
+        return false;
+    }
     /** Seconds between status lines in the log. */
     static int logEverySec;
     /** While this file exists next to the jar, everything runs the game's own way (checked every 5 s). */
@@ -47,6 +55,8 @@ final class Config {
     static boolean fastEvents;
     /** v6: the same error printed in full 3 times, then a line every 100 (quiet_repeated_errors=false = print all). */
     static boolean quietErrors;
+    /** Discord webhook address that gets one message when the agent cannot work (empty = none). */
+    static String alertWebhook;
 
     static File dir;
     private static long stamp = Long.MIN_VALUE;
@@ -63,7 +73,7 @@ final class Config {
         sendFlushNs = ms(25);
         runBeforeUnload = false;
         runBeforeSave = false;
-        revision = "3d39148846";
+        revision = "3d39148846,bda9fe80f6"; // 42.22.2, 42.23.0
         logEverySec = 60;
         offFile = "CookieSlicer.off";
         modeFile = "CookieSlicer.mode";
@@ -73,6 +83,7 @@ final class Config {
         fastEntities = true;
         fastEvents = true;
         quietErrors = true;
+        alertWebhook = "";
     }
 
     private static File file() {
@@ -141,6 +152,7 @@ final class Config {
         fastEntities = !"false".equalsIgnoreCase(p.getProperty("fast_entity_remove", "true").trim());
         fastEvents = !"false".equalsIgnoreCase(p.getProperty("fast_events", "true").trim());
         quietErrors = !"false".equalsIgnoreCase(p.getProperty("quiet_repeated_errors", "true").trim());
+        alertWebhook = p.getProperty("alert_webhook", "").trim();
     }
 
     /** name inside base, or name itself when it is a full path; null when there is nothing to use. */

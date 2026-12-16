@@ -75,7 +75,8 @@ handler Lua จริงพัง 250 ครั้ง: พิมพ์เต็�
 ## ปลอดภัยยังไง
 
 - แก้แค่ "ปลายทางของการเรียก method" 20 จุดใน 10 คลาส (v6) ขนาดเท่าเดิม (ไม่มีโค้ดเกมอยู่ในนี้ ไม่แก้ jar ของเกม แก้ในหน่วยความจำตอนโหลดคลาส)
-- ทุกจุดต้องเจอครบตามจำนวน ไม่งั้นคลาสนั้นไม่ถูกแก้เลย + log บอก; game revision ต้องเป็น `3d39148846` (42.22.2) ไม่งั้นทำงานแบบเกมเดิม
+- ทุกจุดต้องเจอครบตามจำนวน ไม่งั้นคลาสนั้นไม่ถูกแก้เลย + log บอก; game revision ต้องเป็นตัวที่อยู่ในรายการ (`3d39148846` = 42.22.2, `bda9fe80f6` = 42.23.0) ไม่งั้นทำงานแบบเกมเดิม
+  - 42.23.0 (16 ธ.ค.): เจอครบ 20 จุดใน 10 คลาสจากไฟล์เกมจริง (`check`) และอ่านโค้ดจุดที่แก้แล้วโครงเดิม · เทสชุดจำลองผ่าน · ชุดเทสกับคลาสจริงของเกม (ต้อง Java 25) ยังไม่ได้รันกับรุ่นนี้
 - error ในโค้ดเรา → ปิดตัวเอง รันงานที่ค้างทั้งหมด แล้วกลับเป็นแบบเกมเดิม
 - `IntegrityReport` ไม่แตะ: log เซิฟจะขึ้น `version=42.22.2 3d39148846 agents=1` ตามจริง — การ join ใช้ `getVersionNumber()` ที่ไม่มีส่วนนี้ ผู้เล่นเข้าได้ปกติ
 - ไม่ start/stop เซิฟ ไม่แตะไฟล์อื่น
@@ -87,7 +88,7 @@ handler Lua จริงพัง 250 ครั้ง: พิมพ์เต็�
 3. (ครั้งเดียว) ใส่บรรทัดนี้ใน bat **ก่อน**บรรทัด java เพื่อให้เวอร์ชันใหม่ถูกสลับเข้าเองตอนเปิดเซิฟ:
    `if exist cookie\CookieSlicer.next.jar move /y cookie\CookieSlicer.next.jar cookie\CookieSlicer.jar >nul`
    ตอนเซิฟรันอยู่ห้ามเขียนทับ `CookieSlicer.jar` (JVM เปิดไฟล์ไว้) → ของใหม่วางเป็น `CookieSlicer.next.jar` แทน
-4. เปิดเซิฟตามปกติ → console มี `[CookieSlicer] v6 loaded`, `patched ...` 10 บรรทัด, `ready (game revision 3d39148846): ON ...` (หรือ `OFF` ถ้า mode = off)
+4. เปิดเซิฟตามปกติ → console มี `[CookieSlicer] v6 loaded`, `patched ...` 10 บรรทัด, `ready (game revision <เลขรุ่นเกม>): ON ...` (หรือ `OFF` ถ้า mode = off)
 
 ถอด: ลบ `-javaagent:...` ออกจาก bat แล้วรีสตาร์ท
 
@@ -146,3 +147,14 @@ sh test/run.sh     # เทสพฤติกรรมกับโลกปล�
 เทสกับ jar จริง 42.22.2 บน Java 25 (10 พ.ย.): `check` เจอครบ 10 จุด, คลาสที่แก้ผ่าน verifier ของ JVM 25 ทั้ง 5 คลาส
 (และ patch ที่ตั้งใจให้ผิดโดน verifier จับได้ = การเช็คนี้เชื่อได้), เทสพฤติกรรมผ่านหมด: งาน Lua 1.75 วิ จาก 6 cell
 → กระจาย 29 tick ไม่มี tick เกิน 60 ms
+
+## Alert, save time, loot time (16 Dec)
+
+- `alert_webhook=` in `CookieSlicer.properties` (optional, a Discord webhook address): one short message when the agent
+  cannot work (game updated / turned itself off after an error). Sent from its own thread; the address is never logged.
+  CookieWatch 1.2.0 also tells admins in game (reads `CookieSlicer_status.txt` once a minute).
+- Status line: `world saves N took M ms` (only saves of 50 ms or more) and `loot filling M ms in N squares`
+  (the game filling containers while a chunk is added). Both are measured only; nothing about saves or loot is changed.
+  When the loot call is not where it is expected, the chunk class is patched without the measuring.
+- Tests: AlertTest (address check, message body, one POST, dead address). `check` on the 42.23.0 jar: all calls found.
+  Real-class tests (Java 25) not run.
