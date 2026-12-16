@@ -26,8 +26,16 @@ final class Config {
     static boolean runBeforeUnload;
     /** Run all waiting square work before the world is saved (default no). */
     static boolean runBeforeSave;
-    /** Game revision this was tested on; "any" skips the check. */
+    /** Game revisions this was tested on, separated by commas; "any" skips the check. */
     static String revision;
+
+    /** True when the running game revision is one of the listed ones (or the check is off). */
+    static boolean revisionOk(String rev) {
+        if ("any".equalsIgnoreCase(revision)) return true;
+        if (rev == null) return false;
+        for (String r : revision.split(",")) if (r.trim().equals(rev)) return true;
+        return false;
+    }
     /** Seconds between status lines in the log. */
     static int logEverySec;
     /** While this file exists next to the jar, everything runs the game's own way (checked every 5 s). */
@@ -63,7 +71,7 @@ final class Config {
         sendFlushNs = ms(25);
         runBeforeUnload = false;
         runBeforeSave = false;
-        revision = "3d39148846";
+        revision = "3d39148846,bda9fe80f6"; // 42.22.2, 42.23.0
         logEverySec = 60;
         offFile = "CookieSlicer.off";
         modeFile = "CookieSlicer.mode";

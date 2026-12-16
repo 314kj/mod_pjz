@@ -150,7 +150,7 @@ public final class Hooks {
             luaDir = gameLuaDir();
             files();
             String rev = Core.getGitRevisionString();
-            if (!"any".equalsIgnoreCase(Config.revision) && !Config.revision.equals(rev)) {
+            if (!Config.revisionOk(rev)) {
                 notWorking = "game revision " + rev + " is not " + Config.revision;
                 Log.line("game revision " + rev + " is not the one this was tested on (" + Config.revision
                     + "): the server runs the game's own way. Only tick times are logged.");
