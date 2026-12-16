@@ -108,7 +108,49 @@ function Extra.spout(m) for i = 0, 2 do Build.piece(m, "ball", Vector3.new(0.3, 
 function Extra.pearl(m) local p = Build.piece(m, "ball", Vector3.new(0.45, 0.45, 0.45), C(0, 0.7, -1.0), Color3.fromRGB(240, 240, 255), { material = NEON }); Build.light(p, Color3.fromRGB(200, 200, 255), 5, 1) end
 function Extra.halo(m) Build.piece(m, "cyl", Vector3.new(1.2, 0.08, 1.2), C(0, 2.9, 0), GOLD, { material = NEON, transparency = 0.2 }) end
 
+-- Mesh pets (generated from the Gemini concept art) live in ReplicatedStorage.PetModels as Pet_01..Pet_32.
+-- When one exists it is used; otherwise the pet is built from parts below.
+local PET_HEIGHT = 2.6
+
+local function buildFromMesh(spec, parent, src)
+	local model, root = Build.rig(spec.name, Vector3.new(1, 1, 1), nil)
+	local c = src:Clone()
+	local height = c:GetExtentsSize().Y
+	if height > 0 then c:ScaleTo(c:GetScale() * (PET_HEIGHT * (spec.sizeMult or 1)) / height) end
+	local cf, size = c:GetBoundingBox()
+	-- sit the model on the ground, centred on the root, facing -Z (+ optional per-pet yaw)
+	local yaw = math.rad(src:GetAttribute("Yaw") or 0)
+	local target = CFrame.Angles(0, yaw, 0) * CFrame.new(0, size.Y / 2, 0) * cf.Rotation
+	c:PivotTo(target * cf:Inverse() * c:GetPivot())
+	for _, d in ipairs(c:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.Massless = true
+			d.CastShadow = false
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = root
+			w.Part1 = d
+			w.Parent = d
+		end
+	end
+	c.Name = "Mesh"
+	c.Parent = model
+	local body = c:FindFirstChildWhichIsA("BasePart", true)
+	if body then body.Name = "Body" end
+	if spec.tier >= 25 and body then Build.sparkles(body, spec.body:Lerp(WHITE, 0.5)) end
+	model.Parent = parent
+	return model, root
+end
+
 function PetBuilder.build(spec, parent, scale)
+	local lib = game:GetService("ReplicatedStorage"):FindFirstChild("PetModels")
+	local src = lib and lib:FindFirstChild(string.format("Pet_%02d", spec.tier))
+	if src then
+		return buildFromMesh(spec, parent, src)
+	end
 	local model, root = Build.rig(spec.name, Vector3.new(1, 1, 1), parent)
 	-- round chibi body + belly + big sparkly eyes
 	Build.piece(model, "ball", Vector3.new(2.0, 1.9, 1.9), C(0, 1.2, 0), spec.body, { name = "Body" })

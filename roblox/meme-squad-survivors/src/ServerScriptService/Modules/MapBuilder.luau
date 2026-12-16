@@ -279,6 +279,59 @@ Theme.Galaxy = function(f, o, m)
 	end
 end
 
+-- New look (concept art style "neon idol + gummy"): glossy floor with glowing rings,
+-- translucent jelly border, and generated mesh props (ReplicatedStorage.MapProps.<MapId>) around the edge.
+function MapBuilder.decorateWithProps(f, o, m, props)
+	-- glossy floor with neon rings
+	P(f, { Size = Vector3.new(MapBuilder.SIZE, 0.1, MapBuilder.SIZE), Position = o + Vector3.new(0, 0.05, 0), Color = m.floor, Material = Enum.Material.Glass, Reflectance = 0.15, Transparency = 0.1 })
+	for r = 1, 3 do
+		cyl(f, CFrame.new(o + Vector3.new(0, 0.2 - r * 0.03, 0)), 0.1, r * 36, r % 2 == 0 and m.accent or Color3.fromRGB(80, 230, 255), NEON, 0.25)
+		cyl(f, CFrame.new(o + Vector3.new(0, 0.21 - r * 0.03, 0)), 0.1, r * 36 - 1.4, m.floor, Enum.Material.Glass, 0.1)
+	end
+	-- jelly border blocks with a neon rail on top
+	local seg = 14
+	for side = 0, 3 do
+		for k = 0, MapBuilder.SIZE / seg - 1 do
+			local along = -HALF + seg / 2 + k * seg
+			local pos = side == 0 and Vector3.new(along, 2.5, HALF + 3) or side == 1 and Vector3.new(along, 2.5, -HALF - 3) or side == 2 and Vector3.new(HALF + 3, 2.5, along) or Vector3.new(-HALF - 3, 2.5, along)
+			local size = (side < 2) and Vector3.new(seg - 0.6, 5, 4) or Vector3.new(4, 5, seg - 0.6)
+			local block = P(f, { Size = size, Position = o + pos, Color = (k % 2 == 0) and m.accent or m.accent:Lerp(Color3.fromRGB(120, 60, 255), 0.5), Material = Enum.Material.Glass, Transparency = 0.35 })
+			if k % 3 == 0 then Build.light(block, m.accent, 14, 1) end
+		end
+	end
+	for _, w in ipairs({ { Vector3.new(MapBuilder.SIZE + 10, 0.6, 0.6), Vector3.new(0, 5.2, HALF + 3) }, { Vector3.new(MapBuilder.SIZE + 10, 0.6, 0.6), Vector3.new(0, 5.2, -HALF - 3) }, { Vector3.new(0.6, 0.6, MapBuilder.SIZE + 10), Vector3.new(HALF + 3, 5.2, 0) }, { Vector3.new(0.6, 0.6, MapBuilder.SIZE + 10), Vector3.new(-HALF - 3, 5.2, 0) } }) do
+		P(f, { Size = w[1], Position = o + w[2], Color = Color3.fromRGB(90, 240, 255), Material = NEON })
+	end
+	-- props around the arena: inner ring big ones, outer ring scattered
+	local list = props:GetChildren()
+	local function place(src, pos, height, faceCenter)
+		local c = src:Clone()
+		local ext = c:GetExtentsSize()
+		if ext.Y > 0 then c:ScaleTo(c:GetScale() * height / math.max(ext.Y, ext.X * 0.6, ext.Z * 0.6)) end
+		local cf, size = c:GetBoundingBox()
+		local look = faceCenter and CFrame.lookAt(pos, Vector3.new(o.X, pos.Y, o.Z)) or CFrame.new(pos) * CFrame.Angles(0, math.random() * 6.28, 0)
+		local target = look * CFrame.new(0, size.Y / 2, 0)
+		c:PivotTo(target * cf:Inverse() * c:GetPivot())
+		for _, d in ipairs(c:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CastShadow = false
+			end
+		end
+		c.Parent = f
+	end
+	ring(12, HALF + 13, function(i, p) place(list[(i - 1) % #list + 1], o + p, 12, true) end)
+	ring(9, HALF + 34, function(i, p) place(list[(i + 1) % #list + 1], o + p + Vector3.new(0, 0, 0), 18, false) end)
+	-- floating sparkle hearts / stars like the concept art
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local s = P(f, { Shape = Enum.PartType.Ball, Size = Vector3.new(2, 2, 2), Position = o + Vector3.new(math.cos(a) * (HALF + 8), 14 + (i % 3) * 3, math.sin(a) * (HALF + 8)), Color = i % 2 == 0 and m.accent or Color3.fromRGB(90, 240, 255), Material = NEON })
+		Build.sparkles(s, s.Color)
+	end
+end
+
 function MapBuilder.build(mapDef, origin, parent)
 	local folder = Instance.new("Folder")
 	folder.Name = "Arena_" .. mapDef.id
@@ -294,8 +347,14 @@ function MapBuilder.build(mapDef, origin, parent)
 	}) do
 		P(folder, { Size = w[1], Position = origin + w[2], Color = mapDef.accent, Material = NEON, Transparency = 0.55, CanCollide = true })
 	end
-	local theme = Theme[mapDef.id]
-	if theme then theme(folder, origin, mapDef) end
+	local lib = game:GetService("ReplicatedStorage"):FindFirstChild("MapProps")
+	local props = lib and lib:FindFirstChild(mapDef.id)
+	if props and #props:GetChildren() > 0 then
+		MapBuilder.decorateWithProps(folder, origin, mapDef, props)
+	else
+		local theme = Theme[mapDef.id]
+		if theme then theme(folder, origin, mapDef) end
+	end
 	-- a big ground plane under everything so props don't float in the void
 	P(folder, { Size = Vector3.new(MapBuilder.SIZE + 200, 1, MapBuilder.SIZE + 200), Position = origin + Vector3.new(0, -2.6, 0), Color = mapDef.sky:Lerp(Color3.new(0, 0, 0), 0.4) })
 	return folder
