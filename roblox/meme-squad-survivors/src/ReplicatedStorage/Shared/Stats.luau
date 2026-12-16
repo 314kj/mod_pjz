@@ -79,7 +79,7 @@ function Stats.derive(s)
 		rangeAdd = s.Range,
 		armorReduce = s.Armor >= 0 and (s.Armor / (s.Armor + 15)) or (s.Armor / 15),
 		dodge = math.clamp(s.Dodge, 0, 60) / 100,
-		walkSpeed = math.clamp(16 * (1 + s.Speed / 100), 6, 40),
+		walkSpeed = math.clamp(22 * (1 + s.Speed / 100), 10, 50),
 		sanity = s.Sanity,
 		harvest = s.Harvest,
 		pickup = math.max(4, 10 + s.Pickup),

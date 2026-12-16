@@ -24,7 +24,7 @@ local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
-local revealItems, revealPet -- defined further down
+local revealItems, revealPet, renderDaily -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
@@ -94,6 +94,12 @@ Kit.corner(profXpBg, 5)
 local profXp = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = profXpBg })
 Kit.corner(profXp, 5)
 Kit.gradient(profXp, C.cyan, C.pink, 0)
+
+local dailyBtn = Kit.button(top, "🎁", "gold", UDim2.fromOffset(44, 44), UDim2.new(1, -584, 0, 12), function()
+	local okD, info = req("dailyInfo")
+	if okD and info then renderDaily(info) end
+end)
+FX.bob(dailyBtn, 3)
 
 ---------------------------------------------------------------- lobby: nav + panels
 local nav = new("Frame", { Size = UDim2.fromOffset(150, 540), Position = UDim2.new(0, 16, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
@@ -283,6 +289,12 @@ screens.Pets = function(holder)
 	end
 	-- pet grid
 	local grid = new("ScrollingFrame", { Size = UDim2.new(0, 560, 1, -180), Position = UDim2.fromOffset(20, 165), BackgroundColor3 = C.bg, BackgroundTransparency = 0.4, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = p })
+	-- keep the scroll position when the screen redraws (selecting a pet used to jump back to the top)
+	local keep = petSel.scroll or Vector2.zero
+	task.defer(function()
+		if grid.Parent then grid.CanvasPosition = keep end
+		grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function() petSel.scroll = grid.CanvasPosition end)
+	end)
 	Kit.corner(grid, 12)
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(128, 150), CellPadding = UDim2.fromOffset(8, 8), Parent = grid })
 	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), Parent = grid })
@@ -325,12 +337,21 @@ screens.Pets = function(holder)
 	if not sel then
 		Kit.text(det, { Size = UDim2.new(1, -16, 0, 60), Position = UDim2.fromOffset(8, 10), Text = "แตะสัตว์เลี้ยงเพื่อดูรายละเอียด", TextWrapped = true, TextColor3 = C.dim })
 		Kit.button(det, "โหมดรวมร่าง (3→1)", "pink", UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 80), function() petSel.fuseMode = true refreshScreen() end)
+		local auto = Kit.button(det, "✨ รวมร่างอัตโนมัติ", "gold", UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 132), function()
+			local ok, res = req("pet", { action = "fuseAll" })
+			if ok and res and res.best then
+				Sounds.play("fuse")
+				task.spawn(revealPet, res.best)
+			end
+		end)
+		FX.shine(auto, 2.5)
+		Kit.text(det, { Size = UDim2.new(1, -16, 0, 60), Position = UDim2.fromOffset(8, 182), Text = "รวมทุกชุดที่มีครบ 3 ตัวขั้นเดียวกัน ไล่จนรวมต่อไม่ได้ (ตัวที่ใส่อยู่จะไม่ถูกรวม)", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 		return
 	end
 	local spec = Pets.Tiers[sel.tier]
 	Kit.viewport(det, PetBuilder.build(spec, nil), UDim2.new(1, 0, 0, 120), UDim2.new(), true)
 	Kit.text(det, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 118), Text = spec.name .. " (ขั้น " .. sel.tier .. "/" .. Pets.COUNT .. ")" })
-	Kit.text(det, { Size = UDim2.new(1, -16, 0, 36), Position = UDim2.fromOffset(8, 144), Text = "Lv." .. sel.level .. "  พลัง " .. math.floor(Pets.power(sel.tier, sel.level)) .. "\nสกิล: " .. table.concat(spec.abilities, ", "), TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
+	Kit.text(det, { Size = UDim2.new(1, -16, 0, 36), Position = UDim2.fromOffset(8, 144), Text = "Lv." .. sel.level .. "  พลัง " .. math.floor(Pets.power(sel.tier, sel.level)) .. "\nสกิล: " .. (spec.skill and (spec.skill.name .. " - " .. spec.skill.desc) or "-"), TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 	local y = 186
 	local function row(text, style, cb)
 		Kit.button(det, text, style, UDim2.new(1, -16, 0, 34), UDim2.fromOffset(8, y), cb)
@@ -952,6 +973,7 @@ Push.OnClientEvent:Connect(function(topic, data)
 			FX.banner("BOSS!", "👑 " .. data.boss.name, C.red)
 			FX.flash(C.red, 0.4)
 			Sounds.play("boss")
+			if FX.shake then FX.shake(1.4, 0.8) end
 		elseif data.boss == false then
 			state.bossShown = false
 		end
@@ -1030,12 +1052,171 @@ game:GetService("RunService").RenderStepped:Connect(function()
 			FX.flash(C.red, math.clamp((state.lastHP - hum.Health) / hum.MaxHealth * 2, 0.08, 0.35))
 			FX.punch(hpBg, 0.15)
 			Sounds.play("hurt", 0.9 + math.random() * 0.2)
+			if FX.shake then FX.shake(0.5, 0.2) end
 		end
 		state.lastHP, state.lastMax = hum.Health, hum.MaxHealth
 		hpFill.Size = UDim2.fromScale(math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1), 1)
 		hpText.Text = math.floor(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
 	end
 end)
+
+---------------------------------------------------------------- dash, emotes, combo, screen shake
+local UIS = game:GetService("UserInputService")
+local RunServiceC = game:GetService("RunService")
+local DASH_CD = 2.2
+local lastDash = 0
+
+local moveBar = new("Frame", { Size = UDim2.fromOffset(200, 90), Position = UDim2.new(1, -220, 1, -350), BackgroundTransparency = 1, Parent = layers.Lobby })
+local dashBtn = Kit.button(moveBar, "💨 Dash (Q)", "cyan", UDim2.fromOffset(200, 50), UDim2.fromOffset(0, 0))
+local dashCover = new("Frame", { Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, ZIndex = 5, Parent = dashBtn })
+Kit.corner(dashCover, 12)
+local emoteBtn = Kit.button(moveBar, "💃 เต้น (G)", "pink", UDim2.fromOffset(200, 34), UDim2.fromOffset(0, 56))
+
+local function shake(strength, duration)
+	local cam = workspace.CurrentCamera
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	local t0 = os.clock()
+	local conn
+	conn = RunServiceC.RenderStepped:Connect(function()
+		local k = 1 - (os.clock() - t0) / duration
+		if k <= 0 then hum.CameraOffset = Vector3.zero conn:Disconnect() return end
+		hum.CameraOffset = Vector3.new((math.random() - 0.5) * strength * k, (math.random() - 0.5) * strength * k, 0)
+	end)
+end
+FX.shake = shake
+
+local function doDash()
+	local now = os.clock()
+	if now - lastDash < DASH_CD then return end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not (hum and hrp) or hum.Health <= 0 then return end
+	lastDash = now
+	local dir = hum.MoveDirection.Magnitude > 0.1 and hum.MoveDirection or hrp.CFrame.LookVector
+	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+	-- short burst of speed using a LinearVelocity, plus a glowing trail
+	local att = Instance.new("Attachment", hrp)
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0 = att
+	lv.MaxForce = 1e6
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	lv.PrimaryTangentAxis = Vector3.xAxis
+	lv.SecondaryTangentAxis = Vector3.zAxis
+	lv.PlaneVelocity = Vector2.new(dir.X, dir.Z) * 85
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.Parent = hrp
+	local a0 = Instance.new("Attachment", hrp) a0.Position = Vector3.new(0, 1, 0)
+	local a1 = Instance.new("Attachment", hrp) a1.Position = Vector3.new(0, -1.5, 0)
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Lifetime = 0.25
+	trail.Color = ColorSequence.new(C.cyan, C.pink)
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.LightEmission = 1
+	trail.Parent = hrp
+	task.delay(0.16, function() lv:Destroy() att:Destroy() end)
+	task.delay(0.6, function() trail:Destroy() a0:Destroy() a1:Destroy() end)
+	Sounds.play("hover", 0.6)
+	FX.flash(C.cyan, 0.08)
+	if state.run then task.spawn(req, "dash") end
+	dashCover.Size = UDim2.fromScale(1, 1)
+	FX.tween(dashCover, DASH_CD, { Size = UDim2.fromScale(1, 0) }, Enum.EasingStyle.Linear)
+end
+dashBtn.MouseButton1Click:Connect(doDash)
+
+-- emotes: the default Roblox Animate script understands these names
+local EMOTES = { { "dance", "💃 เต้น 1" }, { "dance2", "🕺 เต้น 2" }, { "dance3", "🪩 เต้น 3" }, { "cheer", "🎉 เชียร์" }, { "laugh", "😂 หัวเราะ" }, { "wave", "👋 โบกมือ" } }
+local emoteMenu = new("Frame", { Size = UDim2.fromOffset(200, #EMOTES * 42 + 10), Position = UDim2.new(0, 0, 0, -(#EMOTES * 42 + 16)), BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Visible = false, Parent = moveBar })
+Kit.corner(emoteMenu, 14)
+Kit.glowStroke(emoteMenu, 2)
+new("UIListLayout", { Padding = UDim.new(0, 4), Parent = emoteMenu })
+new("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingLeft = UDim.new(0, 5), Parent = emoteMenu })
+local function playEmote(name)
+	local char = player.Character
+	local animate = char and char:FindFirstChild("Animate")
+	local fn = animate and animate:FindFirstChild("PlayEmote")
+	if fn then pcall(function() fn:Invoke(name) end) end
+	emoteMenu.Visible = false
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hrp then FX.burst(UDim2.fromScale(0.5, 0.55), { C.pink, C.cyan, C.gold }, 12, 120) end
+end
+for _, e in ipairs(EMOTES) do
+	Kit.button(emoteMenu, e[2], "dark", UDim2.fromOffset(190, 38), nil, function() playEmote(e[1]) end)
+end
+emoteBtn.MouseButton1Click:Connect(function() emoteMenu.Visible = not emoteMenu.Visible end)
+
+UIS.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonB then
+		doDash()
+	elseif input.KeyCode == Enum.KeyCode.G then
+		emoteMenu.Visible = not emoteMenu.Visible
+	end
+end)
+
+-- kill combo: chains of kills within 2.5s grow a big counter (great for streams)
+local comboLabel = Kit.text(layers.Run, { Size = UDim2.fromOffset(260, 70), Position = UDim2.new(0, 330, 0, 80), Text = "", TextColor3 = C.gold, Visible = false })
+local combo, comboAt, lastKills = 0, 0, 0
+local COMBO_WORDS = { [10] = "เยี่ยม!", [25] = "มันส์มาก!", [50] = "บ้าคลั่ง!!", [100] = "เทพแฮมสเตอร์!!!", [200] = "ตำนาน!!!!" }
+RunServiceC.Heartbeat:Connect(function()
+	local me = state.me
+	if not me then lastKills = 0 combo = 0 comboLabel.Visible = false return end
+	if me.kills > lastKills and lastKills > 0 then
+		combo += me.kills - lastKills
+		comboAt = os.clock()
+		comboLabel.Visible = combo >= 3
+		comboLabel.Text = "x" .. combo .. " COMBO"
+		comboLabel.TextColor3 = combo >= 50 and C.pink or (combo >= 20 and C.gold or C.cyan)
+		FX.punch(comboLabel, 0.15)
+		for n, word in pairs(COMBO_WORDS) do
+			if combo >= n and combo - (me.kills - lastKills) < n then
+				FX.floatText(UDim2.new(0, 460, 0, 160), word, C.pink, 44)
+				Sounds.play("levelup", 1.3)
+			end
+		end
+	end
+	lastKills = me.kills
+	if combo > 0 and os.clock() - comboAt > 2.5 then
+		combo = 0
+		FX.tween(comboLabel, 0.3, { TextTransparency = 1 })
+		task.delay(0.3, function() comboLabel.Visible = false comboLabel.TextTransparency = 0 end)
+	end
+end)
+
+---------------------------------------------------------------- daily login reward (7-day calendar)
+function renderDaily(info)
+	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.35, ZIndex = 30, Parent = layers.FX })
+	local p = Kit.panel(holder, UDim2.fromOffset(860, 380), UDim2.fromScale(0.5, 0.5), "🎁 รางวัลล็อกอินรายวัน", { sparkles = 12 })
+	p.ZIndex = 31
+	Kit.text(p, { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 40), Text = "ล็อกอินต่อเนื่องวันที่ " .. info.streak .. " · ขาดวันเดียวเริ่มใหม่นะ!", TextColor3 = C.gold, ZIndex = 32 })
+	for i, r in ipairs(info.rewards) do
+		local got = i < info.day or (i == info.day and info.claimed)
+		local today = i == info.day
+		local box = new("Frame", { Size = UDim2.fromOffset(110, 190), Position = UDim2.fromOffset(20 + (i - 1) * 118, 80), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 32, ClipsDescendants = true, Parent = p })
+		Kit.corner(box, 14)
+		Kit.gradient(box, today and C.pink or (got and Color3.fromRGB(60, 50, 90) or C.panel2), C.bg, 150)
+		if today then Kit.glowStroke(box, 3, C.gold, Color3.new(1, 1, 1)) FX.rays(box, C.gold, 220, 32) FX.bob(box, 5) else new("UIStroke", { Color = C.dim, Thickness = 1, Parent = box }) end
+		Kit.text(box, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 8), Text = "วันที่ " .. i, ZIndex = 33 })
+		Kit.text(box, { Size = UDim2.new(1, 0, 0, 60), Position = UDim2.fromOffset(0, 40), Text = r.icon, Stroke = false, ZIndex = 33 })
+		Kit.text(box, { Size = UDim2.new(1, -10, 0, 44), Position = UDim2.fromOffset(5, 104), Text = r.label, TextWrapped = true, ZIndex = 33, TextColor3 = C.gold })
+		if got then Kit.text(box, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 1, -44), Text = "✓", TextColor3 = C.green, ZIndex = 33 }) end
+	end
+	local claim = Kit.button(p, info.claimed and "รับแล้ววันนี้ ✓" or "รับรางวัล!", info.claimed and "dark" or "gold", UDim2.fromOffset(260, 54), UDim2.new(0.5, -130, 1, -70), function()
+		if info.claimed then holder:Destroy() return end
+		local ok = req("daily")
+		if ok then
+			Sounds.play("reveal")
+			FX.burst(UDim2.fromScale(0.5, 0.5), { C.gold, C.pink, C.cyan }, 30, 300)
+			holder:Destroy()
+		end
+	end)
+	claim.ZIndex = 34
+	if not info.claimed then FX.bob(claim) end
+	local x = Kit.button(p, "X", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -48, 0, 8), function() holder:Destroy() end)
+	x.ZIndex = 34
+end
 
 ---------------------------------------------------------------- AFK auto-move (client owns its character's movement)
 local controls
@@ -1092,6 +1273,11 @@ task.spawn(function()
 	end
 	applyMapLighting(nil)
 	Sounds.music("musicLobby")
+	task.spawn(function()
+		task.wait(2)
+		local okD, info = req("dailyInfo")
+		if okD and info and not info.claimed then renderDaily(info) end
+	end)
 	local okOpen, errOpen = pcall(openScreen, "Play")
 	if not okOpen then
 		warn("[Client] open Play failed:", errOpen)

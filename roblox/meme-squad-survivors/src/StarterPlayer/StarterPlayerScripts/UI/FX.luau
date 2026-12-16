@@ -124,7 +124,7 @@ function FX.flash(color, strength)
 end
 
 -- giant slam-in banner with light rays ("WAVE 5", "LEVEL UP!", "CLEAR!")
-function FX.banner(text, sub, color)
+local function showBanner(text, sub, color)
 	color = color or C.pink
 	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 45, Parent = FX.layer })
 	local rays = new("Frame", { Size = UDim2.fromOffset(900, 900), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 45, Parent = holder })
@@ -149,6 +149,28 @@ function FX.banner(text, sub, color)
 			if d:IsA("Frame") and d.BackgroundTransparency < 1 then tween(d, 0.3, { BackgroundTransparency = 1 }) end
 		end
 		task.delay(0.35, function() holder:Destroy() end)
+	end)
+end
+
+-- banners queue up so LEVEL UP / CLEAR / BOSS never draw on top of each other
+local bannerQueue, bannerBusy = {}, false
+function FX.banner(text, sub, color)
+	-- the same banner twice in a row (e.g. two level-ups at once) becomes one with a counter
+	local last = bannerQueue[#bannerQueue]
+	if last and last[1] == text then
+		last.count = (last.count or 1) + 1
+		return
+	end
+	table.insert(bannerQueue, { text, sub, color })
+	if bannerBusy then return end
+	bannerBusy = true
+	task.spawn(function()
+		while #bannerQueue > 0 do
+			local b = table.remove(bannerQueue, 1)
+			showBanner(b.count and (b[1] .. " x" .. b.count) or b[1], b[2], b[3])
+			task.wait(1.75)
+		end
+		bannerBusy = false
 	end)
 end
 

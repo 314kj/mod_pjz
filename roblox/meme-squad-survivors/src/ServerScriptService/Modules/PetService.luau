@@ -24,9 +24,14 @@ end
 
 function PetService.hatch(player, eggId)
 	local d = DataService.get(player)
+	local free = false
+	if type(eggId) == "string" and eggId:sub(-4) == "Free" then
+		eggId = eggId:sub(1, -5)
+		free = true
+	end
 	local egg = Pets.Eggs[eggId]
 	if not (d and egg) then return false end
-	if egg.currency == "Coins" then
+	if egg.currency == "Coins" and not free then
 		if d.coins < egg.price then return false, "เหรียญไม่พอ" end
 		d.coins -= egg.price
 	end
@@ -78,6 +83,31 @@ function PetService.action(player, action, arg)
 		d.pets[uid].level = math.max(1, math.floor(bestLevel / 2))
 		if not d.petEquipped then d.petEquipped = uid end
 		return true, "รวมร่างได้ " .. Pets.Tiers[tier + 1].name .. "!", { uid = uid }
+	elseif action == "fuseAll" then
+		-- fuse every full set of 3 same-tier pets, lowest tiers first, repeating as new pets appear.
+		-- The equipped pet is never used as fuel.
+		local fused, best = 0, nil
+		for tier = 1, Pets.COUNT - 1 do
+			while true do
+				local group = {}
+				for uid, pet in pairs(d.pets) do
+					if pet.tier == tier and uid ~= d.petEquipped then table.insert(group, { uid = uid, pet = pet }) end
+				end
+				if #group < Pets.FUSE_COUNT then break end
+				table.sort(group, function(a, b) return a.pet.level < b.pet.level end)
+				local bestLevel = 1
+				for i = 1, Pets.FUSE_COUNT do
+					bestLevel = math.max(bestLevel, group[i].pet.level)
+					d.pets[group[i].uid] = nil
+				end
+				local uid = DataService.newPet(d, tier + 1)
+				d.pets[uid].level = math.max(1, math.floor(bestLevel / 2))
+				fused += 1
+				best = math.max(best or 0, tier + 1)
+			end
+		end
+		if fused == 0 then return false, "ยังไม่มีชุด 3 ตัวขั้นเดียวกัน" end
+		return true, "รวมร่างไป " .. fused .. " ครั้ง! ได้สูงสุด " .. Pets.Tiers[best].name, { best = best, fused = fused }
 	elseif action == "hatch" then
 		if arg == "Star" then return false, "ไข่ดาวซื้อผ่านร้านเติมเงิน" end
 		return PetService.hatch(player, arg)

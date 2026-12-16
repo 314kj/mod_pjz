@@ -115,6 +115,8 @@ function LobbyService.toLobby(player)
 	if char then
 		local hrp = char:WaitForChild("HumanoidRootPart", 5)
 		if hrp then hrp.CFrame = CFrame.new(LOBBY + Vector3.new(math.random(-8, 8), 4, 30 + math.random(-4, 4))) end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed = 24 end
 	end
 	LobbyService.refreshPet(player)
 end

@@ -52,6 +52,46 @@ add("Round Dragon", { body = Color3.fromRGB(255, 140, 200), belly = Color3.fromR
 Pets.Tiers = P
 Pets.COUNT = #P
 
+-- Every pet has its own signature skill (on top of a small basic attack all pets share).
+-- kind is the behaviour in server RunManager; numbers scale with the pet's power.
+Pets.Skills = {
+	{ name = "จิกรัว Peck Peck", kind = "shot", cd = 1.6, n = 2, desc = "จิกใส่ 2 ทีติด" },
+	{ name = "ฟองก๊าบ Bubble Quack", kind = "slow", cd = 5, r = 8, t = 1.5, desc = "ฟองสบู่ทำศัตรูช้า" },
+	{ name = "ระเบิดแครอท Carrot Bomb", kind = "lob", cd = 3, r = 6, n = 1, desc = "โยนแครอทระเบิดเป็นวง" },
+	{ name = "ข่วนรัว Scratch Fury", kind = "aoe", cd = 2.5, r = 6, desc = "ข่วนรอบตัว" },
+	{ name = "คาบมา! Fetch", kind = "magnet", cd = 6, r = 35, desc = "คาบเมล็ดทั่วสนามมาให้" },
+	{ name = "โคลนกระเด็น Mud Splash", kind = "slow", cd = 5, r = 10, t = 2, dmg = 0.5, desc = "โคลนทำช้า+ดาเมจ" },
+	{ name = "ลิ้นดีด Tongue Snap", kind = "pull", cd = 4, r = 18, desc = "ดึงศัตรูเข้ามาตี" },
+	{ name = "กระดองกัน Shell Guard", kind = "shield", cd = 8, amt = 1.2, desc = "ให้โล่เจ้าของ" },
+	{ name = "สไลด์น้ำแข็ง Ice Slide", kind = "beam", cd = 4, freeze = 1.5, desc = "ลำแสงน้ำแข็งแช่แข็ง" },
+	{ name = "หนามระเบิด Spike Burst", kind = "radial", cd = 3, n = 8, desc = "ยิงหนามรอบตัว 8 ทิศ" },
+	{ name = "ไฟจิ้งจอก Foxfire", kind = "burn", cd = 4, r = 8, desc = "วงไฟเผาต่อเนื่อง" },
+	{ name = "ไผ่ฮีล Bamboo Heal", kind = "heal", cd = 5, pct = 0.08, desc = "ฮีลเจ้าของ 8%" },
+	{ name = "เมฆง่วง Sleepy Cloud", kind = "slow", cd = 6, r = 12, t = 2.5, stun = true, desc = "ทำศัตรูหลับนิ่ง" },
+	{ name = "มือไว Sticky Fingers", kind = "coin", cd = 6, n = 3, desc = "ขโมยเมล็ดมาให้" },
+	{ name = "ปาหอย Shell Throw", kind = "chain", cd = 3, n = 4, desc = "หอยเด้งไป 4 ตัว" },
+	{ name = "ตาปราชญ์ Wise Eyes", kind = "buff", cd = 9, atk = 0.3, t = 4, desc = "เจ้าของยิงเร็วขึ้น 30%" },
+	{ name = "ทอร์นาโดใบไม้ Leaf Tornado", kind = "aoe", cd = 4, r = 10, knock = 8, desc = "ลมหมุนดีดศัตรูออก" },
+	{ name = "ลูกบอลเด้ง Ball Bounce", kind = "chain", cd = 3, n = 6, desc = "บอลเด้ง 6 ตัว" },
+	{ name = "โล่ขนแกะ Wool Shield", kind = "shield", cd = 7, amt = 1.6, desc = "โล่นุ่มหนา" },
+	{ name = "มอกระทืบ Moo Stomp", kind = "aoe", cd = 5, r = 10, knock = 12, desc = "กระทืบดีดกระจาย" },
+	{ name = "พรป่า Forest Blessing", kind = "heal", cd = 6, pct = 0.12, desc = "ฮีล 12%" },
+	{ name = "กับดักน้ำผึ้ง Honey Trap", kind = "slow", cd = 5, r = 10, t = 3, dmg = 0.8, desc = "น้ำผึ้งเหนียวหนึบ" },
+	{ name = "หอนจันทร์ Moon Howl", kind = "buff", cd = 10, dmg = 0.3, t = 5, desc = "เจ้าของแรงขึ้น 30%" },
+	{ name = "ตะครุบ Pounce", kind = "beam", cd = 3, width = 4, desc = "พุ่งตะปบเป็นแนว" },
+	{ name = "คำรามราชา King's Roar", kind = "aoe", cd = 7, r = 14, knock = 10, stun = 1.5, desc = "ดีด+มึนทั้งวง" },
+	{ name = "ลำแสงรุ้ง Rainbow Beam", kind = "beam", cd = 3.5, width = 5, desc = "ลำแสงรุ้งเส้นใหญ่" },
+	{ name = "พายุขนนก Feather Storm", kind = "radial", cd = 3, n = 12, desc = "ขนนก 12 ทิศ" },
+	{ name = "เปลวเกิดใหม่ Rebirth Flame", kind = "burn", cd = 6, r = 12, heal = 0.1, desc = "วงไฟใหญ่+ฮีล" },
+	{ name = "ดาวตก Star Fall", kind = "lob", cd = 5, r = 7, n = 5, desc = "ดาวตก 5 ลูก" },
+	{ name = "คลื่นยักษ์ Tidal Splash", kind = "aoe", cd = 6, r = 16, knock = 14, desc = "คลื่นซัดทั้งสนาม" },
+	{ name = "พายุขด Storm Coil", kind = "chain", cd = 4, n = 8, desc = "สายฟ้าขด 8 ตัว" },
+	{ name = "โนวามังกร Dragon Nova", kind = "aoe", cd = 5, r = 18, burn = true, heal = 0.08, desc = "ระเบิดมังกร+ไฟ+ฮีล" },
+}
+for i, s in ipairs(Pets.Skills) do
+	if P[i] then P[i].skill = s end
+end
+
 -- power grows with tier (exponential-ish) and level
 function Pets.power(tier, level)
 	return (4 + tier * 2.2) * (1.12 ^ (tier - 1)) ^ 0.6 * (1 + (level - 1) * 0.04)

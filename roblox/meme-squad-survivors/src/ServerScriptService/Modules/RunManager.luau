@@ -21,6 +21,7 @@ local MapBuilder = require(script.Parent.MapBuilder)
 local DataService = require(script.Parent.DataService)
 
 local RunManager = {}
+local petSkill -- defined further down
 RunManager.runs = {} -- [id] = run
 RunManager.byPlayer = {} -- [player] = run
 RunManager.push = nil -- set by Main: function(player, topic, data)
@@ -238,6 +239,7 @@ local killEnemy
 
 local function hurtPlayer(run, ps, dmg, source)
 	if not ps.alive or not ps.hum then return end
+	if ps.invulnUntil and os.clock() < ps.invulnUntil then return end -- dash i-frames
 	if math.random() < ps.d.dodge then
 		damageText(ps.root.Position, "MISS", Color3.fromRGB(140, 255, 255))
 		return
@@ -265,6 +267,7 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs)
 		if ps.fx.lucky_crit and ps.hum then ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + 2 * ps.fx.lucky_crit) end
 	end
 	if os.clock() < e.shieldUntil then dmg *= 0.3 end
+	if ps and ps.tempDmgUntil and os.clock() < ps.tempDmgUntil then dmg *= 1 + ps.tempDmg end
 	e.hp -= dmg
 	e.bar.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
 	if crit or dmg > 30 then
@@ -758,6 +761,126 @@ function RunManager.setAFK(player, on)
 	return true
 end
 
+---------------------------------------------------------------- pet signature skills
+local function skillLabel(run, pet, name, color)
+	local p = Build.part({ Size = Vector3.new(0.2, 0.2, 0.2), Position = pet.root.Position + Vector3.new(0, 3.2, 0), Transparency = 1, Parent = FX })
+	local g = Build.billboard(p, name, color, 0, UDim2.fromOffset(200, 26))
+	g.MaxDistance = 90
+	Debris:AddItem(p, 1.1)
+end
+
+local function knockback(run, center, e, dist)
+	local dir = flat(e.root.Position - center)
+	if dir.Magnitude < 0.05 then dir = Vector3.new(1, 0, 0) end
+	local np = e.root.Position + dir.Unit * dist
+	np = Vector3.new(math.clamp(np.X, run.origin.X - HALF + 2, run.origin.X + HALF - 2), run.origin.Y, math.clamp(np.Z, run.origin.Z - HALF + 2, run.origin.Z + HALF - 2))
+	e.root.CFrame = CFrame.new(np) * e.root.CFrame.Rotation
+end
+
+petSkill = function(run, ps, pet, sk, pw, now)
+	local pos = pet.root.Position
+	local col = pet.spec.body:Lerp(Color3.new(1, 1, 1), 0.25)
+	local near = enemiesNear(run, pos, 40)
+	local kind = sk.kind
+	local needsTarget = kind == "shot" or kind == "lob" or kind == "beam" or kind == "chain" or kind == "pull"
+	if needsTarget and not near[1] then return end
+	skillLabel(run, pet, sk.name, col)
+	if kind == "shot" then
+		for i = 1, sk.n do
+			local t = near[math.min(i, #near)].e
+			task.delay((i - 1) * 0.12, function()
+				if run.enemies[t.root] then
+					fxBeam(pet.root.Position, t.root.Position + Vector3.new(0, 1.5, 0), col, 0.4, 0.1)
+					RunManager.damageEnemy(run, t, pw, ps, true, false)
+				end
+			end)
+		end
+	elseif kind == "radial" then
+		for i = 1, sk.n do
+			local a = i / sk.n * math.pi * 2
+			local fake = { speed = 60, range = 26, color = col, size = 1 }
+			shoot(run, ps, pos, Vector3.new(math.cos(a), 0, math.sin(a)), fake, 1, pw * 0.9)
+		end
+	elseif kind == "aoe" then
+		aoe(run, pos, sk.r, pw * 1.4, ps, col)
+		for _, n in ipairs(enemiesNear(run, pos, sk.r)) do
+			if sk.knock then knockback(run, pos, n.e, sk.knock) end
+			if sk.stun then n.e.stunUntil = now + sk.stun end
+			if sk.burn then n.e.burnUntil = now + 3 n.e.burnDps = math.max(n.e.burnDps, pw * 0.4) end
+		end
+		if sk.heal and ps.hum then ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + ps.hum.MaxHealth * sk.heal) end
+	elseif kind == "lob" then
+		for i = 1, sk.n do
+			local t = near[run.rng:NextInteger(1, math.min(#near, 6))].e
+			local c = t.root.Position
+			task.delay((i - 1) * 0.18, function()
+				fxBeam(pet.root.Position, c + Vector3.new(0, 1, 0), col, 0.5, 0.1)
+				aoe(run, c, sk.r, pw * 1.3, ps, col)
+			end)
+		end
+	elseif kind == "slow" then
+		fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), sk.r, col, 0.6, 0.5)
+		for _, n in ipairs(enemiesNear(run, pos, sk.r)) do
+			n.e.slowUntil = now + sk.t
+			if sk.stun then n.e.stunUntil = now + sk.t end
+			if sk.dmg then RunManager.damageEnemy(run, n.e, pw * sk.dmg, ps, false, false) end
+		end
+	elseif kind == "pull" then
+		for i = 1, math.min(3, #near) do
+			local e = near[i].e
+			if near[i].d <= sk.r then
+				fxBeam(pos, e.root.Position + Vector3.new(0, 1, 0), Color3.fromRGB(255, 120, 160), 0.35, 0.15)
+				local np = pos:Lerp(e.root.Position, 0.35)
+				e.root.CFrame = CFrame.new(Vector3.new(np.X, run.origin.Y, np.Z)) * e.root.CFrame.Rotation
+				RunManager.damageEnemy(run, e, pw * 1.3, ps, true, false)
+			end
+		end
+	elseif kind == "shield" then
+		ps.shield = math.max(ps.shield or 0, pw * sk.amt * 3)
+		local s = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(7, 7, 7), CFrame = ps.root.CFrame, Color = col, Material = Enum.Material.ForceField, Parent = run.folder })
+		Debris:AddItem(s, 1)
+	elseif kind == "beam" then
+		local dir = flat(near[1].e.root.Position - pos).Unit
+		local len = 40
+		fxBeam(pos, pos + dir * len, col, sk.width or 1, 0.18)
+		for _, e in pairs(run.enemies) do
+			local rel = flat(e.root.Position - pos)
+			local along = rel:Dot(dir)
+			if along > 0 and along < len and (rel - dir * along).Magnitude < (sk.width or 2) + e.radius then
+				RunManager.damageEnemy(run, e, pw * 1.6, ps, true, false)
+				if sk.freeze then e.stunUntil = now + sk.freeze end
+			end
+		end
+	elseif kind == "chain" then
+		RunManager.chain(run, ps, pos, sk.n, pw * 1.1, col)
+	elseif kind == "burn" then
+		table.insert(run.hazards, { kind = "fire", pos = pos, radius = sk.r, until_ = now + 3, dps = pw * 0.8, ps = ps, part = fxRing(Vector3.new(pos.X, run.origin.Y + 0.25, pos.Z), sk.r, Color3.fromRGB(255, 130, 60), 3, 0.5) })
+		if sk.heal and ps.hum then ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + ps.hum.MaxHealth * sk.heal) end
+	elseif kind == "heal" then
+		if ps.hum then ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + ps.hum.MaxHealth * sk.pct + pw * 0.2) end
+		fxPop(ps.root.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 255, 160))
+	elseif kind == "magnet" then
+		for orb, o in pairs(run.orbs) do
+			if (orb.Position - pos).Magnitude <= sk.r then
+				fxBeam(orb.Position, pos, Color3.fromRGB(255, 220, 80), 0.15, 0.1)
+				ps.seeds += o.seeds
+				addXP(run, ps, o.xp)
+				run.orbs[orb] = nil
+				orb:Destroy()
+			end
+		end
+		ps.dirty = true
+	elseif kind == "coin" then
+		ps.seeds += sk.n + math.floor(run.wave / 4)
+		fxPop(pos, Color3.fromRGB(255, 220, 80))
+		ps.dirty = true
+	elseif kind == "buff" then
+		if sk.atk then ps.tempAtk, ps.tempAtkUntil = sk.atk, now + sk.t end
+		if sk.dmg then ps.tempDmg, ps.tempDmgUntil = sk.dmg, now + sk.t end
+		fxRing(Vector3.new(ps.root.Position.X, run.origin.Y + 0.3, ps.root.Position.Z), 5, col, 0.5, 0.3)
+	end
+end
+
 ---------------------------------------------------------------- per-frame update for one run
 local function updateRun(run, dt, now)
 	-- player roots
@@ -789,11 +912,12 @@ local function updateRun(run, dt, now)
 		end
 		-- pet follows owner
 		if ps.pet and ps.root then
-			ps.pet.angle += dt
-			local target = ps.root.Position + Vector3.new(math.cos(ps.pet.angle) * 4, -1.4 + math.sin(now * 4) * 0.3, math.sin(ps.pet.angle) * 4)
+			-- flies behind the owner's shoulder, gently bobbing, facing where the owner faces
+			local back = ps.root.CFrame * CFrame.new(2.2, 1.2 + math.sin(now * 3) * 0.35, 3.2)
 			local cur = ps.pet.root.Position
-			local np = cur:Lerp(target, math.min(1, dt * 6))
-			ps.pet.root.CFrame = CFrame.lookAt(np, Vector3.new(ps.root.Position.X, np.Y, ps.root.Position.Z))
+			local np = cur:Lerp(back.Position, math.min(1, dt * 7))
+			local look = np + ps.root.CFrame.LookVector
+			ps.pet.root.CFrame = CFrame.lookAt(np, Vector3.new(look.X, np.Y, look.Z)) * CFrame.Angles(0, 0, math.sin(now * 2) * 0.08)
 		end
 	end
 
@@ -819,6 +943,7 @@ local function updateRun(run, dt, now)
 			end
 			local speed = e.speed
 			if now < e.slowUntil then speed *= 0.5 end
+			if e.stunUntil and now < e.stunUntil then speed = 0 end
 			if now < e.hypeUntil then speed *= 1.4 end
 			local dir
 			if now < e.dashUntil then
@@ -862,6 +987,7 @@ local function updateRun(run, dt, now)
 
 	-- weapons
 	for _, ps in ipairs(alive) do
+		local atk = ps.d.atkSpeedMult * (((ps.tempAtkUntil or 0) > now) and (1 + ps.tempAtk) or 1)
 		for _, w in ipairs(ps.weapons) do
 			local def = Weapons.Types[w.type]
 			if def.kind == "orbit" then
@@ -878,7 +1004,7 @@ local function updateRun(run, dt, now)
 					local r = def.range + ps.d.rangeAdd * 0.3
 					b.CFrame = CFrame.new(ps.root.Position + Vector3.new(math.cos(a) * r, -0.5, math.sin(a) * r))
 				end
-				if now - w.last >= def.cd / ps.d.atkSpeedMult then
+				if now - w.last >= def.cd / atk then
 					w.last = now
 					for i = 1, n do
 						local b = w.balls[i]
@@ -889,7 +1015,7 @@ local function updateRun(run, dt, now)
 						end
 					end
 				end
-			elseif now - w.last >= def.cd / ps.d.atkSpeedMult then
+			elseif now - w.last >= def.cd / atk then
 				if fireWeapon(run, ps, w) then w.last = now end
 			end
 		end
@@ -901,21 +1027,18 @@ local function updateRun(run, dt, now)
 				if now - (pet.last[key] or 0) >= cd then pet.last[key] = now return true end
 				return false
 			end
-			if pet.has.shoot and ready("shoot", 1.0) then
+			-- basic attack shared by every pet
+			if ready("basic", 1.2) then
 				local n = enemiesNear(run, pet.root.Position, 30)
 				if n[1] then
 					fxBeam(pet.root.Position, n[1].e.root.Position + Vector3.new(0, 1.5, 0), pet.spec.body, 0.3, 0.1)
-					RunManager.damageEnemy(run, n[1].e, pw, ps, false, false)
+					RunManager.damageEnemy(run, n[1].e, pw * 0.6, ps, false, false)
 				end
 			end
-			if pet.has.zap and ready("zap", 2.0) then
-				RunManager.chain(run, ps, pet.root.Position, 4, pw * 0.8, Color3.fromRGB(150, 220, 255))
-			end
-			if pet.has.nova and ready("nova", 3.5) then
-				aoe(run, pet.root.Position, 11, pw * 1.6, ps, pet.spec.body)
-			end
-			if pet.has.heal and ready("heal", 3.0) and ps.hum then
-				ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + pw * 0.25)
+			-- signature skill (different for every pet)
+			local sk = pet.spec.skill
+			if sk and ready("skill", sk.cd) then
+				petSkill(run, ps, pet, sk, pw, now)
 			end
 		end
 	end
@@ -999,7 +1122,7 @@ local function updateRun(run, dt, now)
 	-- orbs
 	for orb, o in pairs(run.orbs) do
 		for _, ps in ipairs(alive) do
-			local range = ps.d.pickup + ((ps.pet and ps.pet.has.magnet) and 12 or 0)
+			local range = ps.d.pickup
 			local d = (flat(ps.root.Position) - flat(orb.Position)).Magnitude
 			if d < 2.5 then
 				ps.seeds += o.seeds
@@ -1313,6 +1436,18 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 		if RunManager.runs[run.id] then RunManager.destroy(run) end
 	end)
 	return run
+end
+
+RunManager.DASH_CD = 2.2
+function RunManager.dash(player)
+	local run = RunManager.byPlayer[player]
+	if not run then return false end
+	local ps = run.players[player]
+	local now = os.clock()
+	if not ps or (ps.lastDash and now - ps.lastDash < RunManager.DASH_CD - 0.2) then return false end
+	ps.lastDash = now
+	ps.invulnUntil = now + 0.35
+	return true
 end
 
 function RunManager.revive(player)

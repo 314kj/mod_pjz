@@ -75,6 +75,27 @@ Monetization.onGranted = function(player, text)
 	push(player, "Toast", { text = text, color = Color3.fromRGB(255, 220, 80) })
 end
 
+---------------------------------------------------------------- daily login reward (7-day loop)
+local DAILY = {
+	{ icon = "💰", label = "200 เหรียญ", coins = 200 },
+	{ icon = "💰", label = "400 เหรียญ", coins = 400 },
+	{ icon = "🥚", label = "ไข่ธรรมดา", egg = "Basic" },
+	{ icon = "💰", label = "800 เหรียญ", coins = 800 },
+	{ icon = "🎁", label = "ไอเท็มแรร์ x3 รอบหน้า", rare = 3 },
+	{ icon = "💰", label = "1,500 เหรียญ", coins = 1500 },
+	{ icon = "🌟", label = "ไข่แวววาว + 2,000", egg = "Shiny", coins = 2000 },
+}
+local function today() return math.floor(os.time() / 86400) end
+local function dailyInfo(d)
+	local dl = d.daily or { last = -1, streak = 0 }
+	local t = today()
+	local claimed = dl.last == t
+	local streak = claimed and dl.streak or ((dl.last == t - 1) and dl.streak + 1 or 1)
+	local rewards = {}
+	for _, r in ipairs(DAILY) do table.insert(rewards, { icon = r.icon, label = r.label }) end
+	return { streak = streak, day = ((streak - 1) % 7) + 1, claimed = claimed, rewards = rewards }
+end
+
 ---------------------------------------------------------------- requests
 local handlers = {}
 
@@ -176,6 +197,26 @@ handlers.pet = function(player, arg)
 	return PetService.action(player, arg.action, arg.value)
 end
 
+handlers.dailyInfo = function(player)
+	return true, nil, dailyInfo(DataService.get(player))
+end
+
+handlers.daily = function(player)
+	local d = DataService.get(player)
+	local info = dailyInfo(d)
+	if info.claimed then return false, "รับไปแล้ววันนี้ พรุ่งนี้มาใหม่นะ" end
+	local r = DAILY[info.day]
+	if r.coins then d.coins += r.coins end
+	if r.rare then d.pendingRareItems += r.rare end
+	if r.egg then PetService.hatch(player, r.egg .. "Free") end
+	d.daily = { last = today(), streak = info.streak }
+	return true, "รับ " .. r.label .. " แล้ว! (ต่อเนื่อง " .. info.streak .. " วัน)"
+end
+
+handlers.dash = function(player)
+	return RunManager.dash(player)
+end
+
 handlers.leaderboard = function(player)
 	return true, nil, Leaderboard.data
 end
@@ -196,7 +237,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end
