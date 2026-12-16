@@ -37,12 +37,12 @@ function LobbyService.buildLobby()
 	local function disc(y, d, color, mat, transp)
 		return P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, d, d), CFrame = CFrame.new(LOBBY + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = mat or Enum.Material.SmoothPlastic, Transparency = transp or 0, CanCollide = true, CanQuery = true, Parent = f })
 	end
-	disc(-0.5, 130, Color3.fromRGB(110, 70, 170))
-	disc(-0.45, 128, PINK, NEON, 0.6)
-	disc(-0.4, 124, Color3.fromRGB(150, 100, 210))
-	disc(0.0, 40, Color3.fromRGB(190, 120, 240))
-	disc(0.05, 38, CYAN, NEON, 0.5)
-	disc(0.1, 34, Color3.fromRGB(230, 170, 255))
+	disc(-0.5, 130, Color3.fromRGB(60, 35, 100))
+	disc(-0.45, 128, PINK, NEON, 0.85)
+	disc(-0.4, 124, Color3.fromRGB(85, 55, 135))
+	disc(0.0, 40, Color3.fromRGB(110, 65, 160))
+	disc(0.05, 38, CYAN, NEON, 0.8)
+	disc(0.1, 34, Color3.fromRGB(130, 85, 180))
 	-- spawn
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "LobbySpawn"
@@ -59,7 +59,7 @@ function LobbyService.buildLobby()
 		local pos = LOBBY + Vector3.new(math.cos(a) * 58, 0, math.sin(a) * 58)
 		P({ Size = Vector3.new(2, 18, 2), Position = pos + Vector3.new(0, 9, 0), Color = Color3.fromRGB(40, 20, 70), Parent = f })
 		local orb = P({ Shape = Enum.PartType.Ball, Size = Vector3.new(4, 4, 4), Position = pos + Vector3.new(0, 19.5, 0), Color = i % 2 == 0 and PINK or CYAN, Material = NEON, Parent = f })
-		Build.light(orb, orb.Color, 34, 2.5)
+		Build.light(orb, orb.Color, 22, 1)
 		if i % 4 == 0 then
 			local heart = P({ Shape = Enum.PartType.Ball, Size = Vector3.new(5, 5, 5), Position = pos * 0.7 + Vector3.new(0, 26, 0), Color = Color3.fromRGB(255, 90, 160), Material = NEON, Transparency = 0.2, Parent = f })
 			Build.sparkles(heart, Color3.fromRGB(255, 180, 230))
@@ -95,16 +95,16 @@ function LobbyService.buildLobby()
 		local model, root = HamsterBuilder.build(king, 4.2, f, false)
 		root.CFrame = CFrame.new(LOBBY + Vector3.new(0, 3.2, -22)) * CFrame.Angles(0, math.pi, 0)
 		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("BasePart") and d.Name ~= "Root" then d.Reflectance = 0.15 end
+			if d:IsA("BasePart") and d.Name ~= "Root" then d.Reflectance = 0 end
 		end
 		local ped = P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 26, 26), CFrame = CFrame.new(LOBBY + Vector3.new(0, 1.5, -22)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 25, 100), Material = Enum.Material.Marble, CanCollide = true, Parent = f })
-		P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 27, 27), CFrame = CFrame.new(LOBBY + Vector3.new(0, 3.1, -22)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 210, 80), Material = Enum.Material.Neon, Parent = f })
+		P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 27, 27), CFrame = CFrame.new(LOBBY + Vector3.new(0, 3.1, -22)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 210, 80), Material = Enum.Material.Neon, Transparency = 0.45, Parent = f })
 		local spot = P({ Size = Vector3.new(1, 1, 1), Position = LOBBY + Vector3.new(0, 40, -10), Transparency = 1, Parent = f })
 		local sl = Instance.new("SpotLight")
 		sl.Face = Enum.NormalId.Bottom
 		sl.Angle = 45
 		sl.Range = 60
-		sl.Brightness = 4
+		sl.Brightness = 1.2
 		sl.Color = Color3.fromRGB(255, 220, 160)
 		sl.Parent = spot
 		Build.sparkles(ped, Color3.fromRGB(255, 220, 120))
@@ -149,11 +149,11 @@ function LobbyService.buildLobby()
 	if not ok then warn("[Lobby] statue failed:", err) end
 	-- lighting for the whole place (client tints per map)
 	local L = game:GetService("Lighting")
-	L.Ambient = Color3.fromRGB(170, 140, 210)
-	L.OutdoorAmbient = Color3.fromRGB(200, 170, 230)
+	L.Ambient = Color3.fromRGB(120, 100, 160)
+	L.OutdoorAmbient = Color3.fromRGB(150, 130, 185)
 	L.ClockTime = 17.6
-	L.Brightness = 3
-	L.ExposureCompensation = 0.1
+	L.Brightness = 2
+	L.ExposureCompensation = -0.1
 	if not L:FindFirstChild("SparkSky") then
 		local atm = Instance.new("Atmosphere")
 		atm.Name = "SparkSky"
@@ -164,12 +164,14 @@ function LobbyService.buildLobby()
 		atm.Haze = 0.4
 		atm.Parent = L
 	end
+	local oldBloom = L:FindFirstChild("SparkBloom")
+	if oldBloom then oldBloom.Intensity = 0.2 oldBloom.Size = 20 oldBloom.Threshold = 1.4 end
 	if not L:FindFirstChild("SparkBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "SparkBloom"
-		bloom.Intensity = 0.35
+		bloom.Intensity = 0.2
 		bloom.Size = 30
-		bloom.Threshold = 0.9
+		bloom.Threshold = 1.4
 		bloom.Parent = L
 	end
 	return f

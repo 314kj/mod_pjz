@@ -260,7 +260,7 @@ function Kit.itemCard(parent, opts)
 	-- name: big and clear
 	Kit.text(card, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 146), Text = opts.name, TextWrapped = true, TextColor3 = tn >= 3 and tier.color:Lerp(Color3.new(1, 1, 1), 0.35) or Kit.C.text })
 	-- stats: fixed readable size, coloured per line
-	local d = new("TextLabel", { Size = UDim2.new(1, -16, 1, -230), Position = UDim2.fromOffset(8, 176), BackgroundColor3 = Color3.fromRGB(15, 5, 30), BackgroundTransparency = 0.35, Font = Enum.Font.GothamBold, TextSize = 15, TextWrapped = true, RichText = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Kit.C.text, Text = richDesc(opts.desc), Parent = card })
+	local d = new("TextLabel", { Size = UDim2.new(1, -16, 1, -230), Position = UDim2.fromOffset(8, 176), BackgroundColor3 = Color3.fromRGB(15, 5, 30), BackgroundTransparency = 0.35, Font = Enum.Font.GothamBold, TextSize = 17, TextWrapped = true, RichText = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Kit.C.text, Text = richDesc(opts.desc), Parent = card })
 	Kit.corner(d, 8)
 	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = d })
 	if opts.price then

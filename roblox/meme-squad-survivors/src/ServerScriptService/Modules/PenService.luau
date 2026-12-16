@@ -133,7 +133,7 @@ function PenService.buildWorld(parent)
 	for i = 0, 27 do
 		local a = i / 28 * math.pi * 2
 		local p = c + Vector3.new(math.cos(a) * PenService.RADIUS, 1.4, math.sin(a) * PenService.RADIUS)
-		local post = Build.part({ Size = Vector3.new(0.7, 2.6, 0.7), Position = p, Color = Color3.fromRGB(255, 245, 250), Parent = folder })
+		local post = Build.part({ Size = Vector3.new(0.7, 2.6, 0.7), Position = p, Color = Color3.fromRGB(225, 195, 235), Parent = folder })
 		post.CanCollide = true
 		Build.part({ Size = Vector3.new(0.75, 0.6, 0.75), CFrame = CFrame.new(p + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, a, math.rad(45)), Color = Color3.fromRGB(255, 150, 200), Parent = folder })
 	end
@@ -156,7 +156,7 @@ function PenService.buildWorld(parent)
 	local sign = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 9, 0), Transparency = 1, Parent = folder })
 	Build.billboard(sign, "🏠 คอกสัตว์เลี้ยง · ใส่สัตว์ไว้ อัปเลเวลเองแม้ออฟไลน์!", Color3.fromRGB(255, 230, 250), 0, UDim2.fromOffset(360, 40))
 	local glow = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 12, 0), Transparency = 1, Parent = folder })
-	Build.light(glow, Color3.fromRGB(255, 220, 240), 40, 1.5)
+	Build.light(glow, Color3.fromRGB(255, 220, 240), 30, 0.5)
 end
 
 -- wander + happy jumps

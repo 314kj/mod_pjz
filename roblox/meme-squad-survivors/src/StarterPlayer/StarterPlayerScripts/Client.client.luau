@@ -1008,11 +1008,12 @@ local function applyMapLighting(mapId)
 		Lighting.Ambient = m.sky:Lerp(Color3.new(1, 1, 1), 0.3)
 		Lighting.OutdoorAmbient = m.sky:Lerp(Color3.new(1, 1, 1), 0.4)
 	else
-		cc.TintColor = Color3.fromRGB(255, 240, 255)
-		cc.Saturation = 0.25
-		cc.Brightness = 0.05
-		Lighting.Ambient = Color3.fromRGB(170, 140, 210)
-		Lighting.OutdoorAmbient = Color3.fromRGB(200, 170, 230)
+		cc.TintColor = Color3.fromRGB(255, 245, 255)
+		cc.Saturation = 0.2
+		cc.Brightness = 0
+		cc.Contrast = 0.08
+		Lighting.Ambient = Color3.fromRGB(120, 100, 160)
+		Lighting.OutdoorAmbient = Color3.fromRGB(150, 130, 185)
 	end
 end
 
