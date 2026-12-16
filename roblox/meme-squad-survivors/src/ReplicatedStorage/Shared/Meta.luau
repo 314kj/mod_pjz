@@ -1,0 +1,90 @@
+-- Account-level data: modes, maps, talents, profiles, monetization products.
+local Meta = {}
+
+---------------------------------------------------------------- play modes
+Meta.Modes = {
+	Solo = { name = "เล่นคนเดียว", xp = 1.0, enemyHP = 1.0, enemyDmg = 1.0, spawn = 1.0, maxPlayers = 1, color = Color3.fromRGB(80, 220, 255), desc = "XP 100% ศัตรูปกติ" },
+	Friends = { name = "เล่นกับเพื่อน", xp = 1.5, enemyHP = 1.35, enemyDmg = 1.2, spawn = 1.25, maxPlayers = 4, color = Color3.fromRGB(255, 120, 220), desc = "XP 150% ศัตรูโหดขึ้น" },
+	Public = { name = "เล่นสาธารณะ", xp = 2.0, enemyHP = 1.8, enemyDmg = 1.45, spawn = 1.5, maxPlayers = 6, color = Color3.fromRGB(255, 200, 60), desc = "XP 200% ศัตรูโหดสุด" },
+}
+Meta.ModeOrder = { "Solo", "Friends", "Public" }
+
+Meta.AFK_WAVE = 30 -- auto-play unlocks from this wave
+Meta.SHOP_TIME = 25
+Meta.LOBBY_COUNTDOWN = 8
+
+function Meta.waveDuration(wave)
+	return math.min(20 + wave * 3, 60)
+end
+
+---------------------------------------------------------------- maps (10 themed boards)
+-- price: Coins price (0 = free). product: Robux developer product key that also unlocks it.
+Meta.Maps = {
+	{ id = "Stage", name = "Spark Stage", th = "เวทีคอนเสิร์ต", price = 0, floor = Color3.fromRGB(60, 30, 90), accent = Color3.fromRGB(255, 80, 200), sky = Color3.fromRGB(40, 10, 70) },
+	{ id = "Candy", name = "Sugar Rush", th = "อาณาจักรขนม", price = 1500, product = "MapCandy", floor = Color3.fromRGB(255, 190, 220), accent = Color3.fromRGB(255, 90, 150), sky = Color3.fromRGB(255, 200, 230) },
+	{ id = "Arcade", name = "Pixel Arcade", th = "ตู้เกมนีออน", price = 2500, product = "MapArcade", floor = Color3.fromRGB(15, 15, 40), accent = Color3.fromRGB(0, 255, 230), sky = Color3.fromRGB(10, 0, 40) },
+	{ id = "Bedroom", name = "Toy Bedroom", th = "ห้องนอนของเล่นยักษ์", price = 3500, product = "MapBedroom", floor = Color3.fromRGB(170, 200, 255), accent = Color3.fromRGB(255, 220, 90), sky = Color3.fromRGB(255, 240, 220) },
+	{ id = "Kitchen", name = "Cheese Kitchen", th = "ครัวชีสยักษ์", price = 5000, product = "MapKitchen", floor = Color3.fromRGB(240, 230, 210), accent = Color3.fromRGB(255, 200, 60), sky = Color3.fromRGB(255, 245, 225) },
+	{ id = "Cloud", name = "Cloud Garden", th = "สวนบนเมฆ", price = 7000, product = "MapCloud", floor = Color3.fromRGB(235, 245, 255), accent = Color3.fromRGB(160, 220, 255), sky = Color3.fromRGB(180, 220, 255) },
+	{ id = "Pumpkin", name = "Spooky Patch", th = "ไร่ฟักทองผีหลอก", price = 9000, product = "MapPumpkin", floor = Color3.fromRGB(50, 35, 60), accent = Color3.fromRGB(255, 140, 30), sky = Color3.fromRGB(30, 15, 45) },
+	{ id = "Frost", name = "Frozen Disco", th = "ลานน้ำแข็งดิสโก้", price = 12000, product = "MapFrost", floor = Color3.fromRGB(200, 235, 255), accent = Color3.fromRGB(120, 200, 255), sky = Color3.fromRGB(150, 190, 240) },
+	{ id = "Sushi", name = "Lava Sushi Bar", th = "ร้านซูชิลาวา", price = 15000, product = "MapSushi", floor = Color3.fromRGB(60, 30, 25), accent = Color3.fromRGB(255, 90, 30), sky = Color3.fromRGB(60, 15, 10) },
+	{ id = "Galaxy", name = "Galaxy Wheel", th = "วงล้อกาแล็กซี", price = 20000, product = "MapGalaxy", floor = Color3.fromRGB(20, 10, 45), accent = Color3.fromRGB(180, 120, 255), sky = Color3.fromRGB(5, 0, 20) },
+}
+Meta.MapById = {}
+for i, m in ipairs(Meta.Maps) do
+	m.order = i
+	Meta.MapById[m.id] = m
+end
+
+---------------------------------------------------------------- account level + talents (per profile)
+Meta.MAX_PROFILES_FREE = 2
+Meta.MAX_PROFILES_PASS = 5
+
+function Meta.accountXpForLevel(level)
+	return math.floor(100 + level * 60 + level ^ 1.6 * 10)
+end
+
+-- each point gives `per` of the stat, up to `max` points
+Meta.Talents = {
+	{ id = "Vital", name = "หัวใจแข็งแรง", stat = "MaxHP", per = 5, max = 20 },
+	{ id = "Power", name = "หมัดหนัก", stat = "Damage", per = 3, max = 20 },
+	{ id = "Haste", name = "มือไว", stat = "AttackSpeed", per = 3, max = 20 },
+	{ id = "Guard", name = "ผิวหนา", stat = "Armor", per = 1, max = 15 },
+	{ id = "Swift", name = "ขาไว", stat = "Speed", per = 2, max = 15 },
+	{ id = "Calm", name = "ใจนิ่ง (สติ)", stat = "Sanity", per = 3, max = 20 },
+	{ id = "Greedy", name = "มือเติบ", stat = "Harvest", per = 2, max = 20 },
+	{ id = "Reach", name = "แขนยาว", stat = "Range", per = 1, max = 15 },
+	{ id = "Sharp", name = "ตาแหลม", stat = "Crit", per = 1, max = 15 },
+	{ id = "Heal", name = "ฟื้นตัวไว", stat = "Regen", per = 1, max = 15 },
+	{ id = "Bond", name = "ผูกพันสัตว์เลี้ยง", stat = "PetPower", per = 5, max = 20 },
+	{ id = "Pocket", name = "กระเป๋าเงิน", special = "startSeeds", per = 10, max = 10, desc = "+10 เมล็ดตอนเริ่มรอบ" },
+}
+Meta.TalentById = {}
+for _, t in ipairs(Meta.Talents) do Meta.TalentById[t.id] = t end
+
+---------------------------------------------------------------- monetization
+-- Fill these ids from Creator Dashboard > Monetization. 0 = not created yet.
+-- In Studio, products with id 0 are granted for free so everything can be tested.
+Meta.Products = {
+	RarePack5 = { id = 0, kind = "product", name = "แพ็กไอเท็มแรร์ x5", robux = 49, grant = { rareItems = 5 } },
+	RarePack10 = { id = 0, kind = "product", name = "แพ็กไอเท็มแรร์ x10", robux = 89, grant = { rareItems = 10 } },
+	RarePack20 = { id = 0, kind = "product", name = "แพ็กไอเท็มแรร์ x20", robux = 159, grant = { rareItems = 20 } },
+	CoinsS = { id = 0, kind = "product", name = "เหรียญ 2,500", robux = 49, grant = { coins = 2500 } },
+	CoinsM = { id = 0, kind = "product", name = "เหรียญ 7,000", robux = 129, grant = { coins = 7000 } },
+	CoinsL = { id = 0, kind = "product", name = "เหรียญ 20,000", robux = 329, grant = { coins = 20000 } },
+	StarEgg = { id = 0, kind = "product", name = "ไข่ดาว", robux = 99, grant = { egg = "Star" } },
+	Revive = { id = 0, kind = "product", name = "ฟื้นทั้งทีม", robux = 25, grant = { revive = true } },
+	VIP = { id = 0, kind = "pass", name = "VIP (+25% เหรียญ, AFK ตั้งแต่ wave 20)", robux = 199 },
+	ProfileSlots = { id = 0, kind = "pass", name = "โปรไฟล์ 5 ช่อง", robux = 99 },
+}
+for _, m in ipairs(Meta.Maps) do
+	if m.product then
+		Meta.Products[m.product] = { id = 0, kind = "product", name = "ปลดแมพ " .. m.name, robux = math.max(49, math.floor(m.price / 60)), grant = { map = m.id } }
+	end
+end
+
+-- rare pack items are at least this tier
+Meta.RARE_PACK_MIN_TIER = 3
+
+return Meta

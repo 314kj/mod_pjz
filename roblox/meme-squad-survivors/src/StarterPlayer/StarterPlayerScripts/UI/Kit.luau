@@ -1,0 +1,259 @@
+-- UI kit: neon idol-stage look (deep purple, magenta/cyan glow, sparkles, gradient strokes).
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Rarity = require(ReplicatedStorage.Shared.Rarity)
+
+local Kit = {}
+
+Kit.C = {
+	bg = Color3.fromRGB(22, 10, 40),
+	panel = Color3.fromRGB(38, 18, 66),
+	panel2 = Color3.fromRGB(66, 24, 104),
+	pink = Color3.fromRGB(255, 70, 200),
+	cyan = Color3.fromRGB(80, 220, 255),
+	gold = Color3.fromRGB(255, 210, 80),
+	text = Color3.fromRGB(255, 240, 252),
+	dim = Color3.fromRGB(200, 170, 225),
+	green = Color3.fromRGB(90, 230, 150),
+	red = Color3.fromRGB(255, 80, 110),
+}
+Kit.FONT = Enum.Font.FredokaOne
+Kit.BODY = Enum.Font.GothamMedium
+
+function Kit.new(class, props, children)
+	local o = Instance.new(class)
+	local parent = props and props.Parent
+	if props then
+		for k, v in pairs(props) do
+			if k ~= "Parent" then o[k] = v end
+		end
+	end
+	for _, c in ipairs(children or {}) do c.Parent = o end
+	o.Parent = parent
+	return o
+end
+local new = Kit.new
+
+function Kit.corner(parent, r) return new("UICorner", { CornerRadius = UDim.new(0, r or 12), Parent = parent }) end
+
+function Kit.gradient(parent, c1, c2, rot)
+	return new("UIGradient", { Color = ColorSequence.new(c1, c2), Rotation = rot or 90, Parent = parent })
+end
+
+-- animated two-colour glowing outline
+local spinning = {}
+function Kit.glowStroke(parent, thickness, c1, c2)
+	local s = new("UIStroke", { Thickness = thickness or 3, Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = parent })
+	local g = new("UIGradient", { Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, c1 or Kit.C.pink), ColorSequenceKeypoint.new(0.5, c2 or Kit.C.cyan), ColorSequenceKeypoint.new(1, c1 or Kit.C.pink),
+	}), Parent = s })
+	table.insert(spinning, g)
+	return s
+end
+RunService.RenderStepped:Connect(function(dt)
+	for i = #spinning, 1, -1 do
+		local g = spinning[i]
+		if g.Parent then g.Rotation = (g.Rotation + dt * 60) % 360 else table.remove(spinning, i) end
+	end
+end)
+
+function Kit.text(parent, props)
+	local l = new("TextLabel", { BackgroundTransparency = 1, Font = Kit.FONT, TextColor3 = Kit.C.text, TextScaled = true, Parent = parent })
+	for k, v in pairs(props or {}) do if k ~= "Stroke" then l[k] = v end end
+	if props and props.Stroke ~= false then
+		new("UIStroke", { Color = Color3.fromRGB(60, 0, 80), Thickness = 1.5, Transparency = 0.2, Parent = l })
+	end
+	return l
+end
+
+-- a 4-point twinkle star made of two thin diamonds
+function Kit.star(parent, pos, size, color)
+	local f = new("Frame", { Size = UDim2.fromOffset(size, size), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = parent, ZIndex = 5 })
+	for _, rot in ipairs({ 0, 90 }) do
+		local d = new("Frame", { Size = UDim2.new(0.22, 0, 1, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = rot, BackgroundColor3 = color or Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 5, Parent = f })
+		Kit.corner(d, 99)
+	end
+	return f
+end
+
+function Kit.sparkles(parent, n, color)
+	for i = 1, n do
+		local s = Kit.star(parent, UDim2.fromScale(math.random(), math.random()), math.random(6, 14), color or (i % 2 == 0 and Kit.C.pink or Color3.new(1, 1, 1)))
+		task.spawn(function()
+			while s.Parent do
+				local t = math.random(8, 18) / 10
+				TweenService:Create(s, TweenInfo.new(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0, true), { Rotation = s.Rotation + 90, Size = UDim2.fromOffset(2, 2) }):Play()
+				task.wait(t * 2 + math.random())
+				s.Position = UDim2.fromScale(math.random(), math.random())
+			end
+		end)
+	end
+end
+
+function Kit.panel(parent, size, pos, title, opts)
+	opts = opts or {}
+	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Kit.C.panel, Parent = parent })
+	Kit.corner(f, 20)
+	Kit.gradient(f, Kit.C.panel2, Kit.C.panel, 120)
+	Kit.glowStroke(f, 3)
+	-- soft dot pattern
+	for i = 1, 14 do
+		new("Frame", { Size = UDim2.fromOffset(6, 6), Position = UDim2.fromScale(((i * 37) % 100) / 100, ((i * 53) % 100) / 100), BackgroundColor3 = Kit.C.pink, BackgroundTransparency = 0.85, BorderSizePixel = 0, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	end
+	Kit.sparkles(f, opts.sparkles or 6)
+	if title then
+		local rib = new("Frame", { Size = UDim2.new(0.55, 0, 0, 44), Position = UDim2.new(0.5, 0, 0, -16), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.pink, Parent = f, ZIndex = 3 })
+		Kit.corner(rib, 14)
+		Kit.gradient(rib, Kit.C.pink, Color3.fromRGB(150, 60, 255), 0)
+		new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Parent = rib })
+		Kit.text(rib, { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = title, ZIndex = 4 })
+		Kit.star(rib, UDim2.new(0, -6, 0.5, 0), 22, Kit.C.gold)
+		Kit.star(rib, UDim2.new(1, 6, 0.5, 0), 22, Kit.C.gold)
+	end
+	if opts.close then
+		local x = Kit.button(f, "✕", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
+		x.AnchorPoint = Vector2.new(1, 0)
+		x.ZIndex = 6
+	end
+	return f
+end
+
+local STYLES = {
+	pink = { Kit.C.pink, Color3.fromRGB(170, 40, 220) },
+	cyan = { Kit.C.cyan, Color3.fromRGB(60, 110, 255) },
+	gold = { Kit.C.gold, Color3.fromRGB(255, 130, 40) },
+	green = { Kit.C.green, Color3.fromRGB(30, 160, 120) },
+	red = { Kit.C.red, Color3.fromRGB(190, 30, 90) },
+	dark = { Color3.fromRGB(80, 50, 120), Color3.fromRGB(50, 30, 80) },
+}
+
+function Kit.button(parent, text, style, size, pos, onClick)
+	local st = STYLES[style or "pink"]
+	local b = new("TextButton", { Size = size, Position = pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Text = "", Parent = parent })
+	Kit.corner(b, 12)
+	local g = Kit.gradient(b, st[1], st[2], 90)
+	new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	local shine = new("Frame", { Size = UDim2.new(1, -8, 0.4, 0), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = b })
+	Kit.corner(shine, 10)
+	local l = Kit.text(b, { Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), Text = text, Name = "Label" })
+	local scale = new("UIScale", { Parent = b })
+	b.MouseEnter:Connect(function() TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.06 }):Play() end)
+	b.MouseLeave:Connect(function() TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play() end)
+	b.MouseButton1Click:Connect(function()
+		scale.Scale = 0.9
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		if onClick then onClick() end
+	end)
+	b:SetAttribute("Style", style)
+	return b
+end
+
+-- coin / seed icon drawn with frames (emoji coins don't render everywhere)
+function Kit.coin(parent, size, pos, kind)
+	local c1 = kind == "seed" and Color3.fromRGB(140, 230, 90) or Kit.C.gold
+	local c2 = kind == "seed" and Color3.fromRGB(60, 150, 40) or Color3.fromRGB(255, 140, 30)
+	local f = new("Frame", { Size = UDim2.fromOffset(size, size), Position = pos, BackgroundColor3 = Color3.new(1, 1, 1), Parent = parent })
+	Kit.corner(f, 99)
+	Kit.gradient(f, c1, c2, 45)
+	new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Parent = f })
+	Kit.text(f, { Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.15, 0.15), Text = kind == "seed" and "S" or "✦", Stroke = false, TextColor3 = Color3.new(1, 1, 1) })
+	return f
+end
+
+---------------------------------------------------------------- item / weapon cards
+-- decorative background per item family; built from frames so each family looks different
+local PATTERNS = {}
+local function dot(parent, x, y, s, color, transp, round, rot)
+	local d = new("Frame", { Size = UDim2.fromOffset(s, s), Position = UDim2.fromScale(x, y), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = color, BackgroundTransparency = transp or 0.7, BorderSizePixel = 0, Rotation = rot or 0, Parent = parent })
+	if round ~= false then Kit.corner(d, 99) end
+	return d
+end
+PATTERNS.dots = function(p, c) for i = 0, 11 do dot(p, (i % 4) / 3 * 0.9 + 0.05, math.floor(i / 4) / 2 * 0.9 + 0.05, 10, c) end end
+PATTERNS.holes = function(p, c) for i = 1, 7 do dot(p, ((i * 29) % 90) / 100 + 0.05, ((i * 47) % 90) / 100 + 0.05, 8 + i * 3, c, 0.6) end end
+PATTERNS.petals = function(p, c) for i = 0, 7 do local a = i / 8 * math.pi * 2; dot(p, 0.5 + math.cos(a) * 0.32, 0.42 + math.sin(a) * 0.28, 26, c, 0.7) end end
+PATTERNS.sparkles = function(p, c) for i = 1, 6 do Kit.star(p, UDim2.fromScale(((i * 31) % 90) / 100 + 0.05, ((i * 57) % 80) / 100 + 0.1), 14, c).ZIndex = 1 end end
+PATTERNS.notes = function(p, c) for i = 0, 3 do dot(p, 0.15 + i * 0.23, 0.25 + (i % 2) * 0.35, 12, c, 0.5); dot(p, 0.15 + i * 0.23 + 0.04, 0.15 + (i % 2) * 0.35, 3, c, 0.5, false).Size = UDim2.fromOffset(3, 20) end end
+PATTERNS.waves = function(p, c) for r = 0, 2 do for i = 0, 5 do dot(p, i / 5, 0.2 + r * 0.3 + (i % 2) * 0.05, 14, c, 0.75) end end end
+PATTERNS.stripes = function(p, c) for i = 0, 5 do local s = dot(p, i / 5, 0.5, 10, c, 0.8, false, 30); s.Size = UDim2.new(0, 10, 1.6, 0) end end
+PATTERNS.stitches = function(p, c) for i = 0, 9 do local s = dot(p, 0.05 + i * 0.1, 0.1, 4, c, 0.5, false); s.Size = UDim2.fromOffset(8, 3); local s2 = dot(p, 0.05 + i * 0.1, 0.9, 4, c, 0.5, false); s2.Size = UDim2.fromOffset(8, 3) end end
+PATTERNS.rings = function(p, c) for i = 1, 3 do local r = dot(p, 0.5, 0.42, 30 * i, c, 1); new("UIStroke", { Color = c, Thickness = 2, Transparency = 0.5, Parent = r }) end end
+PATTERNS.diamonds = function(p, c) for i = 0, 8 do dot(p, (i % 3) / 2 * 0.8 + 0.1, math.floor(i / 3) / 2 * 0.8 + 0.1, 14, c, 0.7, false, 45) end end
+PATTERNS.sprinkles = function(p, c) for i = 1, 14 do local s = dot(p, ((i * 23) % 95) / 100, ((i * 41) % 95) / 100, 3, ({ Kit.C.pink, Kit.C.cyan, Kit.C.gold })[i % 3 + 1], 0.2, true, i * 40); s.Size = UDim2.fromOffset(10, 3) end end
+PATTERNS.swirl = function(p, c) for i = 0, 10 do local a = i * 0.7; dot(p, 0.5 + math.cos(a) * i * 0.035, 0.42 + math.sin(a) * i * 0.03, 6 + i, c, 0.7) end end
+PATTERNS.hearts = function(p, c) for i = 0, 3 do local x, y = 0.2 + (i % 2) * 0.6, 0.2 + math.floor(i / 2) * 0.5; dot(p, x - 0.04, y, 14, c, 0.6); dot(p, x + 0.04, y, 14, c, 0.6); dot(p, x, y + 0.06, 14, c, 0.6, false, 45) end end
+PATTERNS.stars = function(p, c) for i = 1, 5 do Kit.star(p, UDim2.fromScale(((i * 37) % 90) / 100 + 0.05, ((i * 61) % 80) / 100 + 0.1), 18, c).ZIndex = 1 end end
+PATTERNS.facets = function(p, c) for i = 0, 3 do dot(p, 0.25 + (i % 2) * 0.5, 0.25 + math.floor(i / 2) * 0.4, 40, c, 0.85, false, 45) end end
+PATTERNS.chevrons = function(p, c) for i = 0, 3 do local a = dot(p, 0.4, 0.15 + i * 0.22, 6, c, 0.6, false, 35); a.Size = UDim2.fromOffset(40, 6); local b = dot(p, 0.6, 0.15 + i * 0.22, 6, c, 0.6, false, -35); b.Size = UDim2.fromOffset(40, 6) end end
+PATTERNS.bolts = function(p, c) for i = 0, 2 do for k = 0, 2 do local s = dot(p, 0.2 + i * 0.3 + (k % 2) * 0.05, 0.2 + k * 0.25, 5, c, 0.5, false, 25); s.Size = UDim2.fromOffset(5, 26) end end end
+PATTERNS.paws = function(p, c) for i = 0, 2 do local x, y = 0.2 + i * 0.3, 0.3 + (i % 2) * 0.35; dot(p, x, y, 16, c, 0.6); for t = -1, 1 do dot(p, x + t * 0.06, y - 0.12, 7, c, 0.6) end end end
+PATTERNS.pixels = function(p, c) for i = 0, 15 do if (i * 7) % 3 ~= 0 then dot(p, (i % 4) / 4 + 0.12, math.floor(i / 4) / 4 + 0.12, 12, c, 0.75, false) end end end
+
+function Kit.itemCard(parent, opts)
+	-- opts: tier, icon, badge, pattern, name, desc, size, pos, price, onBuy, sold, locked, onLock, kindLabel
+	local tier = Rarity.Tiers[opts.tier or 1]
+	local card = new("Frame", { Size = opts.size or UDim2.fromOffset(180, 250), Position = opts.pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = false, Parent = parent })
+	Kit.corner(card, 14)
+	Kit.gradient(card, tier.glow:Lerp(Kit.C.panel, 0.55), Kit.C.bg, 160)
+	if opts.tier >= 3 then Kit.glowStroke(card, 3, tier.color, Color3.new(1, 1, 1)) else new("UIStroke", { Color = tier.color, Thickness = 2.5, Parent = card }) end
+	local art = new("Frame", { Size = UDim2.new(1, -16, 0.42, 0), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = tier.glow:Lerp(Color3.new(0, 0, 0), 0.55), ClipsDescendants = true, Parent = card })
+	Kit.corner(art, 10)
+	local pat = PATTERNS[opts.pattern or "dots"] or PATTERNS.dots
+	pat(art, tier.color)
+	Kit.text(art, { Size = UDim2.fromScale(0.62, 0.8), Position = UDim2.fromScale(0.19, 0.1), Text = opts.icon or "?", Stroke = false, ZIndex = 3 })
+	if opts.badge then
+		local b = new("Frame", { Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -6, 0, 6), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Kit.C.bg, ZIndex = 4, Parent = card })
+		Kit.corner(b, 99)
+		new("UIStroke", { Color = tier.color, Thickness = 2, Parent = b })
+		Kit.text(b, { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = opts.badge, Stroke = false, ZIndex = 5 })
+	end
+	-- tier stars
+	for i = 1, tier.stars do
+		Kit.star(card, UDim2.new(0, 16 + (i - 1) * 16, 0, 16), 14, tier.color).ZIndex = 6
+	end
+	if opts.kindLabel then
+		Kit.text(card, { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0.42, 10), Text = opts.kindLabel .. " · " .. tier.name, TextColor3 = tier.color, Font = Kit.FONT })
+	end
+	Kit.text(card, { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 0.42, 28), Text = opts.name, TextWrapped = true })
+	Kit.text(card, { Size = UDim2.new(1, -16, 0, 64), Position = UDim2.new(0, 8, 0.42, 52), Text = opts.desc or "", TextWrapped = true, Font = Kit.BODY, TextColor3 = Kit.C.dim, TextYAlignment = Enum.TextYAlignment.Top, Stroke = false })
+	if opts.price then
+		local buy = Kit.button(card, opts.sold and "ขายแล้ว" or ("S " .. opts.price), opts.sold and "dark" or "gold", UDim2.new(1, opts.onLock and -56 or -16, 0, 38), UDim2.new(0, 8, 1, -46), function()
+			if not opts.sold and opts.onBuy then opts.onBuy() end
+		end)
+		buy.ZIndex = 3
+		if opts.onLock then
+			local lk = Kit.button(card, opts.locked and "🔒" or "🔓", opts.locked and "cyan" or "dark", UDim2.fromOffset(40, 38), UDim2.new(1, -48, 1, -46), opts.onLock)
+			lk.ZIndex = 3
+		end
+	end
+	if opts.sold then card.BackgroundTransparency = 0.4 end
+	return card
+end
+
+-- 3D preview of a model inside a frame (used for pets)
+function Kit.viewport(parent, model, size, pos, spin)
+	local vp = new("ViewportFrame", { Size = size, Position = pos or UDim2.new(), BackgroundTransparency = 1, LightColor = Color3.fromRGB(255, 240, 255), Ambient = Color3.fromRGB(180, 160, 200), Parent = parent })
+	local cam = new("Camera", { FieldOfView = 35, Parent = vp })
+	vp.CurrentCamera = cam
+	model.Parent = vp
+	local cf, ext = model:GetBoundingBox()
+	local dist = math.max(ext.X, ext.Y, ext.Z) * 1.9
+	local angle = 0
+	local function place()
+		cam.CFrame = CFrame.new(cf.Position + Vector3.new(math.sin(angle) * dist, dist * 0.25, -math.cos(angle) * dist), cf.Position)
+	end
+	place()
+	if spin then
+		task.spawn(function()
+			while vp.Parent do
+				angle += 0.03
+				place()
+				task.wait(1 / 30)
+			end
+		end)
+	end
+	return vp
+end
+
+return Kit

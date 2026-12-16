@@ -1,0 +1,203 @@
+-- Player save data (DataStore), with an in-memory fallback when API access is off (Studio).
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Meta = require(ReplicatedStorage.Shared.Meta)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+
+local DataService = {}
+DataService.cache = {} -- [player] = data
+DataService.onLoaded = Instance.new("BindableEvent")
+DataService.noSave = {} -- players whose load failed: never overwrite their real save
+
+local STORE_NAME = "MSS_Player_v1"
+local store, mailStore
+local ok = pcall(function()
+	store = DataStoreService:GetDataStore(STORE_NAME)
+	mailStore = DataStoreService:GetDataStore("MSS_Mail_v1")
+end)
+DataService.online = ok
+
+local function newPet(data, tier)
+	local uid = HttpService:GenerateGUID(false):sub(1, 8)
+	data.pets[uid] = { tier = tier, level = 1, xp = 0, got = os.time() }
+	return uid
+end
+DataService.newPet = newPet
+
+local function newProfile(name)
+	return { name = name, level = 1, xp = 0, talents = {}, bestWave = 0 }
+end
+DataService.newProfile = newProfile
+
+local function defaultData()
+	local d = {
+		v = 1,
+		coins = 300,
+		profiles = { newProfile("โปรไฟล์ 1") },
+		active = 1,
+		pets = {},
+		petEquipped = nil,
+		maps = { Stage = true },
+		mapSelected = "Stage",
+		pendingRareItems = 0,
+		listings = {}, -- market listings I created: [listingId] = pet
+		stats = { runs = 0, bestWave = 0, kills = 0 },
+		receipts = {},
+	}
+	d.petEquipped = newPet(d, 1) -- everyone starts with a chick
+	return d
+end
+
+local function reconcile(d)
+	local def = defaultData()
+	for k, v in pairs(def) do
+		if d[k] == nil then d[k] = v end
+	end
+	if #d.profiles == 0 then d.profiles = { newProfile("โปรไฟล์ 1") } end
+	d.active = math.clamp(d.active or 1, 1, #d.profiles)
+	return d
+end
+
+function DataService.get(player)
+	return DataService.cache[player]
+end
+
+function DataService.profile(player)
+	local d = DataService.cache[player]
+	return d and d.profiles[d.active]
+end
+
+function DataService.load(player)
+	local data
+	if store then
+		local success, result = pcall(function()
+			return store:GetAsync("u_" .. player.UserId)
+		end)
+		if success then
+			data = result
+		else
+			warn("[Data] load failed, using temp data (will not save):", result)
+			DataService.noSave[player] = true
+		end
+	end
+	data = reconcile(data or defaultData())
+	DataService.cache[player] = data
+	DataService.onLoaded:Fire(player, data)
+	return data
+end
+
+function DataService.save(player)
+	local data = DataService.cache[player]
+	if not (data and store) or DataService.noSave[player] then return end
+	local success, err = pcall(function()
+		store:UpdateAsync("u_" .. player.UserId, function()
+			return data
+		end)
+	end)
+	if not success then warn("[Data] save failed:", err) end
+end
+
+---------------------------------------------------------------- currency / progression helpers
+function DataService.addCoins(player, n)
+	local d = DataService.cache[player]
+	if not d then return false end
+	if d.coins + n < 0 then return false end
+	d.coins += n
+	return true
+end
+
+function DataService.addAccountXP(player, xp)
+	local p = DataService.profile(player)
+	if not p then return 0 end
+	p.xp += xp
+	local ups = 0
+	while p.xp >= Meta.accountXpForLevel(p.level) do
+		p.xp -= Meta.accountXpForLevel(p.level)
+		p.level += 1
+		ups += 1
+	end
+	return ups
+end
+
+function DataService.talentPointsFree(profile)
+	local spent = 0
+	for _, n in pairs(profile.talents) do spent += n end
+	return (profile.level - 1) - spent
+end
+
+function DataService.addPetXP(pet, xp)
+	if pet.level >= Pets.MAX_LEVEL then return 0 end
+	pet.xp += xp
+	local ups = 0
+	while pet.level < Pets.MAX_LEVEL and pet.xp >= Pets.xpForLevel(pet.level) do
+		pet.xp -= Pets.xpForLevel(pet.level)
+		pet.level += 1
+		ups += 1
+	end
+	return ups
+end
+
+---------------------------------------------------------------- mailbox (gifts + market payouts, works offline)
+function DataService.sendMail(userId, mail)
+	if not mailStore then return false, "ระบบส่งของต้องเปิด API Services" end
+	local success, err = pcall(function()
+		mailStore:UpdateAsync("m_" .. userId, function(list)
+			list = list or {}
+			if #list >= 100 then return nil end
+			table.insert(list, mail)
+			return list
+		end)
+	end)
+	return success, err
+end
+
+function DataService.claimMail(player)
+	if not mailStore then return {} end
+	local taken = {}
+	pcall(function()
+		mailStore:UpdateAsync("m_" .. player.UserId, function(list)
+			taken = list or {}
+			return {}
+		end)
+	end)
+	local d = DataService.cache[player]
+	if not d then return {} end
+	for _, mail in ipairs(taken) do
+		if mail.kind == "pet" then
+			local uid = newPet(d, mail.tier)
+			d.pets[uid].level = mail.level or 1
+		elseif mail.kind == "coins" then
+			d.coins += mail.amount
+			if mail.listing then d.listings[mail.listing] = nil end
+		end
+	end
+	return taken
+end
+
+---------------------------------------------------------------- lifecycle
+Players.PlayerRemoving:Connect(function(player)
+	DataService.save(player)
+	DataService.cache[player] = nil
+	DataService.noSave[player] = nil
+end)
+
+game:BindToClose(function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		task.spawn(DataService.save, player)
+	end
+	task.wait(3)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(120)
+		for player in pairs(DataService.cache) do
+			task.spawn(DataService.save, player)
+		end
+	end
+end)
+
+return DataService

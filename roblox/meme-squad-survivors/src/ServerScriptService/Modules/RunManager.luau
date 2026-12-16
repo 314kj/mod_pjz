@@ -1,0 +1,1320 @@
+-- One "run" = one arena instance with its own players, waves, enemies, shop.
+-- Several runs can happen at once in one server (each in its own arena slot).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+
+local Shared = ReplicatedStorage.Shared
+local Stats = require(Shared.Stats)
+local Rarity = require(Shared.Rarity)
+local Items = require(Shared.Items)
+local Weapons = require(Shared.Weapons)
+local Enemies = require(Shared.Enemies)
+local Pets = require(Shared.Pets)
+local Meta = require(Shared.Meta)
+
+local Build = require(game:GetService("ReplicatedStorage").Shared.Build)
+local HamsterBuilder = require(script.Parent.HamsterBuilder)
+local PetBuilder = require(game:GetService("ReplicatedStorage").Shared.PetBuilder)
+local MapBuilder = require(script.Parent.MapBuilder)
+local DataService = require(script.Parent.DataService)
+
+local RunManager = {}
+RunManager.runs = {} -- [id] = run
+RunManager.byPlayer = {} -- [player] = run
+RunManager.push = nil -- set by Main: function(player, topic, data)
+RunManager.onRunEnded = Instance.new("BindableEvent")
+RunManager.isVIP = function() return false end -- set by Monetization
+
+local NEON = Enum.Material.Neon
+local HALF = MapBuilder.SIZE / 2
+local ARENA_Z = 3000
+local SLOT_SPACING = 600
+local MAX_ENEMIES = 110
+local nextId = 0
+local usedSlots = {}
+
+local LEVEL_UPS = {
+	MaxHP = { 3, 6, 9, 12 }, Regen = { 2, 3, 4, 5 }, LifeSteal = { 1, 2, 3, 4 }, Damage = { 5, 8, 12, 16 },
+	AttackSpeed = { 5, 10, 15, 20 }, Crit = { 3, 5, 7, 9 }, Range = { 2, 4, 6, 8 }, Armor = { 1, 2, 3, 4 },
+	Dodge = { 3, 6, 9, 12 }, Speed = { 3, 6, 9, 12 }, Sanity = { 5, 10, 15, 20 }, Harvest = { 5, 8, 10, 12 },
+	Pickup = { 3, 6, 9, 12 }, PetPower = { 5, 10, 15, 20 },
+}
+local LEVEL_UP_KEYS = {}
+for k in pairs(LEVEL_UPS) do table.insert(LEVEL_UP_KEYS, k) end
+table.sort(LEVEL_UP_KEYS)
+
+local function flat(v) return Vector3.new(v.X, 0, v.Z) end
+
+---------------------------------------------------------------- fx helpers (server-side neon parts, short lived)
+local FX = workspace:FindFirstChild("RunFx") or Instance.new("Folder")
+FX.Name = "RunFx"
+FX.Parent = workspace
+
+local function fxBeam(a, b, color, width, life)
+	local d = (b - a).Magnitude
+	if d < 0.1 then return end
+	local p = Build.part({ Size = Vector3.new(width or 0.4, width or 0.4, d), CFrame = CFrame.lookAt(a, b) * CFrame.new(0, 0, -d / 2), Color = color, Material = NEON, Parent = FX })
+	Debris:AddItem(p, life or 0.08)
+end
+
+local function fxRing(pos, radius, color, life, transp)
+	local p = Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, radius * 2, radius * 2), CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = NEON, Transparency = transp or 0.55, Parent = FX })
+	Debris:AddItem(p, life or 0.15)
+	return p
+end
+
+local function fxPop(pos, color)
+	local p = Build.part({ Size = Vector3.new(1, 1, 1), Position = pos, Transparency = 1, Parent = FX })
+	local pe = Build.sparkles(p, color)
+	pe.Rate = 0
+	pe:Emit(12)
+	Debris:AddItem(p, 1.2)
+end
+
+local function damageText(pos, text, color)
+	local p = Build.part({ Size = Vector3.new(0.2, 0.2, 0.2), Position = pos + Vector3.new(math.random() - 0.5, 3, math.random() - 0.5), Transparency = 1, Parent = FX })
+	local g = Build.billboard(p, text, color, 0, UDim2.fromOffset(70, 26))
+	g.MaxDistance = 70
+	Debris:AddItem(p, 0.5)
+end
+
+---------------------------------------------------------------- player state + stats
+local function talentStats(profile)
+	local s = Stats.blank()
+	for id, n in pairs(profile.talents) do
+		local t = Meta.TalentById[id]
+		if t and t.stat then s[t.stat] += t.per * n end
+	end
+	return s
+end
+
+local function recompute(run, ps)
+	local s = Stats.base()
+	Stats.add(s, ps.talent)
+	Stats.add(s, ps.levelStats)
+	for id, n in pairs(ps.items) do
+		Stats.add(s, Items.ById[id].stats, n)
+	end
+	local traitBonus, active = Weapons.traitBonuses(ps.weapons)
+	Stats.add(s, traitBonus)
+	if ps.petBuff then s.Damage += ps.petBuff end
+	ps.stats = s
+	ps.traits = active
+	ps.d = Stats.derive(s)
+	-- effect counts
+	local fx = {}
+	for id, n in pairs(ps.items) do
+		local e = Items.ById[id].effect
+		if e then fx[e] = (fx[e] or 0) + n end
+	end
+	ps.fx = fx
+	local char = ps.player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local ratio = hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1
+		hum.MaxHealth = ps.d.maxHP
+		if hum.Health > 0 then hum.Health = math.clamp(ratio * ps.d.maxHP, 1, ps.d.maxHP) end
+		hum.WalkSpeed = ps.d.walkSpeed * (ps.slowUntil and os.clock() < ps.slowUntil and 0.6 or 1)
+	end
+end
+
+local function snapshot(run, ps)
+	local items = {}
+	for id, n in pairs(ps.items) do table.insert(items, { id = id, n = n }) end
+	local weapons = {}
+	for _, w in ipairs(ps.weapons) do table.insert(weapons, { type = w.type, tier = w.tier }) end
+	return {
+		seeds = ps.seeds, xp = ps.xp, level = ps.level, xpNeed = RunManager.xpNeed(ps.level), kills = ps.kills,
+		stats = ps.stats, items = items, weapons = weapons, traits = ps.traits, afk = ps.afk,
+		pendingLevelUps = #ps.levelQueue, levelChoices = ps.levelChoices, alive = ps.alive,
+	}
+end
+
+function RunManager.xpNeed(level)
+	return math.floor(8 + level * 6 + level ^ 1.5)
+end
+
+local function pushPlayer(run, ps)
+	if RunManager.push then RunManager.push(ps.player, "RunPlayer", snapshot(run, ps)) end
+end
+
+local function pushRun(run, extra)
+	local plist = {}
+	for p, ps in pairs(run.players) do
+		table.insert(plist, { name = p.DisplayName, alive = ps.alive, level = ps.level, kills = ps.kills })
+	end
+	local msg = { id = run.id, state = run.state, wave = run.wave, timeLeft = math.ceil(run.timeLeft), mode = run.mode, map = run.map.id, players = plist, origin = run.origin, afkWave = run.afkWave }
+	if extra then for k, v in pairs(extra) do msg[k] = v end end
+	for p in pairs(run.players) do
+		if RunManager.push then RunManager.push(p, "Run", msg) end
+	end
+end
+
+local function toast(run, text, color)
+	for p in pairs(run.players) do
+		if RunManager.push then RunManager.push(p, "Toast", { text = text, color = color }) end
+	end
+end
+
+---------------------------------------------------------------- pets in a run
+local function spawnPet(run, ps)
+	local d = DataService.get(ps.player)
+	local pet = d and d.petEquipped and d.pets[d.petEquipped]
+	if not pet then return end
+	local spec = Pets.Tiers[pet.tier]
+	local model, root = PetBuilder.build(spec, run.folder)
+	ps.pet = { model = model, root = root, spec = spec, power = Pets.power(pet.tier, pet.level), last = {}, angle = 0 }
+	local has = {}
+	for _, a in ipairs(spec.abilities) do has[a] = true end
+	ps.pet.has = has
+	ps.petBuff = has.buff and math.floor(ps.pet.power * 0.6) or 0
+end
+
+---------------------------------------------------------------- enemies
+local function spawnEnemy(run, typeId, opts)
+	opts = opts or {}
+	if run.enemyCount >= run.maxEnemies and not opts.force then return end
+	local def = opts.boss or Enemies.Types[typeId]
+	local elite = opts.elite
+	local scale = (opts.boss and def.size) or def.size * (elite and 1.4 or 1)
+	local pos = opts.pos
+	if not pos then
+		for _ = 1, 12 do
+			pos = run.origin + Vector3.new(math.random(-HALF + 6, HALF - 6), 0, math.random(-HALF + 6, HALF - 6))
+			local ok = true
+			for _, ps in pairs(run.players) do
+				if ps.root and (flat(ps.root.Position) - flat(pos)).Magnitude < 26 then ok = false break end
+			end
+			if ok then break end
+		end
+	end
+	local model, root = HamsterBuilder.build(def, scale, run.enemyFolder, elite)
+	root.CFrame = CFrame.new(pos)
+	local sc = Enemies.scale(run.wave) * run.modeDef.enemyHP * run.playerScale
+	local hp = def.hp * sc * (elite and 4 or 1) * (opts.boss and (1 + run.bossCycle * 0.8) or 1)
+	if typeId == "Mini" then hp = def.hp * Enemies.scale(run.wave) end
+	local e = {
+		model = model, root = root, def = def, typeId = typeId, hp = hp, maxHp = hp,
+		speed = def.speed * (1 + math.min(run.wave, 40) * 0.008), dmg = def.dmg * Enemies.scale(run.wave) * run.modeDef.enemyDmg * (elite and 1.5 or 1),
+		radius = 2 * scale, lastHit = 0, skillAt = os.clock() + math.random() * 3, elite = elite, boss = opts.boss ~= nil,
+		skills = opts.boss and def.skills or { def.skill }, xp = def.xp * (elite and 5 or 1), seeds = def.seeds * (elite and 5 or 1),
+		bobSeed = math.random() * 10, slowUntil = 0, burnUntil = 0, burnDps = 0, shieldUntil = 0, dashUntil = 0, dashDir = nil,
+		hypeUntil = 0,
+	}
+	-- skill cooldowns shrink as waves go on ("skills grow with the wave")
+	e.cdMult = math.max(0.55, 1 - run.wave * 0.012)
+	-- hp bar billboard
+	local gui = Build.billboard(root, def.name, elite and Color3.fromRGB(255, 120, 220) or Color3.new(1, 1, 1), 5 * scale, UDim2.fromOffset(opts.boss and 220 or 110, opts.boss and 44 or 30))
+	local barBg = Instance.new("Frame")
+	barBg.Size = UDim2.new(1, 0, 0.22, 0)
+	barBg.Position = UDim2.new(0, 0, 1, 2)
+	barBg.BackgroundColor3 = Color3.fromRGB(40, 20, 50)
+	barBg.BorderSizePixel = 0
+	barBg.Parent = gui
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.fromScale(1, 1)
+	bar.BackgroundColor3 = opts.boss and Color3.fromRGB(255, 60, 200) or Color3.fromRGB(255, 70, 90)
+	bar.BorderSizePixel = 0
+	bar.Parent = barBg
+	gui.Label.Size = UDim2.fromScale(1, 0.75)
+	e.bar = bar
+	run.enemies[root] = e
+	run.enemyCount += 1
+	if opts.boss then
+		run.boss = e
+		pushRun(run, { boss = { name = def.name, hp = 1 } })
+	end
+	return e
+end
+
+local function dropOrb(run, pos, xp, seeds)
+	local orb = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, 1.1, 1.1), Name = "Orb", Position = Vector3.new(pos.X, run.origin.Y + 1, pos.Z), Color = Color3.fromRGB(255, 220, 80), Material = NEON, Parent = run.folder })
+	run.orbs[orb] = { xp = xp, seeds = seeds }
+end
+
+local killEnemy
+
+local function hurtPlayer(run, ps, dmg, source)
+	if not ps.alive or not ps.hum then return end
+	if math.random() < ps.d.dodge then
+		damageText(ps.root.Position, "MISS", Color3.fromRGB(140, 255, 255))
+		return
+	end
+	dmg = dmg * (1 - ps.d.armorReduce)
+	if ps.shield > 0 then
+		local absorbed = math.min(ps.shield, dmg)
+		ps.shield -= absorbed
+		dmg -= absorbed
+	end
+	if dmg <= 0 then return end
+	ps.hum:TakeDamage(dmg)
+	damageText(ps.root.Position, tostring(math.floor(dmg)), Color3.fromRGB(255, 80, 80))
+	if source and ps.fx.thorns and run.enemies[source.root] then
+		RunManager.damageEnemy(run, source, dmg * 0.3 * ps.fx.thorns + 3, ps, false, false)
+	end
+end
+
+function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs)
+	if not run.enemies[e.root] then return end
+	local crit = false
+	if canCrit and ps and math.random() < ps.d.crit then
+		dmg *= 2
+		crit = true
+		if ps.fx.lucky_crit and ps.hum then ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + 2 * ps.fx.lucky_crit) end
+	end
+	if os.clock() < e.shieldUntil then dmg *= 0.3 end
+	e.hp -= dmg
+	e.bar.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
+	if crit or dmg > 30 then
+		damageText(e.root.Position + Vector3.new(0, e.radius, 0), tostring(math.floor(dmg)) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 220, 60) or Color3.new(1, 1, 1))
+	end
+	if ps then
+		ps.damageDealt += dmg
+		if ps.hum and ps.d.lifeSteal > 0 and math.random() < ps.d.lifeSteal then
+			ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + 1)
+		end
+		if procs then
+			local fx = ps.fx
+			if fx.burn and math.random() < 1 - 0.85 ^ fx.burn then
+				e.burnUntil = os.clock() + 3
+				e.burnDps = math.max(e.burnDps, 3 + fx.burn * 2 + run.wave * 0.3)
+			end
+			if fx.freeze and math.random() < 1 - 0.9 ^ fx.freeze then
+				e.slowUntil = os.clock() + 2
+			end
+			if fx.chain and math.random() < 1 - 0.88 ^ fx.chain then
+				RunManager.chain(run, ps, e.root.Position, 3, dmg * 0.5, Color3.fromRGB(120, 220, 255), e)
+			end
+		end
+	end
+	if e.boss then pushRun(run, { boss = { name = e.def.name, hp = math.max(0, e.hp / e.maxHp) } }) end
+	if e.hp <= 0 then killEnemy(run, e, ps) end
+end
+
+function RunManager.chain(run, ps, from, bounces, dmg, color, skip)
+	local hit = { [skip or 0] = true }
+	local pos = from
+	for _ = 1, bounces do
+		local best, bd = nil, 18
+		for _, o in pairs(run.enemies) do
+			if not hit[o] then
+				local d = (o.root.Position - pos).Magnitude
+				if d < bd then best, bd = o, d end
+			end
+		end
+		if not best then break end
+		hit[best] = true
+		fxBeam(pos + Vector3.new(0, 2, 0), best.root.Position + Vector3.new(0, 2, 0), color, 0.3, 0.12)
+		pos = best.root.Position
+		RunManager.damageEnemy(run, best, dmg, ps, false, false)
+	end
+end
+
+local function aoe(run, center, radius, dmg, ps, color)
+	fxRing(Vector3.new(center.X, run.origin.Y + 0.3, center.Z), radius, color, 0.18)
+	local list = {}
+	for _, e in pairs(run.enemies) do
+		if (flat(e.root.Position) - flat(center)).Magnitude <= radius + e.radius then table.insert(list, e) end
+	end
+	for _, e in ipairs(list) do RunManager.damageEnemy(run, e, dmg, ps, true, true) end
+end
+
+killEnemy = function(run, e, ps)
+	if not run.enemies[e.root] then return end
+	run.enemies[e.root] = nil
+	run.enemyCount -= 1
+	local pos = e.root.Position
+	fxPop(pos + Vector3.new(0, 2, 0), e.def.fur)
+	dropOrb(run, pos, e.xp, e.seeds)
+	if ps then
+		ps.kills += 1
+		local fx = ps.fx
+		if fx.explode and math.random() < 1 - 0.8 ^ fx.explode then
+			task.defer(aoe, run, pos, 8, 8 + fx.explode * 4 + run.wave, ps, Color3.fromRGB(255, 120, 40))
+		end
+		if fx.heal_kill and ps.hum and math.random() < 1 - 0.85 ^ fx.heal_kill then
+			ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + 2)
+		end
+		if fx.coinrain and math.random() < 1 - 0.85 ^ fx.coinrain then
+			dropOrb(run, pos + Vector3.new(1, 0, 1), 0, 2)
+		end
+	end
+	-- death skills
+	for _, sk in ipairs(e.skills) do
+		if sk == "explode" then
+			fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 7, Color3.fromRGB(255, 160, 60), 0.3)
+			for _, p2 in pairs(run.players) do
+				if p2.alive and p2.root and (flat(p2.root.Position) - flat(pos)).Magnitude < 7 then hurtPlayer(run, p2, e.dmg * 1.2) end
+			end
+		elseif sk == "split" then
+			for i = 1, 2 do
+				task.defer(spawnEnemy, run, "Mini", { pos = pos + Vector3.new(i * 2 - 3, 0, 0), force = true })
+			end
+		end
+	end
+	if e.boss then
+		run.boss = nil
+		toast(run, "บอส " .. e.def.name .. " ล้มแล้ว!", Color3.fromRGB(255, 220, 80))
+		pushRun(run, { boss = false })
+	end
+	e.model:Destroy()
+end
+
+---------------------------------------------------------------- enemy projectiles & telegraphs
+local function enemyShot(run, from, dir, dmg, speed, color, size)
+	local p = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(size or 1, size or 1, size or 1), Position = from, Color = color or Color3.fromRGB(150, 100, 60), Material = NEON, Parent = run.folder })
+	table.insert(run.hazards, { kind = "shot", part = p, vel = dir.Unit * (speed or 30), dmg = dmg, ttl = 4 })
+end
+
+local function telegraph(run, pos, radius, delay, dmg, color)
+	local p = fxRing(Vector3.new(pos.X, run.origin.Y + 0.2, pos.Z), radius, color or Color3.fromRGB(255, 60, 60), delay + 0.1, 0.65)
+	table.insert(run.hazards, { kind = "slam", pos = pos, radius = radius, at = os.clock() + delay, dmg = dmg, part = p })
+end
+
+local function nearestPlayer(run, pos)
+	local best, bd = nil, math.huge
+	for _, ps in pairs(run.players) do
+		if ps.alive and ps.root then
+			local d = (flat(ps.root.Position) - flat(pos)).Magnitude
+			if d < bd then best, bd = ps, d end
+		end
+	end
+	return best, bd
+end
+
+local function useSkill(run, e, sk, target, dist, now)
+	local pos = e.root.Position
+	if sk == "sprint" then
+		e.dashUntil = now + 1.2
+		e.dashDir = nil
+		return 4
+	elseif sk == "spit" and dist < 34 then
+		enemyShot(run, pos + Vector3.new(0, 2, 0), flat(target.root.Position - pos), e.dmg * 0.8, 32, Color3.fromRGB(160, 110, 60))
+		return 2.6
+	elseif sk == "spitstorm" then
+		for i = 0, 11 do
+			local a = i / 12 * math.pi * 2
+			enemyShot(run, pos + Vector3.new(0, 3, 0), Vector3.new(math.cos(a), 0, math.sin(a)), e.dmg * 0.6, 24, Color3.fromRGB(255, 200, 80), 1.6)
+		end
+		return 4
+	elseif sk == "shield" then
+		e.shieldUntil = now + 2
+		local s = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1) * e.radius * 3, CFrame = e.root.CFrame + Vector3.new(0, e.radius, 0), Color = Color3.fromRGB(120, 200, 255), Material = Enum.Material.ForceField, Parent = run.folder })
+		Debris:AddItem(s, 2)
+		return 6
+	elseif sk == "dash" and dist < 30 then
+		e.dashUntil = now + 0.6
+		e.dashDir = flat(target.root.Position - pos).Unit
+		return 3.5
+	elseif sk == "heal" then
+		fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 12, Color3.fromRGB(120, 255, 160), 0.3)
+		for _, o in pairs(run.enemies) do
+			if (o.root.Position - pos).Magnitude < 12 then
+				o.hp = math.min(o.maxHp, o.hp + o.maxHp * 0.15)
+				o.bar.Size = UDim2.fromScale(math.clamp(o.hp / o.maxHp, 0, 1), 1)
+			end
+		end
+		return 3
+	elseif sk == "blink" and dist > 12 then
+		fxPop(pos + Vector3.new(0, 2, 0), Color3.fromRGB(80, 80, 100))
+		local a = math.random() * math.pi * 2
+		local np = target.root.Position + Vector3.new(math.cos(a) * 9, 0, math.sin(a) * 9)
+		np = Vector3.new(math.clamp(np.X, run.origin.X - HALF + 3, run.origin.X + HALF - 3), run.origin.Y, math.clamp(np.Z, run.origin.Z - HALF + 3, run.origin.Z + HALF - 3))
+		e.root.CFrame = CFrame.new(np)
+		fxPop(np + Vector3.new(0, 2, 0), Color3.fromRGB(80, 80, 100))
+		return 5
+	elseif sk == "summon" then
+		if run.enemyCount < run.maxEnemies then
+			for i = 1, 2 do spawnEnemy(run, "Mini", { pos = pos + Vector3.new(i * 3 - 4.5, 0, 2), force = true }) end
+		end
+		return 6
+	elseif sk == "slam" and dist < 24 then
+		telegraph(run, target.root.Position, e.boss and 12 or 7, 1.0, e.dmg * 1.5, Color3.fromRGB(255, 70, 70))
+		return 5
+	elseif sk == "hype" then
+		for _, o in pairs(run.enemies) do
+			if o ~= e and (o.root.Position - pos).Magnitude < 14 then o.hypeUntil = now + 3 end
+		end
+		fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 14, Color3.fromRGB(255, 140, 60), 0.3)
+		return 4
+	elseif sk == "laser" then
+		local dir = flat(target.root.Position - pos).Unit
+		local a, b = pos + Vector3.new(0, 1, 0), pos + Vector3.new(0, 1, 0) + dir * 80
+		fxBeam(a, b, Color3.fromRGB(255, 60, 60), 0.6, 1.0)
+		table.insert(run.hazards, { kind = "line", a = a, b = b, at = now + 1.0, dmg = e.dmg * 1.8, width = 4 })
+		return 5
+	end
+	return 1
+end
+
+---------------------------------------------------------------- weapons
+local function enemiesNear(run, pos, range)
+	local list = {}
+	for _, e in pairs(run.enemies) do
+		local d = (flat(e.root.Position) - flat(pos)).Magnitude - e.radius
+		if d <= range then table.insert(list, { e = e, d = d }) end
+	end
+	table.sort(list, function(a, b) return a.d < b.d end)
+	return list
+end
+
+local function shoot(run, ps, from, dir, def, tier, dmg, opts)
+	opts = opts or {}
+	local size = def.size or 0.8
+	local p = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(size, size, size), Position = from, Color = def.color, Material = NEON, Parent = run.folder })
+	table.insert(run.projectiles, {
+		part = p, pos = from, vel = dir.Unit * (def.speed or 70), dmg = dmg, ps = ps, pierce = def.pierce or 1,
+		hit = {}, ttl = (def.range + ps.d.rangeAdd) / (def.speed or 70) * 1.3, boomerang = opts.boomerang, origin = from, radius = size / 2 + 0.6,
+	})
+end
+
+local function fireWeapon(run, ps, w)
+	local def = Weapons.Types[w.type]
+	local tier = w.tier
+	local dmg = def.dmg[tier] * ps.d.dmgMult
+	local origin = ps.root.Position
+	local range = def.range + ps.d.rangeAdd
+	if def.kind == "orbit" then
+		return true -- handled every frame in updateOrbits
+	end
+	local near = enemiesNear(run, origin, range)
+	if #near == 0 then return false end
+	local target = near[1].e
+	if def.kind == "melee" then
+		fxRing(origin - Vector3.new(0, 2.6, 0), range, def.color, 0.12, 0.4)
+		for _, n in ipairs(near) do
+			RunManager.damageEnemy(run, n.e, dmg, ps, true, true)
+			if def.healOnKill and not run.enemies[n.e.root] and ps.hum then
+				ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + def.healOnKill)
+			end
+		end
+	elseif def.kind == "aura" then
+		fxRing(origin - Vector3.new(0, 2.6, 0), range, def.color, 0.1, 0.7)
+		for _, n in ipairs(near) do RunManager.damageEnemy(run, n.e, dmg, ps, true, true) end
+	elseif def.kind == "shot" then
+		shoot(run, ps, origin, flat(target.root.Position - origin), def, tier, dmg)
+	elseif def.kind == "spread" then
+		local base = flat(target.root.Position - origin).Unit
+		local n = def.count[tier]
+		for i = 1, n do
+			local a = math.rad((i - (n + 1) / 2) * 12)
+			local dir = CFrame.fromAxisAngle(Vector3.yAxis, a):VectorToWorldSpace(base)
+			shoot(run, ps, origin, dir, def, tier, dmg)
+		end
+	elseif def.kind == "boomerang" then
+		shoot(run, ps, origin, flat(target.root.Position - origin), def, tier, dmg, { boomerang = true })
+		run.projectiles[#run.projectiles].pierce = 999
+		run.projectiles[#run.projectiles].ttl = 3
+	elseif def.kind == "bomb" or def.kind == "mortar" then
+		local c = target.root.Position
+		fxBeam(origin, c + Vector3.new(0, 1, 0), def.color, 0.5, 0.1)
+		aoe(run, c, def.radius[tier], dmg, ps, def.color)
+		if def.kind == "mortar" then
+			table.insert(run.hazards, { kind = "fire", pos = c, radius = def.radius[tier] * 0.8, until_ = os.clock() + 2.5, dps = dmg * 0.25, ps = ps, part = fxRing(Vector3.new(c.X, run.origin.Y + 0.25, c.Z), def.radius[tier] * 0.8, Color3.fromRGB(255, 120, 60), 2.5, 0.5) })
+		end
+	elseif def.kind == "chain" then
+		fxBeam(origin, target.root.Position + Vector3.new(0, 2, 0), def.color, 0.35, 0.12)
+		RunManager.damageEnemy(run, target, dmg, ps, true, true)
+		RunManager.chain(run, ps, target.root.Position, def.bounces[tier], dmg * 0.8, def.color, target)
+	elseif def.kind == "beam" then
+		local dir = flat(target.root.Position - origin).Unit
+		local b = origin + dir * range
+		fxBeam(origin, b, def.color, 0.7, 0.12)
+		for _, e in pairs(run.enemies) do
+			local rel = flat(e.root.Position - origin)
+			local along = rel:Dot(dir)
+			if along > 0 and along < range and (rel - dir * along).Magnitude < 2 + e.radius then
+				RunManager.damageEnemy(run, e, dmg, ps, true, true)
+			end
+		end
+	end
+	return true
+end
+
+---------------------------------------------------------------- shop
+local function rollOffer(run, ps)
+	local offer = {}
+	local wave = run.wave
+	for i = 1, 4 do
+		if ps.locked[i] and ps.offer[i] and not ps.offer[i].sold then
+			offer[i] = ps.offer[i]
+		else
+			local tier = Rarity.roll(wave, ps.stats.Sanity, run.rng)
+			if run.rng:NextNumber() < 0.35 then
+				local t = Weapons.Order[run.rng:NextInteger(1, #Weapons.Order)]
+				local wt = math.min(tier, 3) -- shop weapons up to tier 3; tier 4 comes from fusing
+				offer[i] = { kind = "weapon", id = t, tier = wt, price = Weapons.price(t, wt, wave) }
+			else
+				local it = Items.random(tier, run.rng)
+				offer[i] = { kind = "item", id = it.id, tier = tier, price = math.floor(it.price * (1 + wave * 0.07)) }
+			end
+		end
+	end
+	ps.offer = offer
+end
+
+local function pushShop(run, ps)
+	if RunManager.push then
+		RunManager.push(ps.player, "Shop", { offer = ps.offer, locked = ps.locked, rerollCost = ps.rerollCost, seeds = ps.seeds })
+	end
+end
+
+local function canFuse(ps, a, b)
+	local wa, wb = ps.weapons[a], ps.weapons[b]
+	return wa and wb and a ~= b and wa.type == wb.type and wa.tier == wb.tier and wa.tier < 4
+end
+
+local function addWeapon(ps, typeId, tier)
+	-- auto-fuse when full and a match exists
+	if #ps.weapons >= Weapons.MAX then
+		for i, w in ipairs(ps.weapons) do
+			if w.type == typeId and w.tier == tier and tier < 4 then
+				w.tier += 1
+				return true, "รวมร่างเป็น tier " .. w.tier .. "!"
+			end
+		end
+		return false, "ช่องอาวุธเต็ม (6)"
+	end
+	table.insert(ps.weapons, { type = typeId, tier = tier, last = 0 })
+	return true
+end
+
+function RunManager.shopAction(player, action, arg)
+	local run = RunManager.byPlayer[player]
+	if not run then return false, "ไม่ได้อยู่ในรอบเล่น" end
+	local ps = run.players[player]
+	if run.state ~= "Shop" then return false, "ร้านเปิดเฉพาะช่วงพัก" end
+	if action == "buy" then
+		local i = tonumber(arg)
+		local o = ps.offer[i or 0]
+		if not o or o.sold then return false, "ของหมด" end
+		if ps.seeds < o.price then return false, "เมล็ดไม่พอ" end
+		if o.kind == "weapon" then
+			local ok, msg = addWeapon(ps, o.id, o.tier)
+			if not ok then return false, msg end
+			ps.seeds -= o.price
+			o.sold = true
+			ps.locked[i] = false
+			recompute(run, ps)
+			pushShop(run, ps)
+			pushPlayer(run, ps)
+			return true, msg or ("ได้ " .. Weapons.Types[o.id].name)
+		else
+			ps.seeds -= o.price
+			ps.items[o.id] = (ps.items[o.id] or 0) + 1
+			o.sold = true
+			ps.locked[i] = false
+			recompute(run, ps)
+			pushShop(run, ps)
+			pushPlayer(run, ps)
+			return true, "ได้ " .. Items.ById[o.id].name
+		end
+	elseif action == "reroll" then
+		if ps.seeds < ps.rerollCost then return false, "เมล็ดไม่พอ" end
+		ps.seeds -= ps.rerollCost
+		ps.rerollCost += math.max(1, math.floor(run.wave * 0.4))
+		rollOffer(run, ps)
+		pushShop(run, ps)
+		pushPlayer(run, ps)
+		return true
+	elseif action == "lock" then
+		local i = tonumber(arg)
+		if not i then return false end
+		ps.locked[i] = not ps.locked[i]
+		pushShop(run, ps)
+		return true
+	elseif action == "sell" then
+		local i = tonumber(arg)
+		local w = ps.weapons[i or 0]
+		if not w then return false end
+		if #ps.weapons <= 1 then return false, "ต้องมีอาวุธอย่างน้อย 1 ชิ้น" end
+		local refund = math.floor(Weapons.price(w.type, w.tier, run.wave) * 0.4)
+		table.remove(ps.weapons, i)
+		ps.seeds += refund
+		recompute(run, ps)
+		pushShop(run, ps)
+		pushPlayer(run, ps)
+		return true, "ขายได้ " .. refund .. " เมล็ด"
+	elseif action == "fuse" then
+		local a, b = tonumber(arg and arg[1]), tonumber(arg and arg[2])
+		if not canFuse(ps, a, b) then return false, "ต้องเป็นอาวุธชนิดเดียวกัน tier เดียวกัน" end
+		ps.weapons[a].tier += 1
+		table.remove(ps.weapons, b)
+		recompute(run, ps)
+		pushPlayer(run, ps)
+		return true, "รวมร่างสำเร็จ!"
+	elseif action == "ready" then
+		ps.ready = true
+		return true
+	end
+	return false
+end
+
+---------------------------------------------------------------- level ups
+local function makeChoices(run, ps)
+	local keys = table.clone(LEVEL_UP_KEYS)
+	local choices = {}
+	for _ = 1, 4 do
+		local k = table.remove(keys, run.rng:NextInteger(1, #keys))
+		local tier = Rarity.roll(run.wave + 2, ps.stats.Sanity, run.rng)
+		table.insert(choices, { stat = k, tier = tier, amount = LEVEL_UPS[k][tier] })
+	end
+	ps.levelChoices = choices
+end
+
+function RunManager.pickLevelUp(player, index)
+	local run = RunManager.byPlayer[player]
+	if not run then return false end
+	local ps = run.players[player]
+	local c = ps.levelChoices and ps.levelChoices[tonumber(index) or 0]
+	if not c then return false end
+	ps.levelStats[c.stat] = (ps.levelStats[c.stat] or 0) + c.amount
+	table.remove(ps.levelQueue, 1)
+	ps.levelChoices = nil
+	if #ps.levelQueue > 0 then makeChoices(run, ps) end
+	recompute(run, ps)
+	pushPlayer(run, ps)
+	return true
+end
+
+local function addXP(run, ps, xp)
+	ps.xp += xp
+	while ps.xp >= RunManager.xpNeed(ps.level) do
+		ps.xp -= RunManager.xpNeed(ps.level)
+		ps.level += 1
+		table.insert(ps.levelQueue, ps.level)
+		-- level-ups also heal a bit and give +1 MaxHP like the genre staple
+		ps.levelStats.MaxHP = (ps.levelStats.MaxHP or 0) + 1
+	end
+end
+
+---------------------------------------------------------------- AFK auto-play (wave >= AFK wave)
+local function afkMove(run, ps)
+	if not (ps.hum and ps.root) then return end
+	local pos = ps.root.Position
+	local push = Vector3.zero
+	for _, e in pairs(run.enemies) do
+		local rel = flat(pos - e.root.Position)
+		local d = rel.Magnitude
+		if d < 22 and d > 0.01 then push += rel.Unit * (22 - d) / 22 * (e.boss and 3 or 1) end
+	end
+	local bestOrb, bd = nil, 30
+	for orb in pairs(run.orbs) do
+		local d = (flat(orb.Position) - flat(pos)).Magnitude
+		if d < bd then bestOrb, bd = orb, d end
+	end
+	if bestOrb and push.Magnitude < 1.2 then push += flat(bestOrb.Position - pos).Unit * 0.8 end
+	local toCenter = flat(run.origin - pos)
+	if toCenter.Magnitude > HALF * 0.55 then push += toCenter.Unit * (toCenter.Magnitude / HALF) end
+	if push.Magnitude < 0.05 then
+		push = Vector3.new(math.cos(os.clock() * 0.7), 0, math.sin(os.clock() * 0.7)) * 0.4
+	end
+	ps.hum:Move(push.Unit, false)
+end
+
+local function afkShop(run, ps)
+	while #ps.levelQueue > 0 do
+		if not ps.levelChoices then makeChoices(run, ps) end
+		RunManager.pickLevelUp(ps.player, run.rng:NextInteger(1, 4))
+	end
+	for _ = 1, 8 do
+		local bought = false
+		-- prefer weapons that fuse or fill a slot, then the most expensive affordable item
+		local order = { 1, 2, 3, 4 }
+		table.sort(order, function(a, b)
+			local oa, ob = ps.offer[a], ps.offer[b]
+			local sa = oa and not oa.sold and ((oa.kind == "weapon" and 1000 or 0) + oa.price) or -1
+			local sb = ob and not ob.sold and ((ob.kind == "weapon" and 1000 or 0) + ob.price) or -1
+			return sa > sb
+		end)
+		for _, i in ipairs(order) do
+			local o = ps.offer[i]
+			if o and not o.sold and o.price <= ps.seeds then
+				local ok = RunManager.shopAction(ps.player, "buy", i)
+				if ok then bought = true break end
+			end
+		end
+		if not bought then
+			if ps.seeds > ps.rerollCost * 4 then
+				RunManager.shopAction(ps.player, "reroll")
+			else
+				break
+			end
+		end
+	end
+	ps.ready = true
+end
+
+function RunManager.setAFK(player, on)
+	local run = RunManager.byPlayer[player]
+	if not run then return false, "ไม่ได้อยู่ในรอบเล่น" end
+	if run.wave < run.afkWave and on then return false, "AFK ปลดล็อกที่ wave " .. run.afkWave end
+	local ps = run.players[player]
+	ps.afk = on and true or false
+	pushPlayer(run, ps)
+	if ps.afk and run.state == "Shop" then afkShop(run, ps) end
+	return true
+end
+
+---------------------------------------------------------------- per-frame update for one run
+local function updateRun(run, dt, now)
+	-- player roots
+	local alive = {}
+	for p, ps in pairs(run.players) do
+		local char = p.Character
+		ps.hum = char and char:FindFirstChildOfClass("Humanoid")
+		ps.root = char and char:FindFirstChild("HumanoidRootPart")
+		if ps.alive and ps.hum and ps.hum.Health <= 0 then
+			if ps.fx.lastgasp and not ps.lastgaspUsed then
+				ps.lastgaspUsed = true
+				ps.hum.Health = ps.hum.MaxHealth * 0.4
+				toast(run, p.DisplayName .. " ฟื้นคืนชีพด้วยพลังนางฟ้า!", Color3.fromRGB(255, 240, 160))
+			else
+				ps.alive = false
+				toast(run, p.DisplayName .. " หมดแรง! จะกลับมาตอนจบ wave", Color3.fromRGB(255, 120, 120))
+				pushPlayer(run, ps)
+			end
+		end
+		if ps.alive and ps.root then
+			table.insert(alive, ps)
+			if ps.hum and ps.d.regenPerSec > 0 then
+				ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + ps.d.regenPerSec * dt)
+			end
+			if ps.slowUntil and now > ps.slowUntil then
+				ps.slowUntil = nil
+				ps.hum.WalkSpeed = ps.d.walkSpeed
+			end
+		end
+		-- pet follows owner
+		if ps.pet and ps.root then
+			ps.pet.angle += dt
+			local target = ps.root.Position + Vector3.new(math.cos(ps.pet.angle) * 4, -1.4 + math.sin(now * 4) * 0.3, math.sin(ps.pet.angle) * 4)
+			local cur = ps.pet.root.Position
+			local np = cur:Lerp(target, math.min(1, dt * 6))
+			ps.pet.root.CFrame = CFrame.lookAt(np, Vector3.new(ps.root.Position.X, np.Y, ps.root.Position.Z))
+		end
+	end
+
+	if run.state ~= "Wave" then return end
+	if #alive == 0 then return end
+
+	-- enemies
+	local roots, cfs = {}, {}
+	for root, e in pairs(run.enemies) do
+		local pos = root.Position
+		local target, dist = nil, math.huge
+		for _, ps in ipairs(alive) do
+			local d = (flat(ps.root.Position) - flat(pos)).Magnitude
+			if d < dist then target, dist = ps, d end
+		end
+		if target then
+			if now >= e.skillAt then
+				local cd = 1
+				for _, sk in ipairs(e.skills) do
+					if sk then cd = math.max(cd, useSkill(run, e, sk, target, dist, now)) end
+				end
+				e.skillAt = now + cd * e.cdMult
+			end
+			local speed = e.speed
+			if now < e.slowUntil then speed *= 0.5 end
+			if now < e.hypeUntil then speed *= 1.4 end
+			local dir
+			if now < e.dashUntil then
+				speed *= e.dashDir and 3 or 2
+				dir = e.dashDir or flat(target.root.Position - pos)
+			else
+				dir = flat(target.root.Position - pos)
+				-- ranged hamsters keep their distance
+				if e.typeId == "Spitter" and dist < 16 then dir = -dir end
+			end
+			local newPos = pos
+			if dir.Magnitude > 0.05 then
+				newPos = pos + dir.Unit * math.min(speed * dt, math.max(dist - 1, 0.01))
+			end
+			newPos = Vector3.new(math.clamp(newPos.X, run.origin.X - HALF + 2, run.origin.X + HALF - 2), run.origin.Y, math.clamp(newPos.Z, run.origin.Z - HALF + 2, run.origin.Z + HALF - 2))
+			local bob = math.abs(math.sin(now * 8 + e.bobSeed)) * 0.4 * e.radius / 2
+			local face = flat(target.root.Position) + Vector3.new(0, newPos.Y, 0)
+			local cf = CFrame.lookAt(newPos, face) * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, math.sin(now * 8 + e.bobSeed) * 0.08)
+			table.insert(roots, root)
+			table.insert(cfs, cf)
+			-- contact damage
+			if dist <= e.radius + 1.6 and now - e.lastHit >= 0.8 then
+				e.lastHit = now
+				hurtPlayer(run, target, e.dmg, e)
+				if e.typeId == "Frost" then
+					target.slowUntil = now + 2
+					if target.hum then target.hum.WalkSpeed = target.d.walkSpeed * 0.6 end
+				end
+			end
+			-- burning
+			if now < e.burnUntil then
+				e.burnTick = (e.burnTick or 0) + dt
+				if e.burnTick >= 0.5 then
+					e.burnTick = 0
+					RunManager.damageEnemy(run, e, e.burnDps * 0.5, nil, false, false)
+				end
+			end
+		end
+	end
+	if #roots > 0 then workspace:BulkMoveTo(roots, cfs, Enum.BulkMoveMode.FireCFrameChanged) end
+
+	-- weapons
+	for _, ps in ipairs(alive) do
+		for _, w in ipairs(ps.weapons) do
+			local def = Weapons.Types[w.type]
+			if def.kind == "orbit" then
+				w.angle = (w.angle or 0) + dt * 3.2
+				w.balls = w.balls or {}
+				local n = def.count[w.tier]
+				for i = 1, n do
+					local b = w.balls[i]
+					if not b or not b.Parent then
+						b = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), Color = def.color, Material = Enum.Material.Foil, Reflectance = 0.5, Parent = run.folder })
+						w.balls[i] = b
+					end
+					local a = w.angle + i / n * math.pi * 2
+					local r = def.range + ps.d.rangeAdd * 0.3
+					b.CFrame = CFrame.new(ps.root.Position + Vector3.new(math.cos(a) * r, -0.5, math.sin(a) * r))
+				end
+				if now - w.last >= def.cd / ps.d.atkSpeedMult then
+					w.last = now
+					for i = 1, n do
+						local b = w.balls[i]
+						for _, e in pairs(run.enemies) do
+							if (flat(e.root.Position) - flat(b.Position)).Magnitude < e.radius + 1.2 then
+								RunManager.damageEnemy(run, e, def.dmg[w.tier] * ps.d.dmgMult, ps, true, true)
+							end
+						end
+					end
+				end
+			elseif now - w.last >= def.cd / ps.d.atkSpeedMult then
+				if fireWeapon(run, ps, w) then w.last = now end
+			end
+		end
+		-- pet abilities
+		local pet = ps.pet
+		if pet then
+			local pw = pet.power * ps.d.petMult
+			local function ready(key, cd)
+				if now - (pet.last[key] or 0) >= cd then pet.last[key] = now return true end
+				return false
+			end
+			if pet.has.shoot and ready("shoot", 1.0) then
+				local n = enemiesNear(run, pet.root.Position, 30)
+				if n[1] then
+					fxBeam(pet.root.Position, n[1].e.root.Position + Vector3.new(0, 1.5, 0), pet.spec.body, 0.3, 0.1)
+					RunManager.damageEnemy(run, n[1].e, pw, ps, false, false)
+				end
+			end
+			if pet.has.zap and ready("zap", 2.0) then
+				RunManager.chain(run, ps, pet.root.Position, 4, pw * 0.8, Color3.fromRGB(150, 220, 255))
+			end
+			if pet.has.nova and ready("nova", 3.5) then
+				aoe(run, pet.root.Position, 11, pw * 1.6, ps, pet.spec.body)
+			end
+			if pet.has.heal and ready("heal", 3.0) and ps.hum then
+				ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + pw * 0.25)
+			end
+		end
+	end
+
+	-- projectiles
+	for i = #run.projectiles, 1, -1 do
+		local pr = run.projectiles[i]
+		pr.ttl -= dt
+		if pr.boomerang and pr.ttl < 1.5 and not pr.back then
+			pr.back = true
+			pr.hit = {}
+		end
+		if pr.back and pr.ps.root then
+			pr.vel = (pr.ps.root.Position - pr.pos).Unit * pr.vel.Magnitude
+		end
+		pr.pos += pr.vel * dt
+		pr.part.CFrame = CFrame.new(pr.pos)
+		for _, e in pairs(run.enemies) do
+			if not pr.hit[e] and (flat(e.root.Position) - flat(pr.pos)).Magnitude < e.radius + pr.radius then
+				pr.hit[e] = true
+				RunManager.damageEnemy(run, e, pr.dmg, pr.ps, true, true)
+				pr.pierce -= 1
+				if pr.pierce <= 0 then break end
+			end
+		end
+		local backHome = pr.back and pr.ps.root and (pr.pos - pr.ps.root.Position).Magnitude < 2
+		if pr.ttl <= 0 or pr.pierce <= 0 or backHome then
+			pr.part:Destroy()
+			table.remove(run.projectiles, i)
+		end
+	end
+
+	-- hazards (enemy shots, slam rings, laser lines, fire puddles)
+	for i = #run.hazards, 1, -1 do
+		local h = run.hazards[i]
+		local done = false
+		if h.kind == "shot" then
+			h.ttl -= dt
+			h.part.Position += h.vel * dt
+			for _, ps in ipairs(alive) do
+				if (flat(ps.root.Position) - flat(h.part.Position)).Magnitude < 2 then
+					hurtPlayer(run, ps, h.dmg)
+					done = true
+					break
+				end
+			end
+			if h.ttl <= 0 then done = true end
+			if done then h.part:Destroy() end
+		elseif h.kind == "slam" then
+			if now >= h.at then
+				fxRing(Vector3.new(h.pos.X, run.origin.Y + 0.3, h.pos.Z), h.radius, Color3.fromRGB(255, 200, 120), 0.2, 0.3)
+				for _, ps in ipairs(alive) do
+					if (flat(ps.root.Position) - flat(h.pos)).Magnitude < h.radius then hurtPlayer(run, ps, h.dmg) end
+				end
+				done = true
+			end
+		elseif h.kind == "line" then
+			if now >= h.at then
+				fxBeam(h.a, h.b, Color3.fromRGB(255, 255, 255), h.width, 0.15)
+				local dir = flat(h.b - h.a).Unit
+				for _, ps in ipairs(alive) do
+					local rel = flat(ps.root.Position - h.a)
+					local along = rel:Dot(dir)
+					if along > 0 and (rel - dir * along).Magnitude < h.width then hurtPlayer(run, ps, h.dmg) end
+				end
+				done = true
+			end
+		elseif h.kind == "fire" then
+			h.tick = (h.tick or 0) + dt
+			if h.tick >= 0.5 then
+				h.tick = 0
+				for _, e in pairs(run.enemies) do
+					if (flat(e.root.Position) - flat(h.pos)).Magnitude < h.radius then RunManager.damageEnemy(run, e, h.dps * 0.5, h.ps, false, false) end
+				end
+			end
+			if now >= h.until_ then done = true end
+		end
+		if done then table.remove(run.hazards, i) end
+	end
+
+	-- orbs
+	for orb, o in pairs(run.orbs) do
+		for _, ps in ipairs(alive) do
+			local range = ps.d.pickup + ((ps.pet and ps.pet.has.magnet) and 12 or 0)
+			local d = (flat(ps.root.Position) - flat(orb.Position)).Magnitude
+			if d < 2.5 then
+				ps.seeds += o.seeds
+				addXP(run, ps, o.xp)
+				run.orbs[orb] = nil
+				orb:Destroy()
+				ps.dirty = true
+				break
+			elseif d < range then
+				orb.Position += flat(ps.root.Position - orb.Position).Unit * math.min(45 * dt, d)
+				break
+			end
+		end
+	end
+	for _, ps in ipairs(alive) do
+		if ps.dirty and now - (ps.lastPush or 0) > 0.25 then
+			ps.dirty = false
+			ps.lastPush = now
+			pushPlayer(run, ps)
+		end
+	end
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	local now = os.clock()
+	for _, run in pairs(RunManager.runs) do
+		local ok, err = pcall(updateRun, run, dt, now)
+		if not ok then warn("[Run] update error:", err) end
+	end
+end)
+
+---------------------------------------------------------------- run lifecycle
+local function placeCharacter(run, ps, i)
+	local p = ps.player
+	if not p.Character or not ps.hum or ps.hum.Health <= 0 then
+		p:LoadCharacter()
+	end
+	local char = p.Character or p.CharacterAdded:Wait()
+	local hrp = char:WaitForChild("HumanoidRootPart", 5)
+	local hum = char:WaitForChild("Humanoid", 5)
+	local healthScript = char:FindFirstChild("Health")
+	if healthScript then healthScript:Destroy() end
+	ps.hum, ps.root = hum, hrp
+	if hrp then
+		hrp.CFrame = CFrame.new(run.origin + Vector3.new((i - 1) * 4 - 6, 4, 0))
+	end
+	ps.alive = true
+	recompute(run, ps)
+	if hum then hum.Health = hum.MaxHealth end
+end
+
+local function clearWave(run)
+	for _, e in pairs(run.enemies) do
+		fxPop(e.root.Position + Vector3.new(0, 2, 0), e.def.fur)
+		e.model:Destroy()
+	end
+	run.enemies = {}
+	run.enemyCount = 0
+	run.boss = nil
+	for _, pr in ipairs(run.projectiles) do pr.part:Destroy() end
+	run.projectiles = {}
+	for _, h in ipairs(run.hazards) do if h.part and h.part.Parent then h.part:Destroy() end end
+	run.hazards = {}
+	-- leftover pickups go to everyone alive (co-op friendly)
+	local xp, seeds = 0, 0
+	for orb, o in pairs(run.orbs) do
+		xp += o.xp
+		seeds += o.seeds
+		orb:Destroy()
+	end
+	run.orbs = {}
+	for _, ps in pairs(run.players) do
+		ps.seeds += seeds + math.max(0, math.floor(ps.stats.Harvest))
+		addXP(run, ps, xp)
+	end
+end
+
+local function runWave(run)
+	run.state = "Wave"
+	local wave = run.wave
+	local dur = Meta.waveDuration(wave)
+	run.timeLeft = dur
+	local i = 0
+	for _, ps in pairs(run.players) do
+		i += 1
+		if not ps.alive then placeCharacter(run, ps, i) end
+		ps.shield = (ps.fx.shield_wave or 0) * (8 + wave)
+		if ps.hum then ps.hum.Health = ps.hum.MaxHealth end
+	end
+	pushRun(run)
+	for _, ps in pairs(run.players) do pushPlayer(run, ps) end
+	if wave % 10 == 0 then
+		local bossDef = Enemies.Bosses[((wave / 10) - 1) % #Enemies.Bosses + 1]
+		run.bossCycle = math.floor((wave / 10 - 1) / #Enemies.Bosses)
+		spawnEnemy(run, bossDef.id, { boss = bossDef, force = true, pos = run.origin + Vector3.new(0, 0, -HALF + 15) })
+		toast(run, "⚠ บอสมาแล้ว: " .. bossDef.name, Color3.fromRGB(255, 80, 200))
+	end
+	local pool = Enemies.pool(wave)
+	local total = 0
+	for _, e in ipairs(pool) do total += e[2] end
+	local endAt = os.clock() + dur
+	local nextSpawn = 0
+	local spawnRate = (1.2 + wave * 0.18) * run.modeDef.spawn * run.playerScale -- enemies per second
+	while os.clock() < endAt do
+		local anyAlive = false
+		for _, ps in pairs(run.players) do if ps.alive then anyAlive = true end end
+		if not anyAlive then return false end
+		if next(run.players) == nil then return false end
+		if os.clock() >= nextSpawn then
+			nextSpawn = os.clock() + 1
+			local n = math.floor(spawnRate + run.rng:NextNumber())
+			for _ = 1, n do
+				local r = run.rng:NextNumber() * total
+				for _, e in ipairs(pool) do
+					r -= e[2]
+					if r <= 0 then
+						spawnEnemy(run, e[1], { elite = wave >= 10 and run.rng:NextNumber() < 0.03 })
+						break
+					end
+				end
+			end
+		end
+		run.timeLeft = endAt - os.clock()
+		if math.floor(run.timeLeft * 2) ~= run.lastPushT then
+			run.lastPushT = math.floor(run.timeLeft * 2)
+			pushRun(run)
+		end
+		task.wait(0.1)
+	end
+	clearWave(run)
+	return true
+end
+
+local function runShop(run)
+	run.state = "Shop"
+	for _, ps in pairs(run.players) do
+		ps.ready = false
+		ps.rerollCost = math.max(1, math.floor(run.wave * 0.6) + 1)
+		rollOffer(run, ps)
+		if #ps.levelQueue > 0 then makeChoices(run, ps) end
+		pushPlayer(run, ps)
+		pushShop(run, ps)
+		if ps.afk then task.spawn(afkShop, run, ps) end
+	end
+	local endAt = os.clock() + Meta.SHOP_TIME
+	while os.clock() < endAt do
+		local allReady = true
+		for _, ps in pairs(run.players) do if not ps.ready then allReady = false end end
+		if allReady or next(run.players) == nil then break end
+		run.timeLeft = endAt - os.clock()
+		pushRun(run)
+		task.wait(0.25)
+	end
+	-- unpicked level ups are picked at random
+	for _, ps in pairs(run.players) do
+		while #ps.levelQueue > 0 do
+			if not ps.levelChoices then makeChoices(run, ps) end
+			RunManager.pickLevelUp(ps.player, run.rng:NextInteger(1, 4))
+		end
+	end
+end
+
+local function endRun(run, reason)
+	run.state = "Over"
+	local results = {}
+	for p, ps in pairs(run.players) do
+		local wave = run.wave
+		local xp = math.floor((wave ^ 1.35 * 12 + ps.kills * 0.4) * run.modeDef.xp)
+		local coins = math.floor((wave * 18 + ps.kills * 0.5) * (RunManager.isVIP(p) and 1.25 or 1))
+		local d = DataService.get(p)
+		local ups, petUps = 0, 0
+		if d then
+			ups = DataService.addAccountXP(p, xp)
+			d.coins += coins
+			d.stats.runs += 1
+			d.stats.kills += ps.kills
+			d.stats.bestWave = math.max(d.stats.bestWave, wave)
+			local prof = d.profiles[d.active]
+			prof.bestWave = math.max(prof.bestWave or 0, wave)
+			local pet = d.petEquipped and d.pets[d.petEquipped]
+			if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
+		end
+		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason }
+	end
+	pushRun(run)
+	for p, r in pairs(results) do
+		if RunManager.push then RunManager.push(p, "Results", r) end
+	end
+	task.wait(1)
+	RunManager.destroy(run)
+end
+
+function RunManager.destroy(run)
+	for p in pairs(run.players) do
+		RunManager.byPlayer[p] = nil
+		RunManager.onRunEnded:Fire(p)
+	end
+	run.players = {}
+	RunManager.runs[run.id] = nil
+	usedSlots[run.slot] = nil
+	if run.folder then run.folder:Destroy() end
+end
+
+function RunManager.leave(player)
+	local run = RunManager.byPlayer[player]
+	if not run then return end
+	local ps = run.players[player]
+	if ps and ps.pet then ps.pet.model:Destroy() end
+	run.players[player] = nil
+	RunManager.byPlayer[player] = nil
+	RunManager.onRunEnded:Fire(player)
+end
+
+-- players: list of Player; mode: "Solo"/"Friends"/"Public"; mapId
+function RunManager.start(playerList, mode, mapId)
+	nextId += 1
+	local slot = 1
+	while usedSlots[slot] do slot += 1 end
+	usedSlots[slot] = true
+	local mapDef = Meta.MapById[mapId] or Meta.Maps[1]
+	local run = {
+		id = nextId, slot = slot, mode = mode, modeDef = Meta.Modes[mode], map = mapDef,
+		origin = Vector3.new((slot - 1) * SLOT_SPACING, 0, ARENA_Z), players = {}, wave = 1, state = "Starting", timeLeft = 0,
+		enemies = {}, enemyCount = 0, projectiles = {}, hazards = {}, orbs = {}, rng = Random.new(), bossCycle = 0,
+		maxEnemies = MAX_ENEMIES, afkWave = Meta.AFK_WAVE,
+	}
+	run.folder = Instance.new("Folder")
+	run.folder.Name = "Run_" .. run.id
+	run.folder.Parent = workspace
+	MapBuilder.build(mapDef, run.origin, run.folder)
+	run.enemyFolder = Instance.new("Folder")
+	run.enemyFolder.Name = "Enemies"
+	run.enemyFolder.Parent = run.folder
+	run.playerScale = 1 + (#playerList - 1) * 0.6
+	RunManager.runs[run.id] = run
+
+	for i, p in ipairs(playerList) do
+		local d = DataService.get(p)
+		local prof = d.profiles[d.active]
+		local ps = {
+			player = p, talent = talentStats(prof), levelStats = {}, items = {}, weapons = { { type = "Seed", tier = 1, last = 0 } },
+			seeds = 0, xp = 0, level = 1, levelQueue = {}, kills = 0, damageDealt = 0, offer = {}, locked = {}, rerollCost = 1,
+			ready = false, alive = false, shield = 0, fx = {}, afk = false,
+		}
+		local pocket = prof.talents.Pocket or 0
+		ps.seeds += pocket * 10
+		run.players[p] = ps
+		RunManager.byPlayer[p] = run
+		if RunManager.isVIP(p) then run.afkWave = math.min(run.afkWave, 20) end
+		spawnPet(run, ps)
+		recompute(run, ps)
+		-- rare item pack bought before the run
+		if d.pendingRareItems > 0 then
+			local n = d.pendingRareItems
+			d.pendingRareItems = 0
+			local got = {}
+			for _ = 1, n do
+				local tier = math.max(Meta.RARE_PACK_MIN_TIER, Rarity.roll(30, 50, run.rng))
+				local it = Items.random(tier, run.rng)
+				ps.items[it.id] = (ps.items[it.id] or 0) + 1
+				table.insert(got, it.id)
+			end
+			if RunManager.push then RunManager.push(p, "RarePack", { items = got }) end
+		end
+		task.spawn(placeCharacter, run, ps, i)
+	end
+
+	task.spawn(function()
+		run.state = "Starting"
+		for t = 5, 1, -1 do
+			run.timeLeft = t
+			pushRun(run)
+			task.wait(1)
+		end
+		while next(run.players) do
+			local survived = runWave(run)
+			if not survived then
+				if next(run.players) == nil then break end
+				-- everyone is down: short window to revive (Robux) before the run ends
+				run.state = "Down"
+				run.reviveWindow = os.clock() + 10
+				for t = 10, 1, -1 do
+					run.timeLeft = t
+					pushRun(run)
+					task.wait(1)
+					if run.revived then break end
+				end
+				if run.revived then
+					run.revived = false
+					clearWave(run)
+					for _, ps in pairs(run.players) do ps.alive = false end
+					-- retry the same wave
+				else
+					endRun(run, "dead")
+					return
+				end
+			else
+				runShop(run)
+				run.wave += 1
+			end
+		end
+		if RunManager.runs[run.id] then RunManager.destroy(run) end
+	end)
+	return run
+end
+
+function RunManager.revive(player)
+	local run = RunManager.byPlayer[player]
+	if run and run.state == "Down" then
+		run.revived = true
+		toast(run, player.DisplayName .. " ซื้อฟื้นทั้งทีม! ลุยต่อ!", Color3.fromRGB(120, 255, 160))
+		return true
+	end
+	return false
+end
+
+RunManager.Items = Items
+return RunManager

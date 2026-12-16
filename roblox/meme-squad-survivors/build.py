@@ -1,4 +1,6 @@
-"""Pack src/ into MemeSquadSurvivors.rbxlx (open it in Roblox Studio). No Rojo needed.
+"""Pack src/ into HamsterHavoc.rbxlx (open it in Roblox Studio). No Rojo needed.
+Folders inside src/<Service>/ become Folder instances.
+  *.server.luau -> Script, *.client.luau -> LocalScript, *.luau -> ModuleScript
 
 Usage: python build.py
 """
@@ -6,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 SRC = ROOT / "src"
-OUT = ROOT / "MemeSquadSurvivors.rbxlx"
+OUT = ROOT / "HamsterHavoc.rbxlx"
 
 _ref = 0
 
@@ -38,24 +40,25 @@ def script_item(path: Path):
     )
 
 
-def container(cls, name, folder: Path, children_extra=""):
-    kids = "".join(script_item(p) for p in sorted(folder.glob("*.luau"))) if folder.exists() else ""
-    return (
-        f'<Item class="{cls}" referent="{ref()}"><Properties><string name="Name">{name}</string></Properties>'
-        f"{kids}{children_extra}</Item>"
-    )
+def children(folder: Path):
+    out = []
+    for p in sorted(folder.iterdir()):
+        if p.is_dir():
+            out.append(item("Folder", p.name, children(p)))
+        elif p.suffix == ".luau":
+            out.append(script_item(p))
+    return "".join(out)
+
+
+def item(cls, name, inner=""):
+    return f'<Item class="{cls}" referent="{ref()}"><Properties><string name="Name">{name}</string></Properties>{inner}</Item>'
 
 
 def main():
     body = [
-        container("ReplicatedStorage", "ReplicatedStorage", SRC / "ReplicatedStorage"),
-        container("ServerScriptService", "ServerScriptService", SRC / "ServerScriptService"),
-        container(
-            "StarterPlayer",
-            "StarterPlayer",
-            SRC / "StarterPlayer" / "_none",
-            container("StarterPlayerScripts", "StarterPlayerScripts", SRC / "StarterPlayer" / "StarterPlayerScripts"),
-        ),
+        item("ReplicatedStorage", "ReplicatedStorage", children(SRC / "ReplicatedStorage")),
+        item("ServerScriptService", "ServerScriptService", children(SRC / "ServerScriptService")),
+        item("StarterPlayer", "StarterPlayer", item("StarterPlayerScripts", "StarterPlayerScripts", children(SRC / "StarterPlayer" / "StarterPlayerScripts"))),
     ]
     xml = (
         '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" '

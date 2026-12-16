@@ -1,0 +1,306 @@
+-- Lobby world, rooms (solo / friends / public) and the pet that follows you around the lobby.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Meta = require(ReplicatedStorage.Shared.Meta)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local Build = require(game:GetService("ReplicatedStorage").Shared.Build)
+local PetBuilder = require(game:GetService("ReplicatedStorage").Shared.PetBuilder)
+local DataService = require(script.Parent.DataService)
+local RunManager = require(script.Parent.RunManager)
+
+local LobbyService = {}
+LobbyService.rooms = {} -- [id] = room
+LobbyService.roomOf = {} -- [player] = room
+LobbyService.push = nil
+local nextRoom = 0
+local NEON = Enum.Material.Neon
+
+---------------------------------------------------------------- lobby world
+local LOBBY = Vector3.new(0, 0, 0)
+
+local function P(props)
+	props.Anchored = true
+	return Build.part(props)
+end
+
+function LobbyService.buildLobby()
+	local old = workspace:FindFirstChild("Lobby")
+	if old then old:Destroy() end
+	local f = Instance.new("Folder")
+	f.Name = "Lobby"
+	f.Parent = workspace
+	local PINK, CYAN, PURPLE, GOLD = Color3.fromRGB(255, 70, 200), Color3.fromRGB(80, 220, 255), Color3.fromRGB(70, 30, 120), Color3.fromRGB(255, 210, 80)
+
+	-- round idol stage made of layered discs
+	local function disc(y, d, color, mat, transp)
+		return P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, d, d), CFrame = CFrame.new(LOBBY + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = mat or Enum.Material.SmoothPlastic, Transparency = transp or 0, CanCollide = true, CanQuery = true, Parent = f })
+	end
+	disc(-0.5, 130, Color3.fromRGB(35, 18, 60))
+	disc(-0.45, 128, PINK, NEON, 0.6)
+	disc(-0.4, 124, Color3.fromRGB(45, 22, 80))
+	disc(0.0, 40, PURPLE)
+	disc(0.05, 38, CYAN, NEON, 0.5)
+	disc(0.1, 34, Color3.fromRGB(60, 30, 100))
+	-- spawn
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "LobbySpawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(12, 1, 12)
+	spawn.CFrame = CFrame.new(LOBBY + Vector3.new(0, 0.2, 30))
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	spawn.Duration = 0
+	spawn.Parent = f
+	-- glowing arcs, star pillars and floating hearts around the edge
+	for i = 1, 16 do
+		local a = i / 16 * math.pi * 2
+		local pos = LOBBY + Vector3.new(math.cos(a) * 58, 0, math.sin(a) * 58)
+		P({ Size = Vector3.new(2, 18, 2), Position = pos + Vector3.new(0, 9, 0), Color = Color3.fromRGB(40, 20, 70), Parent = f })
+		local orb = P({ Shape = Enum.PartType.Ball, Size = Vector3.new(4, 4, 4), Position = pos + Vector3.new(0, 19.5, 0), Color = i % 2 == 0 and PINK or CYAN, Material = NEON, Parent = f })
+		Build.light(orb, orb.Color, 20, 1.5)
+		if i % 4 == 0 then
+			local heart = P({ Shape = Enum.PartType.Ball, Size = Vector3.new(5, 5, 5), Position = pos * 0.7 + Vector3.new(0, 26, 0), Color = Color3.fromRGB(255, 90, 160), Material = NEON, Transparency = 0.2, Parent = f })
+			Build.sparkles(heart, Color3.fromRGB(255, 180, 230))
+		end
+	end
+	-- big title sign
+	local sign = P({ Size = Vector3.new(60, 14, 1), CFrame = CFrame.new(LOBBY + Vector3.new(0, 22, -50)), Color = Color3.fromRGB(30, 10, 50), Parent = f })
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Back
+	sg.LightInfluence = 0
+	sg.Brightness = 2
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Text = "HAMSTER HAVOC ✦ Spark Squad"
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.fromRGB(255, 220, 250)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = PINK
+	stroke.Thickness = 4
+	stroke.Parent = t
+	t.Parent = sg
+	sg.Parent = sign
+	-- pet pen with fence posts
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		P({ Size = Vector3.new(1, 3, 1), Position = LOBBY + Vector3.new(35 + math.cos(a) * 12, 1.5, math.sin(a) * 12), Color = Color3.fromRGB(255, 200, 230), Parent = f })
+	end
+	P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 24, 24), CFrame = CFrame.new(LOBBY + Vector3.new(35, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(140, 230, 140), Parent = f })
+	local penSign = P({ Size = Vector3.new(1, 1, 1), Position = LOBBY + Vector3.new(35, 6, 0), Transparency = 1, Parent = f })
+	Build.billboard(penSign, "🐾 คอกสัตว์เลี้ยง", Color3.fromRGB(255, 220, 250), 0, UDim2.fromOffset(200, 40))
+	-- lighting for the whole place (client tints per map)
+	local L = game:GetService("Lighting")
+	L.Ambient = Color3.fromRGB(110, 80, 150)
+	L.OutdoorAmbient = Color3.fromRGB(140, 110, 180)
+	L.ClockTime = 20
+	L.Brightness = 1.5
+	if not L:FindFirstChild("SparkBloom") then
+		local bloom = Instance.new("BloomEffect")
+		bloom.Name = "SparkBloom"
+		bloom.Intensity = 0.6
+		bloom.Size = 30
+		bloom.Threshold = 0.9
+		bloom.Parent = L
+	end
+	return f
+end
+
+function LobbyService.toLobby(player)
+	player:LoadCharacter()
+	local char = player.Character
+	if char then
+		local hrp = char:WaitForChild("HumanoidRootPart", 5)
+		if hrp then hrp.CFrame = CFrame.new(LOBBY + Vector3.new(math.random(-8, 8), 4, 30 + math.random(-4, 4))) end
+	end
+	LobbyService.refreshPet(player)
+end
+
+---------------------------------------------------------------- lobby pets
+local lobbyPets = {} -- [player] = {model, root, uid}
+
+function LobbyService.refreshPet(player)
+	local cur = lobbyPets[player]
+	if cur then cur.model:Destroy() lobbyPets[player] = nil end
+	if RunManager.byPlayer[player] then return end
+	local d = DataService.get(player)
+	local pet = d and d.petEquipped and d.pets[d.petEquipped]
+	if not pet then return end
+	local spec = Pets.Tiers[pet.tier]
+	local folder = workspace:FindFirstChild("LobbyPets") or Instance.new("Folder")
+	folder.Name = "LobbyPets"
+	folder.Parent = workspace
+	local model, root = PetBuilder.build(spec, folder)
+	Build.billboard(root, spec.name .. " Lv." .. pet.level, Color3.fromRGB(255, 220, 250), 3.4, UDim2.fromOffset(140, 24))
+	lobbyPets[player] = { model = model, root = root, t = math.random() * 6 }
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	local now = os.clock()
+	for player, lp in pairs(lobbyPets) do
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp and lp.root.Parent then
+			lp.t += dt
+			local behind = hrp.CFrame * CFrame.new(3, -1.6 + math.abs(math.sin(now * 5)) * 0.5, 4)
+			local np = lp.root.Position:Lerp(behind.Position, math.min(1, dt * 5))
+			lp.root.CFrame = CFrame.lookAt(np, Vector3.new(hrp.Position.X, np.Y, hrp.Position.Z))
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	local lp = lobbyPets[player]
+	if lp then lp.model:Destroy() end
+	lobbyPets[player] = nil
+end)
+
+---------------------------------------------------------------- rooms
+local function roomInfo(room, viewer)
+	local names = {}
+	for _, p in ipairs(room.members) do table.insert(names, p.DisplayName) end
+	return { id = room.id, mode = room.mode, host = room.host.DisplayName, hostId = room.host.UserId, members = names, max = Meta.Modes[room.mode].maxPlayers, map = room.map, countdown = room.countdownAt and math.max(0, math.ceil(room.countdownAt - os.clock())) or nil, mine = viewer and LobbyService.roomOf[viewer] == room }
+end
+
+function LobbyService.pushRooms()
+	if not LobbyService.push then return end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if not RunManager.byPlayer[p] then
+			local list = {}
+			for _, room in pairs(LobbyService.rooms) do
+				local visible = room.mode == "Public" or room.host == p or LobbyService.roomOf[p] == room
+				if room.mode == "Friends" and not visible then
+					local ok, isFriend = pcall(function() return p:IsFriendsWith(room.host.UserId) end)
+					visible = (ok and isFriend) or RunService:IsStudio()
+				end
+				if visible then table.insert(list, roomInfo(room, p)) end
+			end
+			LobbyService.push(p, "Rooms", list)
+		end
+	end
+end
+
+local function removeFromRoom(player)
+	local room = LobbyService.roomOf[player]
+	if not room then return end
+	LobbyService.roomOf[player] = nil
+	local i = table.find(room.members, player)
+	if i then table.remove(room.members, i) end
+	if #room.members == 0 then
+		LobbyService.rooms[room.id] = nil
+	elseif room.host == player then
+		room.host = room.members[1]
+	end
+end
+
+local function startRoom(room)
+	if room.started then return end
+	room.started = true
+	LobbyService.rooms[room.id] = nil
+	for _, p in ipairs(room.members) do
+		LobbyService.roomOf[p] = nil
+		local lp = lobbyPets[p]
+		if lp then lp.model:Destroy() lobbyPets[p] = nil end
+	end
+	RunManager.start(room.members, room.mode, room.map)
+	LobbyService.pushRooms()
+end
+
+local function newRoom(player, mode)
+	nextRoom += 1
+	local d = DataService.get(player)
+	local room = { id = nextRoom, mode = mode, host = player, members = { player }, map = d and d.mapSelected or "Stage" }
+	LobbyService.rooms[room.id] = room
+	LobbyService.roomOf[player] = room
+	if mode == "Public" then room.countdownAt = os.clock() + 15 end
+	return room
+end
+
+function LobbyService.action(player, action, arg)
+	if RunManager.byPlayer[player] then return false, "อยู่ในรอบเล่นแล้ว" end
+	if action == "play" then
+		local mode = arg
+		if not Meta.Modes[mode] then return false end
+		removeFromRoom(player)
+		if mode == "Solo" then
+			local room = newRoom(player, "Solo")
+			startRoom(room)
+			return true
+		elseif mode == "Friends" then
+			newRoom(player, "Friends")
+		elseif mode == "Public" then
+			local joined = false
+			for _, room in pairs(LobbyService.rooms) do
+				if room.mode == "Public" and not room.started and #room.members < Meta.Modes.Public.maxPlayers then
+					table.insert(room.members, player)
+					LobbyService.roomOf[player] = room
+					joined = true
+					if #room.members >= Meta.Modes.Public.maxPlayers then startRoom(room) end
+					break
+				end
+			end
+			if not joined then newRoom(player, "Public") end
+		end
+		LobbyService.pushRooms()
+		return true
+	elseif action == "join" then
+		local room = LobbyService.rooms[tonumber(arg) or 0]
+		if not room or room.started then return false, "ห้องนี้ไม่มีแล้ว" end
+		if #room.members >= Meta.Modes[room.mode].maxPlayers then return false, "ห้องเต็ม" end
+		removeFromRoom(player)
+		table.insert(room.members, player)
+		LobbyService.roomOf[player] = room
+		LobbyService.pushRooms()
+		return true
+	elseif action == "leave" then
+		removeFromRoom(player)
+		LobbyService.pushRooms()
+		return true
+	elseif action == "start" then
+		local room = LobbyService.roomOf[player]
+		if not room or room.host ~= player then return false, "เฉพาะหัวห้องกดเริ่มได้" end
+		startRoom(room)
+		return true
+	end
+	return false
+end
+
+-- public rooms auto-start on countdown
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local changed = false
+		for _, room in pairs(LobbyService.rooms) do
+			if room.countdownAt and os.clock() >= room.countdownAt then
+				startRoom(room)
+				changed = true
+			elseif room.countdownAt then
+				changed = true
+			end
+		end
+		if changed then LobbyService.pushRooms() end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	removeFromRoom(player)
+	RunManager.leave(player)
+	LobbyService.pushRooms()
+end)
+
+RunManager.onRunEnded.Event:Connect(function(player)
+	if player.Parent then
+		task.delay(4, function()
+			if player.Parent and not RunManager.byPlayer[player] then
+				LobbyService.toLobby(player)
+				if LobbyService.push then LobbyService.push(player, "Run", { state = "Lobby" }) end
+				LobbyService.pushRooms()
+			end
+		end)
+	end
+end)
+
+return LobbyService
