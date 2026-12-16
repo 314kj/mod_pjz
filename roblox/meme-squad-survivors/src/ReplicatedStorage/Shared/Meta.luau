@@ -107,12 +107,29 @@ Meta.Products = {
 	Revive = { id = 0, kind = "product", name = "ฟื้นทั้งทีม", robux = 25, grant = { revive = true } },
 	VIP = { id = 0, kind = "pass", name = "VIP (+25% เหรียญ, AFK ตั้งแต่ wave 20)", robux = 199 },
 	ProfileSlots = { id = 0, kind = "pass", name = "โปรไฟล์ 5 ช่อง", robux = 99 },
+	SeedPack = { id = 0, kind = "product", name = "เมล็ด +60 (รอบนี้)", robux = 15, grant = { seeds = 60 } },
 }
 for _, m in ipairs(Meta.Maps) do
 	if m.product then
 		Meta.Products[m.product] = { id = 0, kind = "product", name = "ปลดแมพ " .. m.name, robux = math.max(49, math.floor(m.price / 60)), grant = { map = m.id } }
 	end
 end
+
+-- monthly subscription (Roblox Experience Subscription). Create it in Creator Dashboard > Monetization >
+-- Subscriptions and paste its id (starts with "EXP-"). While empty, Studio grants it for testing.
+Meta.Subscription = {
+	id = "",
+	name = "Spark Pass รายเดือน",
+	priceText = "ประมาณ R$ 450 / เดือน (ตั้งราคาจริงใน Creator Dashboard)",
+	perks = {
+		{ icon = "💰", text = "เหรียญจากทุกรอบ +50%" },
+		{ icon = "🎁", text = "รางวัลล็อกอินรายวัน x2" },
+		{ icon = "🏠", text = "ช่องคอกสัตว์เลี้ยง +2" },
+		{ icon = "🤖", text = "AFK ได้ตั้งแต่ wave 15" },
+		{ icon = "🥚", text = "ไข่ดาวฟรีทุกเดือน" },
+		{ icon = "🌈", text = "กรอบการ์ด + ป้ายชื่อสีรุ้งพิเศษ" },
+	},
+}
 
 -- rare pack items are at least this tier
 Meta.RARE_PACK_MIN_TIER = 3

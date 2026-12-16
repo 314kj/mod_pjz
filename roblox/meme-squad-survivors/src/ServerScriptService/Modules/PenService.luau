@@ -51,10 +51,15 @@ function PenService.accrue(player)
 	return ups, xp, dt
 end
 
+PenService.isSub = function() return false end
+local function slotsOf(player, p)
+	return p.slots + (PenService.isSub(player) and 2 or 0)
+end
+
 function PenService.info(player)
 	local d = DataService.get(player)
 	local p = pen(d)
-	return { slots = p.slots, max = PenService.MAX_SLOTS, pets = p.pets, nextPrice = PenService.SLOT_PRICES[p.slots + 1], xpPerMin = PenService.XP_PER_MIN }
+	return { slots = slotsOf(player, p), max = PenService.MAX_SLOTS, pets = p.pets, nextPrice = PenService.SLOT_PRICES[p.slots + 1], xpPerMin = PenService.XP_PER_MIN }
 end
 
 ---------------------------------------------------------------- the pen in the world
@@ -153,8 +158,40 @@ function PenService.buildWorld(parent)
 		local bowl = Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(6 + i * 2.6, 0.5, 8)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(80, 200, 255), Parent = folder })
 		Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.8, 1.8), CFrame = CFrame.new(c + Vector3.new(6 + i * 2.6, 0.85, 8)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 210, 120), Parent = folder })
 	end
-	local sign = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 9, 0), Transparency = 1, Parent = folder })
-	Build.billboard(sign, "🏠 คอกสัตว์เลี้ยง · ใส่สัตว์ไว้ อัปเลเวลเองแม้ออฟไลน์!", Color3.fromRGB(255, 230, 250), 0, UDim2.fromOffset(360, 40))
+	local sign = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 12, 0), Transparency = 1, Parent = folder })
+	Build.billboard(sign, "🏥 โรงพยาบาลอนุบาลสัตว์ · ฝากผสมพันธุ์ / อัปดาว / เลี้ยงอัปเลเวล", Color3.fromRGB(255, 230, 250), 0, UDim2.fromOffset(420, 40))
+	-- the nursery building: white clinic with a pink heart-cross, glass incubator dome and a reception desk
+	local bpos = c + Vector3.new(8, 0, -10)
+	Build.part({ Size = Vector3.new(14, 9, 8), Position = bpos + Vector3.new(0, 4.5, 0), Color = Color3.fromRGB(245, 235, 250), Parent = folder }).CanCollide = true
+	Build.part({ Size = Vector3.new(15, 1, 9), Position = bpos + Vector3.new(0, 9.5, 0), Color = Color3.fromRGB(255, 140, 200), Parent = folder })
+	local crossA = Build.part({ Size = Vector3.new(3.4, 1, 0.3), Position = bpos + Vector3.new(0, 7.2, 4.1), Color = Color3.fromRGB(255, 70, 130), Material = Enum.Material.Neon, Parent = folder })
+	Build.part({ Size = Vector3.new(1, 3.4, 0.3), Position = bpos + Vector3.new(0, 7.2, 4.1), Color = Color3.fromRGB(255, 70, 130), Material = Enum.Material.Neon, Parent = folder })
+	Build.light(crossA, Color3.fromRGB(255, 120, 180), 14, 0.8)
+	local desk = Build.part({ Size = Vector3.new(6, 2.4, 2), Position = bpos + Vector3.new(0, 1.2, 5.6), Color = Color3.fromRGB(180, 120, 230), Parent = folder })
+	desk.CanCollide = true
+	local dome = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(5, 5, 5), Position = bpos + Vector3.new(-9, 2.6, 2), Color = Color3.fromRGB(190, 230, 255), Material = Enum.Material.Glass, Transparency = 0.45, Parent = folder })
+	Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 5.6, 5.6), CFrame = CFrame.new(bpos + Vector3.new(-9, 0.5, 2)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 160, 210), Parent = folder })
+	local egg = Build.part({ Size = Vector3.new(1.8, 2.4, 1.8), Position = bpos + Vector3.new(-9, 2.3, 2), Color = Color3.fromRGB(255, 245, 220), Parent = folder })
+	local em = Instance.new("SpecialMesh") em.MeshType = Enum.MeshType.Sphere em.Parent = egg
+	Build.sparkles(dome, Color3.fromRGB(255, 220, 240))
+	task.spawn(function()
+		local t0 = os.clock()
+		while egg.Parent do
+			local k = os.clock() - t0
+			egg.CFrame = CFrame.new(bpos + Vector3.new(-9, 2.3, 2)) * CFrame.Angles(0, 0, math.sin(k * 6) * 0.15 * (math.sin(k * 0.7) > 0.6 and 1 or 0.2))
+			task.wait(1 / 20)
+		end
+	end)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "เปิดโรงพยาบาลอนุบาล 🏥"
+	prompt.ObjectText = "เคาน์เตอร์"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = desk
+	prompt.Triggered:Connect(function(who)
+		if PenService.open then PenService.open(who) end
+	end)
 	local glow = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 12, 0), Transparency = 1, Parent = folder })
 	Build.light(glow, Color3.fromRGB(255, 220, 240), 30, 0.5)
 end
@@ -186,6 +223,95 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
+---------------------------------------------------------------- nursery: breeding + star-up
+local function nursery(d)
+	d.nursery = d.nursery or {}
+	return d.nursery
+end
+
+function PenService.nurseryInfo(player)
+	local d = DataService.get(player)
+	local n = nursery(d)
+	local left = n.start and math.max(0, n.start + n.dur - os.time()) or nil
+	return { a = n.a, b = n.b, start = n.start, dur = n.dur, left = left, rushPrice = left and math.max(100, math.ceil(left / 60) * 40) or nil }
+end
+
+local function rollBaby(pa, pb)
+	local lo, hi = math.min(pa.tier, pb.tier), math.max(pa.tier, pb.tier)
+	local tier = math.random(lo, hi)
+	if math.random() < 0.06 then tier = math.min(Pets.COUNT, hi + 1) end -- lucky mutation
+	local sa, sb = pa.stars or 0, pb.stars or 0
+	local stars = 0
+	if sa > 0 and sb > 0 and math.random() < 0.5 then stars = math.min(sa, sb) end
+	local level = math.random(1, math.max(1, math.floor((pa.level + pb.level) / 6)))
+	return tier, stars, level
+end
+
+function PenService.nurseryAction(player, action, arg)
+	local d = DataService.get(player)
+	if not d then return false end
+	local n = nursery(d)
+	if action == "breed" then
+		if n.start then return false, "มีไข่กำลังฟักอยู่แล้ว" end
+		local a, b = arg and arg.a, arg and arg.b
+		local pa, pb = d.pets[a or ""], d.pets[b or ""]
+		if not (pa and pb) or a == b then return false, "เลือกพ่อแม่ 2 ตัว" end
+		if d.petEquipped == a or d.petEquipped == b then return false, "ตัวที่ใส่อยู่ฝากไม่ได้ เปลี่ยนตัวก่อน" end
+		if pa.level < 10 or pb.level < 10 then return false, "พ่อแม่ต้องเลเวล 10 ขึ้นไป" end
+		-- parents move into the nursery until the egg hatches
+		local pen = d.pen and d.pen.pets or {}
+		for _, uid in ipairs({ a, b }) do
+			local i = table.find(pen, uid)
+			if i then table.remove(pen, i) end
+		end
+		n.a, n.b = a, b
+		n.parents = { [a] = pa, [b] = pb }
+		d.pets[a], d.pets[b] = nil, nil
+		n.start = os.time()
+		n.dur = Pets.breedTime(pa.tier, pb.tier)
+		PenService.refreshWorld(player)
+		return true, "ฝากพ่อแม่แล้ว ไข่จะฟักใน " .. math.ceil(n.dur / 60) .. " นาที"
+	elseif action == "rush" then
+		local info = PenService.nurseryInfo(player)
+		if not info.left or info.left <= 0 then return false end
+		if d.coins < info.rushPrice then return false, "เหรียญไม่พอ (" .. info.rushPrice .. ")" end
+		d.coins -= info.rushPrice
+		n.dur = os.time() - n.start
+		return true, "เร่งฟักแล้ว!"
+	elseif action == "hatch" then
+		if not n.start then return false end
+		if os.time() < n.start + n.dur then return false, "ยังไม่ถึงเวลาฟัก" end
+		local pa, pb = n.parents[n.a], n.parents[n.b]
+		local tier, stars, level = rollBaby(pa, pb)
+		-- parents come back home
+		d.pets[n.a], d.pets[n.b] = pa, pb
+		local uid = DataService.newPet(d, tier)
+		d.pets[uid].stars = stars
+		d.pets[uid].level = level
+		d.nursery = {}
+		return true, "ลูกเกิดแล้ว! " .. Pets.Tiers[tier].name .. (stars > 0 and (" " .. string.rep("★", stars)) or ""), { tier = tier, stars = stars, level = level, uid = uid }
+	elseif action == "starUp" then
+		local pet = d.pets[arg or ""]
+		if not pet then return false end
+		local stars = pet.stars or 0
+		if stars >= Pets.MAX_STARS then return false, "ดาวเต็มแล้ว" end
+		if pet.level < Pets.MAX_LEVEL then return false, "ต้องเลเวล " .. Pets.MAX_LEVEL .. " ก่อน" end
+		local partner
+		for uid, o in pairs(d.pets) do
+			if uid ~= arg and o.tier == pet.tier and (o.stars or 0) == stars and o.level >= Pets.MAX_LEVEL and uid ~= d.petEquipped then partner = uid break end
+		end
+		if not partner then return false, "ต้องมี " .. Pets.Tiers[pet.tier].name .. " " .. stars .. "★ เลเวลเต็มอีก 1 ตัว" end
+		d.pets[partner] = nil
+		if d.pen then local i = table.find(d.pen.pets, partner) if i then table.remove(d.pen.pets, i) end end
+		pet.stars = stars + 1
+		pet.level = 1
+		pet.xp = 0
+		PenService.refreshWorld(player)
+		return true, Pets.Tiers[pet.tier].name .. " ขึ้นเป็น " .. string.rep("★", pet.stars) .. "!", { tier = pet.tier, stars = pet.stars }
+	end
+	return false
+end
+
 ---------------------------------------------------------------- actions
 function PenService.action(player, action, arg)
 	local d = DataService.get(player)
@@ -195,7 +321,7 @@ function PenService.action(player, action, arg)
 	if action == "add" then
 		if not d.pets[arg] then return false end
 		if table.find(p.pets, arg) then return false, "อยู่ในคอกแล้ว" end
-		if #p.pets >= p.slots then return false, "คอกเต็ม (" .. p.slots .. " ช่อง)" end
+		if #p.pets >= slotsOf(player, p) then return false, "คอกเต็ม (" .. slotsOf(player, p) .. " ช่อง)" end
 		if d.petEquipped == arg then return false, "ตัวที่ใส่อยู่วางในคอกไม่ได้ เปลี่ยนตัวก่อน" end
 		table.insert(p.pets, arg)
 		PenService.refreshWorld(player)

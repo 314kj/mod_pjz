@@ -42,6 +42,41 @@ end
 
 RunManager.isVIP = function(player) return Monetization.ownsPass(player, "VIP") end
 
+---------------------------------------------------------------- monthly subscription (Spark Pass)
+local subCache = {}
+function Monetization.isSubscriber(player)
+	if subCache[player] ~= nil then return subCache[player] end
+	local id = Meta.Subscription.id
+	if id == "" then return false end
+	local ok, status = pcall(function() return MarketplaceService:GetUserSubscriptionStatusAsync(player, id) end)
+	subCache[player] = ok and status and status.IsSubscribed or false
+	return subCache[player]
+end
+RunManager.isSub = function(player) return Monetization.isSubscriber(player) end
+
+function Monetization.buySubscription(player)
+	local id = Meta.Subscription.id
+	if id == "" then
+		if RunService:IsStudio() then
+			subCache[player] = true
+			if Monetization.onGranted then Monetization.onGranted(player, "[ทดสอบ Studio] สมัคร Spark Pass แล้ว 🌈") end
+			return true
+		end
+		return false, "ยังไม่เปิดสมัคร"
+	end
+	pcall(function() MarketplaceService:PromptSubscriptionPurchase(player, id) end)
+	return true
+end
+
+pcall(function()
+	Players.UserSubscriptionStatusChanged:Connect(function(player, subId)
+		if subId == Meta.Subscription.id then
+			subCache[player] = nil
+			if Monetization.onGranted then Monetization.onGranted(player, "ขอบคุณที่สมัคร Spark Pass! 🌈") end
+		end
+	end)
+end)
+
 local function grant(player, key)
 	local p = Meta.Products[key]
 	local d = DataService.get(player)
@@ -53,6 +88,14 @@ local function grant(player, key)
 		text = "แพ็กไอเท็มแรร์ x" .. g.rareItems .. " จะสุ่มให้ตอนเริ่มรอบถัดไป!"
 	end
 	if g.coins then d.coins += g.coins end
+	if g.seeds then
+		if not RunManager.addSeeds(player, g.seeds) then
+			d.coins += 300 -- bought outside a run: refund as coins
+			text = "ไม่ได้อยู่ในรอบเล่น เลยได้ 300 เหรียญแทน"
+		else
+			text = "ได้เมล็ด +" .. g.seeds .. " แล้ว!"
+		end
+	end
 	if g.map then d.maps[g.map] = true end
 	if g.egg then
 		local ok, msg = PetService.hatch(player, g.egg)
@@ -129,6 +172,7 @@ function Monetization.buy(player, key)
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	subCache[player] = nil
 	passCache[player] = nil
 	policyCache[player] = nil
 end)

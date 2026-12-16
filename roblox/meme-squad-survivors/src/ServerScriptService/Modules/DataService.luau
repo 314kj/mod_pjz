@@ -169,6 +169,9 @@ function DataService.claimMail(player)
 		if mail.kind == "pet" then
 			local uid = newPet(d, mail.tier)
 			d.pets[uid].level = mail.level or 1
+		elseif mail.kind == "invite" then
+			d.invites = d.invites or { count = 0, claimed = {} }
+			d.invites.count += 1
 		elseif mail.kind == "coins" then
 			d.coins += mail.amount
 			if mail.listing then d.listings[mail.listing] = nil end

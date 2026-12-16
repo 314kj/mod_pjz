@@ -92,9 +92,15 @@ for i, s in ipairs(Pets.Skills) do
 	if P[i] then P[i].skill = s end
 end
 
--- power grows with tier (exponential-ish) and level
-function Pets.power(tier, level)
-	return (4 + tier * 2.2) * (1.12 ^ (tier - 1)) ^ 0.6 * (1 + (level - 1) * 0.04)
+Pets.MAX_STARS = 5
+-- power grows with tier (exponential-ish), level, and stars (+50% per star)
+function Pets.power(tier, level, stars)
+	return (4 + tier * 2.2) * (1.12 ^ (tier - 1)) ^ 0.6 * (1 + (level - 1) * 0.04) * (1 + 0.5 * (stars or 0))
+end
+
+-- breeding: how long an egg takes in the nursery (seconds)
+function Pets.breedTime(tierA, tierB)
+	return math.floor(math.min(7200, 600 * (1 + (tierA + tierB) / 20)))
 end
 
 function Pets.xpForLevel(level)

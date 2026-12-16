@@ -43,10 +43,11 @@ local function profileSnapshot(player)
 	end
 	local pets = {}
 	for uid, pet in pairs(d.pets) do
-		table.insert(pets, { uid = uid, tier = pet.tier, level = pet.level, xp = pet.xp, feedCost = PetService.feedCost(pet) })
+		table.insert(pets, { uid = uid, tier = pet.tier, level = pet.level, xp = pet.xp, stars = pet.stars or 0, feedCost = PetService.feedCost(pet) })
 	end
 	table.sort(pets, function(a, b)
 		if a.tier ~= b.tier then return a.tier > b.tier end
+		if a.stars ~= b.stars then return a.stars > b.stars end
 		return a.level > b.level
 	end)
 	local listings = {}
@@ -60,6 +61,9 @@ local function profileSnapshot(player)
 		online = DataService.online and not DataService.noSave[player],
 		difficultySelected = d.difficultySelected or 1,
 		pen = PenService.info(player),
+		sub = Monetization.isSubscriber(player),
+		subMonthClaimed = (DataService.get(player).subEgg == os.date("!%Y-%m")),
+		nursery = PenService.nurseryInfo(player),
 		maxDiff = d.stats.maxDiff or 0,
 	}
 end
@@ -98,6 +102,22 @@ local function dailyInfo(d)
 	local rewards = {}
 	for _, r in ipairs(DAILY) do table.insert(rewards, { icon = r.icon, label = r.label }) end
 	return { streak = streak, day = ((streak - 1) % 7) + 1, claimed = claimed, rewards = rewards }
+end
+
+---------------------------------------------------------------- invite-a-friend rewards
+local INVITE_REWARDS = {
+	{ need = 1, label = "1,000 เหรียญ", icon = "💰", coins = 1000 },
+	{ need = 3, label = "ไข่แวววาว", icon = "🌟", egg = "Shiny" },
+	{ need = 5, label = "ไอเท็มแรร์ x5 รอบหน้า", icon = "🎁", rare = 5 },
+	{ need = 10, label = "ไข่ดาว + 10,000 เหรียญ", icon = "🥚", egg = "Star", coins = 10000 },
+}
+local function inviteInfo(d)
+	d.invites = d.invites or { count = 0, claimed = {} }
+	local list = {}
+	for i, r in ipairs(INVITE_REWARDS) do
+		table.insert(list, { need = r.need, label = r.label, icon = r.icon, claimed = d.invites.claimed[tostring(i)] == true })
+	end
+	return { count = d.invites.count, rewards = list }
 end
 
 ---------------------------------------------------------------- requests
@@ -210,9 +230,12 @@ handlers.daily = function(player)
 	local info = dailyInfo(d)
 	if info.claimed then return false, "รับไปแล้ววันนี้ พรุ่งนี้มาใหม่นะ" end
 	local r = DAILY[info.day]
-	if r.coins then d.coins += r.coins end
-	if r.rare then d.pendingRareItems += r.rare end
-	if r.egg then PetService.hatch(player, r.egg .. "Free") end
+	local times = Monetization.isSubscriber(player) and 2 or 1
+	for _ = 1, times do
+		if r.coins then d.coins += r.coins end
+		if r.rare then d.pendingRareItems += r.rare end
+		if r.egg then PetService.hatch(player, r.egg .. "Free") end
+	end
 	d.daily = { last = today(), streak = info.streak }
 	return true, "รับ " .. r.label .. " แล้ว! (ต่อเนื่อง " .. info.streak .. " วัน)"
 end
@@ -229,6 +252,55 @@ end
 handlers.pen = function(player, arg)
 	local ok, msg = PenService.action(player, arg.action, arg.value)
 	return ok, msg
+end
+
+handlers.inviteInfo = function(player)
+	return true, nil, inviteInfo(DataService.get(player))
+end
+
+handlers.inviteClaim = function(player, i)
+	local d = DataService.get(player)
+	local info = inviteInfo(d)
+	i = tonumber(i)
+	local r = INVITE_REWARDS[i or 0]
+	if not r then return false end
+	if info.count < r.need then return false, "ชวนเพื่อนให้ครบ " .. r.need .. " คนก่อน" end
+	if d.invites.claimed[tostring(i)] then return false, "รับไปแล้ว" end
+	d.invites.claimed[tostring(i)] = true
+	if r.coins then d.coins += r.coins end
+	if r.rare then d.pendingRareItems += r.rare end
+	if r.egg then PetService.hatch(player, r.egg .. "Free") end
+	return true, "รับ " .. r.label .. " แล้ว! ขอบคุณที่ชวนเพื่อน 💖"
+end
+
+handlers.nursery = function(player, arg)
+	return PenService.nurseryAction(player, arg.action, arg.value)
+end
+
+handlers.subscribe = function(player)
+	return Monetization.buySubscription(player)
+end
+
+handlers.subEgg = function(player)
+	local d = DataService.get(player)
+	if not Monetization.isSubscriber(player) then return false, "สำหรับสมาชิก Spark Pass" end
+	local month = os.date("!%Y-%m")
+	if d.subEgg == month then return false, "รับไข่ดาวของเดือนนี้ไปแล้ว" end
+	d.subEgg = month
+	local ok, msg, res = PetService.hatch(player, "StarFree")
+	return ok, msg, res
+end
+
+-- Studio-only test helper: max out every pet so stars/breeding can be tested quickly
+handlers.debugPets = function(player)
+	if not game:GetService("RunService"):IsStudio() then return false end
+	local d = DataService.get(player)
+	for _, pet in pairs(d.pets) do pet.level = 50 end
+	return true, "[Studio] สัตว์ทุกตัวเลเวล 50"
+end
+
+handlers.skill = function(player, slot)
+	return RunManager.castSkill(player, slot)
 end
 
 handlers.dash = function(player)
@@ -255,7 +327,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" and kind ~= "skill" and kind ~= "inviteInfo" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end
@@ -266,6 +338,8 @@ end
 LobbyService.buildLobby()
 Leaderboard.buildBoards()
 PenService.buildWorld(workspace:WaitForChild("Lobby"))
+PenService.isSub = function(player) return Monetization.isSubscriber(player) end
+PenService.open = function(player) push(player, "OpenScreen", "Nursery") end
 PenService.onChanged = function(player, text)
 	pushProfile(player)
 	if text then push(player, "Toast", { text = text, color = Color3.fromRGB(255, 180, 230) }) end
@@ -278,6 +352,10 @@ local function addTag(player, char)
 	local prof = DataService.profile(player)
 	local level = prof and prof.level or 1
 	local tt = Meta.titleFor(level)
+	if Monetization.isSubscriber(player) then
+		local rb = Meta.Titles[#Meta.Titles]
+		tt = { title = tt.title .. " 🌈", c1 = rb.c1, c2 = rb.c2 }
+	end
 	local old = head:FindFirstChild("SparkTag")
 	if old then old:Destroy() end
 	local g = Instance.new("BillboardGui")
@@ -323,6 +401,18 @@ end
 local function onJoin(player)
 	player.CharacterAdded:Connect(function(char) task.spawn(addTag, player, char) end)
 	DataService.load(player)
+	-- joined through a friend's invite? credit the inviter once
+	pcall(function()
+		local jd = player:GetJoinData()
+		local inviter = tonumber(jd and jd.LaunchData)
+		local d = DataService.get(player)
+		if inviter and inviter ~= player.UserId and d and not d.invitedBy then
+			d.invitedBy = inviter
+			d.coins += 500
+			DataService.sendMail(inviter, { kind = "invite", from = player.DisplayName })
+			task.delay(6, function() push(player, "Toast", { text = "🎉 เข้ามาตามคำชวนเพื่อน รับ 500 เหรียญ!", color = Color3.fromRGB(255, 220, 120) }) end)
+		end
+	end)
 	DataService.claimMail(player)
 	PetService.reconcileListings(player)
 	LobbyService.toLobby(player)
