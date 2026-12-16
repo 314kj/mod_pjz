@@ -101,7 +101,8 @@ public final class Hooks {
     // statistics since the last status line
     private static final long[] ran = new long[5];
     private static long deferred, skipped, droppedAtUnload, luaErrors, sentEarly, maxWaiting, maxBatches;
-    private static long ticks, ticksOver100, ticksOver1000, longestTickNs, longestDrainNs, saveFlushNs;
+    private static long ticks, ticksOver100, ticksOver1000, longestTickNs, longestDrainNs, saveFlushNs, worldSaveNs, worldSaveMaxNs, fillNs, fillSquares;
+    private static int worldSaves;
     private static long batchesDone, delaySumNs, delayMaxNs, chunksLoaded;
     private static boolean firstStatus = true;
 
@@ -511,6 +512,20 @@ public final class Hooks {
         }
     }
 
+    /**
+     * IsoChunk.loadGridSquareIfNeeded: LoadGridsquarePerformanceWorkaround.LoadGridsquare(square).
+     * The game fills the square's containers here. Nothing is changed: only the time is added up.
+     */
+    public static void fillSquare(IsoGridSquare square) {
+        long t0 = System.nanoTime();
+        try {
+            zombie.LoadGridsquarePerformanceWorkaround.LoadGridsquare(square);
+        } finally {
+            fillNs += System.nanoTime() - t0;
+            fillSquares++;
+        }
+    }
+
     /** ServerMap.preupdate: this.QueuedSaveAll(false) (the periodic and the admin "save") */
     public static void queuedSaveAll(ServerMap map, boolean quit) {
         if (Config.runBeforeSave && !queue.isEmpty() && Thread.currentThread() == mainThread) {
@@ -522,7 +537,18 @@ public final class Hooks {
             }
             saveFlushNs += System.nanoTime() - t0;
         }
-        map.QueuedSaveAll(quit);
+        long s0 = System.nanoTime();
+        try {
+            map.QueuedSaveAll(quit);
+        } finally {
+            // the game calls this every tick and it usually has nothing to do: count only real saves
+            long took = System.nanoTime() - s0;
+            if (took >= 50_000_000L) {
+                worldSaves++;
+                worldSaveNs += took;
+                if (took > worldSaveMaxNs) worldSaveMaxNs = took;
+            }
+        }
     }
 
     /** PlayerDownloadServer.update: chunk.SaveLoadedChunk(...) for a player who asked for a loaded chunk */
@@ -642,6 +668,7 @@ public final class Hooks {
             t.append("Cookie Slicer v").append(Agent.VERSION).append(": ").append(state);
             if (enabled) t.append(" since ").append(hm.format(new java.util.Date(sinceMs))).append(" (by ").append(source).append(")");
             else t.append(" - the game's own way").append(notWorking.isEmpty() ? "" : " (" + notWorking + ")");
+            if (!enabled && !notWorking.isEmpty()) Alert.notWorking(notWorking);
             t.append("\r\n");
             if (!lastMinute.isEmpty()) t.append(lastMinute).append("\r\n");
             t.append("updated ").append(hm.format(new java.util.Date())).append("\r\n");
@@ -710,6 +737,13 @@ public final class Hooks {
         } else {
             s.append("; game's own way");
         }
+        if (fillSquares > 0) {
+            s.append("; loot filling ").append(fillNs / 1_000_000L).append(" ms in ").append(fillSquares).append(" squares");
+        }
+        if (worldSaves > 0) {
+            s.append("; world saves ").append(worldSaves).append(" took ").append(worldSaveNs / 1_000_000L)
+                .append(" ms (longest ").append(worldSaveMaxNs / 1_000_000L).append(" ms)");
+        }
         if (firstStatus) {
             firstStatus = false;
             s.append("; chunks: ").append(State.of(Patcher.CHUNK))
@@ -729,7 +763,8 @@ public final class Hooks {
         deferred = skipped = droppedAtUnload = luaErrors = sentEarly = 0;
         maxWaiting = waiting;
         maxBatches = byChunk.size();
-        ticks = ticksOver100 = ticksOver1000 = longestTickNs = longestDrainNs = saveFlushNs = 0;
+        ticks = ticksOver100 = ticksOver1000 = longestTickNs = longestDrainNs = saveFlushNs = worldSaveNs = worldSaveMaxNs = fillNs = fillSquares = 0;
+        worldSaves = 0;
         batchesDone = delaySumNs = delayMaxNs = chunksLoaded = 0;
     }
 

@@ -40,3 +40,7 @@ fast_events=true
 # v6: the same error printed in full 3 times, then one short line every 100 (count restarts after 10 min quiet);
 # the game's own error counter still counts all; false = print every one
 quiet_repeated_errors=true
+# optional: a Discord webhook address; it gets one short message when Cookie Slicer cannot work
+# (game updated, or it turned itself off after an error). Empty = nothing is sent.
+# Keep the real address only in CookieSlicer.properties on the server (never share that file).
+alert_webhook=

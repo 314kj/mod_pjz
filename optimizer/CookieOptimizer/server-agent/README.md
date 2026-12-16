@@ -147,3 +147,14 @@ sh test/run.sh     # เทสพฤติกรรมกับโลกปล�
 เทสกับ jar จริง 42.22.2 บน Java 25 (10 พ.ย.): `check` เจอครบ 10 จุด, คลาสที่แก้ผ่าน verifier ของ JVM 25 ทั้ง 5 คลาส
 (และ patch ที่ตั้งใจให้ผิดโดน verifier จับได้ = การเช็คนี้เชื่อได้), เทสพฤติกรรมผ่านหมด: งาน Lua 1.75 วิ จาก 6 cell
 → กระจาย 29 tick ไม่มี tick เกิน 60 ms
+
+## Alert, save time, loot time (16 Dec)
+
+- `alert_webhook=` in `CookieSlicer.properties` (optional, a Discord webhook address): one short message when the agent
+  cannot work (game updated / turned itself off after an error). Sent from its own thread; the address is never logged.
+  CookieWatch 1.2.0 also tells admins in game (reads `CookieSlicer_status.txt` once a minute).
+- Status line: `world saves N took M ms` (only saves of 50 ms or more) and `loot filling M ms in N squares`
+  (the game filling containers while a chunk is added). Both are measured only; nothing about saves or loot is changed.
+  When the loot call is not where it is expected, the chunk class is patched without the measuring.
+- Tests: AlertTest (address check, message body, one POST, dead address). `check` on the 42.23.0 jar: all calls found.
+  Real-class tests (Java 25) not run.

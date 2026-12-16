@@ -7,11 +7,12 @@ set -e
 cd "$(dirname "$0")/.."
 sh build.sh >/dev/null   # (build.sh starts from an empty build folder)
 mkdir -p build/test
-javac --release 21 -d build/test $(find test/stubs -name '*.java') $(find src -name '*.java') test/cookie/slicer/SlicerTest.java test/cookie/slicer/EntityTest.java test/cookie/slicer/V6Test.java
+javac --release 21 -d build/test $(find test/stubs -name '*.java') $(find src -name '*.java') test/cookie/slicer/SlicerTest.java test/cookie/slicer/EntityTest.java test/cookie/slicer/V6Test.java test/cookie/slicer/AlertTest.java
 java -cp build/test cookie.slicer.SlicerTest
 java -cp build/test cookie.slicer.SlicerTest wrongrev
 java -cp build/test cookie.slicer.EntityTest stubs
 java -cp build/test cookie.slicer.V6Test
+java -cp build/test cookie.slicer.AlertTest
 if [ -n "$JAVA25" ] && [ -n "$PZ_JAR" ] && [ -n "$PZ_COMPILE_JAR" ]; then
   # the game jar is signed: patched classes cannot sit next to signed ones, so use an unsigned copy
   rm -rf build/real && mkdir -p build/real/arr build/real/drive build/real/run build/real/patched

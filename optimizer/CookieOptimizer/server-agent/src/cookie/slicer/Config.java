@@ -55,6 +55,8 @@ final class Config {
     static boolean fastEvents;
     /** v6: the same error printed in full 3 times, then a line every 100 (quiet_repeated_errors=false = print all). */
     static boolean quietErrors;
+    /** Discord webhook address that gets one message when the agent cannot work (empty = none). */
+    static String alertWebhook;
 
     static File dir;
     private static long stamp = Long.MIN_VALUE;
@@ -81,6 +83,7 @@ final class Config {
         fastEntities = true;
         fastEvents = true;
         quietErrors = true;
+        alertWebhook = "";
     }
 
     private static File file() {
@@ -149,6 +152,7 @@ final class Config {
         fastEntities = !"false".equalsIgnoreCase(p.getProperty("fast_entity_remove", "true").trim());
         fastEvents = !"false".equalsIgnoreCase(p.getProperty("fast_events", "true").trim());
         quietErrors = !"false".equalsIgnoreCase(p.getProperty("quiet_repeated_errors", "true").trim());
+        alertWebhook = p.getProperty("alert_webhook", "").trim();
     }
 
     /** name inside base, or name itself when it is a full path; null when there is nothing to use. */
