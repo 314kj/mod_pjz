@@ -81,7 +81,7 @@ local coinText = label(stats, { Size = UDim2.new(0.5, -10, 0, 24), Position = UD
 local weaponText = label(stats, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 86), Text = "", TextScaled = true, TextWrapped = true, TextColor3 = Color3.fromRGB(200, 200, 255) })
 
 ---------------------------------------------------------------- toast
-local toast = label(gui, { Size = UDim2.fromOffset(600, 44), Position = UDim2.new(0.5, -300, 0.3, 0), Text = "", TextTransparency = 1, TextStrokeTransparency = 1, TextColor3 = PINK })
+local toast = label(gui, { Size = UDim2.fromOffset(600, 44), Position = UDim2.new(0.5, -300, 0.82, 0), Text = "", TextTransparency = 1, TextStrokeTransparency = 1, TextColor3 = PINK })
 local toastId = 0
 local function showToast(text)
 	toastId += 1
@@ -159,13 +159,13 @@ local function renderOffer(offer, rerollCost)
 		label(card, { Size = UDim2.new(1, -10, 0, 18), Position = UDim2.fromOffset(5, 6), Text = item.kind == "weapon" and "อาวุธ" or "อัปเกรด", TextColor3 = item.kind == "weapon" and PINK or CYAN })
 		label(card, { Size = UDim2.new(1, -10, 0, 44), Position = UDim2.fromOffset(5, 26), Text = item.name, TextWrapped = true })
 		label(card, { Size = UDim2.new(1, -10, 0, 50), Position = UDim2.fromOffset(5, 74), Text = item.desc, TextWrapped = true, TextColor3 = Color3.fromRGB(210, 210, 210) })
-		local buy = button(card, item.sold and "ขายแล้ว" or ("🪙 " .. item.price), item.sold and Color3.fromRGB(70, 70, 70) or Color3.fromRGB(200, 150, 0), UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48))
+		local buy = button(card, item.sold and "ขายแล้ว" or ("$" .. item.price), item.sold and Color3.fromRGB(70, 70, 70) or Color3.fromRGB(200, 150, 0), UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48))
 		buy.Active = not item.sold
 		buy.MouseButton1Click:Connect(function()
 			if not item.sold then act("buy", i) end
 		end)
 	end
-	rerollBtn.Text = "🎲 Reroll (🪙 " .. rerollCost .. ")"
+	rerollBtn.Text = "🎲 Reroll ($" .. rerollCost .. ")"
 	readyBtn.Text = "พร้อม! ไปต่อ ▶"
 end
 
@@ -201,7 +201,7 @@ local function refreshPlayer()
 	local need = player:GetAttribute("XPNeed") or 1
 	xpBar.Size = UDim2.new(math.clamp(xp / need, 0, 1), 0, 1, 0)
 	levelText.Text = "Lv " .. (player:GetAttribute("Level") or 1)
-	coinText.Text = "🪙 " .. (player:GetAttribute("Coins") or 0)
+	coinText.Text = "$" .. (player:GetAttribute("Coins") or 0)
 	weaponText.Text = player:GetAttribute("Weapons") or ""
 end
 player.AttributeChanged:Connect(refreshPlayer)

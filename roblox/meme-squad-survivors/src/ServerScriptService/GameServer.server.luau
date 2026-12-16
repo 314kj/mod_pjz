@@ -275,7 +275,7 @@ local function spawnEnemy(kind, wave)
 	gui.Size = UDim2.fromOffset(120, 34)
 	gui.StudsOffset = Vector3.new(0, def.size / 2 + 1.5, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 80
+	gui.MaxDistance = 150
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 0.6, 0)
 	label.BackgroundTransparency = 1
@@ -507,10 +507,16 @@ local function buildOffer(player)
 	for id in pairs(Config.Upgrades) do
 		table.insert(pool, { kind = "upgrade", id = id })
 	end
+	-- slot 1 is always a weapon while there is room, so builds keep growing
+	local weaponIdx = {}
+	for i, entry in ipairs(pool) do
+		if entry.kind == "weapon" then table.insert(weaponIdx, i) end
+	end
 	local offer = {}
 	for i = 1, Config.SHOP_SLOTS do
 		if #pool == 0 then break end
-		local pick = table.remove(pool, math.random(#pool))
+		local idx = (i == 1 and #weaponIdx > 0) and weaponIdx[math.random(#weaponIdx)] or math.random(#pool)
+		local pick = table.remove(pool, idx)
 		local def = pick.kind == "weapon" and Config.Weapons[pick.id] or Config.Upgrades[pick.id]
 		local wave = GameState:GetAttribute("Wave")
 		offer[i] = {
@@ -620,7 +626,8 @@ local function runWave(wave)
 			local total = 0
 			for _, e in ipairs(pool) do total += e[2] end
 			-- more players = more enemies per tick
-			for _ = 1, math.max(1, math.floor(playerCount * 0.75 + 0.5)) do
+			local perTick = (1 + wave * 0.35) * (0.5 + playerCount * 0.5)
+			for _ = 1, math.max(1, math.floor(perTick)) do
 				local roll = math.random() * total
 				for _, e in ipairs(pool) do
 					roll -= e[2]

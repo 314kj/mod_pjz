@@ -14,7 +14,7 @@ function Config.waveDuration(wave)
 end
 
 function Config.spawnInterval(wave)
-	return math.max(1.6 - wave * 0.1, 0.35)
+	return math.max(1.3 - wave * 0.07, 0.4)
 end
 
 -- enemy stats scale with the wave
@@ -354,7 +354,7 @@ local function spawnEnemy(kind, wave)
 	gui.Size = UDim2.fromOffset(120, 34)
 	gui.StudsOffset = Vector3.new(0, def.size / 2 + 1.5, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 80
+	gui.MaxDistance = 150
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 0.6, 0)
 	label.BackgroundTransparency = 1
@@ -586,10 +586,16 @@ local function buildOffer(player)
 	for id in pairs(Config.Upgrades) do
 		table.insert(pool, { kind = "upgrade", id = id })
 	end
+	-- slot 1 is always a weapon while there is room, so builds keep growing
+	local weaponIdx = {}
+	for i, entry in ipairs(pool) do
+		if entry.kind == "weapon" then table.insert(weaponIdx, i) end
+	end
 	local offer = {}
 	for i = 1, Config.SHOP_SLOTS do
 		if #pool == 0 then break end
-		local pick = table.remove(pool, math.random(#pool))
+		local idx = (i == 1 and #weaponIdx > 0) and weaponIdx[math.random(#weaponIdx)] or math.random(#pool)
+		local pick = table.remove(pool, idx)
 		local def = pick.kind == "weapon" and Config.Weapons[pick.id] or Config.Upgrades[pick.id]
 		local wave = GameState:GetAttribute("Wave")
 		offer[i] = {
@@ -699,7 +705,8 @@ local function runWave(wave)
 			local total = 0
 			for _, e in ipairs(pool) do total += e[2] end
 			-- more players = more enemies per tick
-			for _ = 1, math.max(1, math.floor(playerCount * 0.75 + 0.5)) do
+			local perTick = (1 + wave * 0.35) * (0.5 + playerCount * 0.5)
+			for _ = 1, math.max(1, math.floor(perTick)) do
 				local roll = math.random() * total
 				for _, e in ipairs(pool) do
 					roll -= e[2]
@@ -847,7 +854,7 @@ local coinText = label(stats, { Size = UDim2.new(0.5, -10, 0, 24), Position = UD
 local weaponText = label(stats, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 86), Text = "", TextScaled = true, TextWrapped = true, TextColor3 = Color3.fromRGB(200, 200, 255) })
 
 ---------------------------------------------------------------- toast
-local toast = label(gui, { Size = UDim2.fromOffset(600, 44), Position = UDim2.new(0.5, -300, 0.3, 0), Text = "", TextTransparency = 1, TextStrokeTransparency = 1, TextColor3 = PINK })
+local toast = label(gui, { Size = UDim2.fromOffset(600, 44), Position = UDim2.new(0.5, -300, 0.82, 0), Text = "", TextTransparency = 1, TextStrokeTransparency = 1, TextColor3 = PINK })
 local toastId = 0
 local function showToast(text)
 	toastId += 1
@@ -925,13 +932,13 @@ local function renderOffer(offer, rerollCost)
 		label(card, { Size = UDim2.new(1, -10, 0, 18), Position = UDim2.fromOffset(5, 6), Text = item.kind == "weapon" and "อาวุธ" or "อัปเกรด", TextColor3 = item.kind == "weapon" and PINK or CYAN })
 		label(card, { Size = UDim2.new(1, -10, 0, 44), Position = UDim2.fromOffset(5, 26), Text = item.name, TextWrapped = true })
 		label(card, { Size = UDim2.new(1, -10, 0, 50), Position = UDim2.fromOffset(5, 74), Text = item.desc, TextWrapped = true, TextColor3 = Color3.fromRGB(210, 210, 210) })
-		local buy = button(card, item.sold and "ขายแล้ว" or ("🪙 " .. item.price), item.sold and Color3.fromRGB(70, 70, 70) or Color3.fromRGB(200, 150, 0), UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48))
+		local buy = button(card, item.sold and "ขายแล้ว" or ("$" .. item.price), item.sold and Color3.fromRGB(70, 70, 70) or Color3.fromRGB(200, 150, 0), UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48))
 		buy.Active = not item.sold
 		buy.MouseButton1Click:Connect(function()
 			if not item.sold then act("buy", i) end
 		end)
 	end
-	rerollBtn.Text = "🎲 Reroll (🪙 " .. rerollCost .. ")"
+	rerollBtn.Text = "🎲 Reroll ($" .. rerollCost .. ")"
 	readyBtn.Text = "พร้อม! ไปต่อ ▶"
 end
 
@@ -967,7 +974,7 @@ local function refreshPlayer()
 	local need = player:GetAttribute("XPNeed") or 1
 	xpBar.Size = UDim2.new(math.clamp(xp / need, 0, 1), 0, 1, 0)
 	levelText.Text = "Lv " .. (player:GetAttribute("Level") or 1)
-	coinText.Text = "🪙 " .. (player:GetAttribute("Coins") or 0)
+	coinText.Text = "$" .. (player:GetAttribute("Coins") or 0)
 	weaponText.Text = player:GetAttribute("Weapons") or ""
 end
 player.AttributeChanged:Connect(refreshPlayer)

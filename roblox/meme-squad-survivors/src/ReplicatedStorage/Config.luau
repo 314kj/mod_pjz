@@ -14,7 +14,7 @@ function Config.waveDuration(wave)
 end
 
 function Config.spawnInterval(wave)
-	return math.max(1.6 - wave * 0.1, 0.35)
+	return math.max(1.3 - wave * 0.07, 0.4)
 end
 
 -- enemy stats scale with the wave
