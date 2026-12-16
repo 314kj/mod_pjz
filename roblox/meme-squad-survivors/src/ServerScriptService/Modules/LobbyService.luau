@@ -66,7 +66,7 @@ function LobbyService.buildLobby()
 		end
 	end
 	-- big title sign
-	local sign = P({ Size = Vector3.new(60, 14, 1), CFrame = CFrame.new(LOBBY + Vector3.new(0, 22, -50)), Color = Color3.fromRGB(30, 10, 50), Parent = f })
+	local sign = P({ Size = Vector3.new(60, 14, 1), CFrame = CFrame.new(LOBBY + Vector3.new(0, 40, -52)), Color = Color3.fromRGB(30, 10, 50), Parent = f })
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Back
 	sg.LightInfluence = 0
@@ -92,6 +92,69 @@ function LobbyService.buildLobby()
 	P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 24, 24), CFrame = CFrame.new(LOBBY + Vector3.new(35, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(140, 230, 140), Parent = f })
 	local penSign = P({ Size = Vector3.new(1, 1, 1), Position = LOBBY + Vector3.new(35, 6, 0), Transparency = 1, Parent = f })
 	Build.billboard(penSign, "🐾 คอกสัตว์เลี้ยง", Color3.fromRGB(255, 220, 250), 0, UDim2.fromOffset(200, 40))
+	-- centrepiece: a giant golden King Chonkers statue on a glowing pedestal, ringed by spinning neon halos
+	local ok, err = pcall(function()
+		local HamsterBuilder = require(script.Parent.HamsterBuilder)
+		local Enemies = require(ReplicatedStorage.Shared.Enemies)
+		local king = table.clone(Enemies.Bosses[1])
+		king.name = "King Chonkers"
+		king.fur = Color3.fromRGB(255, 200, 90)
+		king.belly = Color3.fromRGB(255, 240, 200)
+		local model, root = HamsterBuilder.build(king, 4.2, f, false)
+		root.CFrame = CFrame.new(LOBBY + Vector3.new(0, 3.2, -22)) * CFrame.Angles(0, math.pi, 0)
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name ~= "Root" then d.Reflectance = 0.15 end
+		end
+		local ped = P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 26, 26), CFrame = CFrame.new(LOBBY + Vector3.new(0, 1.5, -22)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 25, 100), Material = Enum.Material.Marble, CanCollide = true, Parent = f })
+		P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 27, 27), CFrame = CFrame.new(LOBBY + Vector3.new(0, 3.1, -22)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 210, 80), Material = Enum.Material.Neon, Parent = f })
+		local spot = P({ Size = Vector3.new(1, 1, 1), Position = LOBBY + Vector3.new(0, 40, -10), Transparency = 1, Parent = f })
+		local sl = Instance.new("SpotLight")
+		sl.Face = Enum.NormalId.Bottom
+		sl.Angle = 45
+		sl.Range = 60
+		sl.Brightness = 4
+		sl.Color = Color3.fromRGB(255, 220, 160)
+		sl.Parent = spot
+		Build.sparkles(ped, Color3.fromRGB(255, 220, 120))
+		-- three tilted rings of glowing beads orbiting the statue
+		local beads, ringsDef = {}, { { r = 17, col = Color3.fromRGB(255, 70, 200), tilt = 0.35, spd = 0.5 }, { r = 20, col = Color3.fromRGB(80, 220, 255), tilt = -0.25, spd = -0.4 }, { r = 23, col = Color3.fromRGB(255, 210, 80), tilt = 0.15, spd = 0.3 } }
+		for ri, rd in ipairs(ringsDef) do
+			for k = 1, 22 do
+				local b = P({ Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, 1.1, 1.1), Position = LOBBY, Color = rd.col, Material = Enum.Material.Neon, Parent = f })
+				table.insert(beads, { part = b, ring = ri, k = k })
+			end
+		end
+		-- firework bursts above the stage
+		local fw = P({ Size = Vector3.new(1, 1, 1), Position = LOBBY + Vector3.new(0, 45, -22), Transparency = 1, Parent = f })
+		local pe = Build.sparkles(fw, Color3.fromRGB(255, 120, 220))
+		pe.Rate = 0
+		pe.Speed = NumberRange.new(25, 40)
+		pe.Lifetime = NumberRange.new(1, 1.8)
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0) })
+		task.spawn(function()
+			local t0 = os.clock()
+			while f.Parent do
+				local t = os.clock() - t0
+				local parts, cfs = {}, {}
+				for _, bd in ipairs(beads) do
+					local rd = ringsDef[bd.ring]
+					local a = bd.k / 22 * math.pi * 2 + t * rd.spd
+					local local_ = Vector3.new(math.cos(a) * rd.r, 0, math.sin(a) * rd.r)
+					local cf = CFrame.new(LOBBY + Vector3.new(0, 16 + bd.ring * 2 + math.sin(t + bd.ring) * 1.2, -22)) * CFrame.Angles(rd.tilt + math.sin(t * 0.5) * 0.1, 0, rd.tilt * 0.5)
+					table.insert(parts, bd.part)
+					table.insert(cfs, cf * CFrame.new(local_))
+				end
+				workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+				if math.floor(t * 20) % 80 == 0 then
+					pe.Color = ColorSequence.new(({ Color3.fromRGB(255, 120, 220), Color3.fromRGB(80, 220, 255), Color3.fromRGB(255, 210, 80) })[math.random(3)])
+					fw.Position = LOBBY + Vector3.new(math.random(-30, 30), 40 + math.random(0, 12), -22 + math.random(-20, 10))
+					pe:Emit(60)
+				end
+				task.wait(1 / 20)
+			end
+		end)
+	end)
+	if not ok then warn("[Lobby] statue failed:", err) end
 	-- lighting for the whole place (client tints per map)
 	local L = game:GetService("Lighting")
 	L.Ambient = Color3.fromRGB(110, 80, 150)
@@ -162,25 +225,33 @@ end)
 
 ---------------------------------------------------------------- rooms
 local function roomInfo(room, viewer)
-	local names = {}
-	for _, p in ipairs(room.members) do table.insert(names, p.DisplayName) end
-	return { id = room.id, mode = room.mode, host = room.host.DisplayName, hostId = room.host.UserId, members = names, max = Meta.Modes[room.mode].maxPlayers, map = room.map, difficulty = room.difficulty, countdown = room.countdownAt and math.max(0, math.ceil(room.countdownAt - os.clock())) or nil, mine = viewer and LobbyService.roomOf[viewer] == room }
+	local names, ids = {}, {}
+	for _, p in ipairs(room.members) do
+		table.insert(names, p.DisplayName)
+		table.insert(ids, p.UserId)
+	end
+	return { id = room.id, mode = room.mode, memberIds = ids, host = room.host.DisplayName, hostId = room.host.UserId, members = names, max = Meta.Modes[room.mode].maxPlayers, map = room.map, difficulty = room.difficulty, countdown = room.countdownAt and math.max(0, math.ceil(room.countdownAt - os.clock())) or nil, mine = viewer and LobbyService.roomOf[viewer] == room }
 end
 
 function LobbyService.pushRooms()
 	if not LobbyService.push then return end
+	local everyone = {}
+	for _, q in ipairs(Players:GetPlayers()) do
+		local room = LobbyService.roomOf[q]
+		table.insert(everyone, { name = q.DisplayName, userId = q.UserId, inRun = RunManager.byPlayer[q] ~= nil, party = room and room.id or nil })
+	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		if not RunManager.byPlayer[p] then
 			local list = {}
 			for _, room in pairs(LobbyService.rooms) do
-				local visible = room.mode == "Public" or room.host == p or LobbyService.roomOf[p] == room
+				local visible = room.mode == "Public" or room.host == p or LobbyService.roomOf[p] == room or (room.invited and room.invited[p.UserId])
 				if room.mode == "Friends" and not visible then
 					local ok, isFriend = pcall(function() return p:IsFriendsWith(room.host.UserId) end)
 					visible = (ok and isFriend) or RunService:IsStudio()
 				end
 				if visible then table.insert(list, roomInfo(room, p)) end
 			end
-			LobbyService.push(p, "Rooms", list)
+			LobbyService.push(p, "Rooms", { rooms = list, players = everyone })
 		end
 	end
 end
@@ -253,6 +324,10 @@ function LobbyService.action(player, action, arg)
 		local room = LobbyService.rooms[tonumber(arg) or 0]
 		if not room or room.started then return false, "ห้องนี้ไม่มีแล้ว" end
 		if #room.members >= Meta.Modes[room.mode].maxPlayers then return false, "ห้องเต็ม" end
+		if room.mode == "Friends" and not (room.invited and room.invited[player.UserId]) and not RunService:IsStudio() then
+			local ok, isFriend = pcall(function() return player:IsFriendsWith(room.host.UserId) end)
+			if not (ok and isFriend) then return false, "ต้องได้รับคำชวนก่อน" end
+		end
 		removeFromRoom(player)
 		table.insert(room.members, player)
 		LobbyService.roomOf[player] = room
@@ -260,6 +335,38 @@ function LobbyService.action(player, action, arg)
 		return true
 	elseif action == "leave" then
 		removeFromRoom(player)
+		LobbyService.pushRooms()
+		return true
+	elseif action == "invite" then
+		local target = Players:GetPlayerByUserId(tonumber(arg) or 0)
+		if not target or target == player then return false, "ไม่พบผู้เล่น" end
+		if RunManager.byPlayer[target] then return false, target.DisplayName .. " กำลังเล่นอยู่" end
+		local room = LobbyService.roomOf[player]
+		if not room then
+			room = newRoom(player, "Friends")
+		end
+		if room.host ~= player then return false, "เฉพาะหัวหน้าทีมชวนได้" end
+		if #room.members >= Meta.Modes[room.mode].maxPlayers then return false, "ทีมเต็มแล้ว (3 คน)" end
+		room.invited = room.invited or {}
+		room.invited[target.UserId] = true
+		if LobbyService.push then LobbyService.push(target, "Invite", { room = room.id, from = player.DisplayName, fromId = player.UserId }) end
+		LobbyService.pushRooms()
+		return true, "ส่งคำชวนให้ " .. target.DisplayName .. " แล้ว"
+	elseif action == "accept" then
+		local room = LobbyService.rooms[tonumber(arg) or 0]
+		if not room or room.started then return false, "ทีมนี้ไม่มีแล้ว" end
+		if not (room.invited and room.invited[player.UserId]) and room.mode == "Friends" then return false, "ไม่ได้รับคำชวน" end
+		if #room.members >= Meta.Modes[room.mode].maxPlayers then return false, "ทีมเต็มแล้ว" end
+		removeFromRoom(player)
+		table.insert(room.members, player)
+		LobbyService.roomOf[player] = room
+		LobbyService.pushRooms()
+		return true, "เข้าทีมของ " .. room.host.DisplayName .. " แล้ว!"
+	elseif action == "kick" then
+		local room = LobbyService.roomOf[player]
+		local target = Players:GetPlayerByUserId(tonumber(arg) or 0)
+		if not room or room.host ~= player or not target or target == player then return false end
+		if LobbyService.roomOf[target] == room then removeFromRoom(target) end
 		LobbyService.pushRooms()
 		return true
 	elseif action == "difficulty" then
@@ -316,5 +423,11 @@ RunManager.onRunEnded.Event:Connect(function(player)
 		end)
 	end
 end)
+
+function LobbyService.partyOf(player)
+	local room = LobbyService.roomOf[player]
+	if room and room.host == player then return room.members end
+	return { player }
+end
 
 return LobbyService

@@ -24,7 +24,7 @@ local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
-local revealItems, revealPet, renderDaily -- defined further down
+local revealItems, revealPet, renderDaily, showInvite -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
@@ -125,95 +125,236 @@ for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 ส
 	Kit.button(nav, n[2], n[3], UDim2.fromOffset(150, 62), nil, function() openScreen(n[1]) end)
 end
 
--- PLAY
+-- PLAY (grand lobby): hero banner, channel strip, team card with avatars, modes, difficulty, big start
+local lobbySel = { inviteOpen = false, channelOpen = false }
 screens.Play = function(holder)
 	local prof = state.profile
-	local p = Kit.panel(holder, UDim2.fromOffset(900, 610), UDim2.fromScale(0.55, 0.53), "เลือกโหมด + ความโหด", { close = closeBtn() })
+	local root = new("Frame", { Size = UDim2.fromOffset(1160, 680), Position = UDim2.fromScale(0.56, 0.53), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = holder })
+
+	-- hero banner with logo
+	local hero = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
+	Kit.corner(hero, 22)
+	Kit.gradient(hero, Color3.fromRGB(255, 60, 190), Color3.fromRGB(70, 30, 200), 10)
+	Kit.glowStroke(hero, 3, C.gold, Color3.new(1, 1, 1))
+	FX.rays(hero, Color3.new(1, 1, 1), 900, 1).Position = UDim2.fromScale(0.5, 0.5)
+	Kit.sparkles(hero, 14, Color3.new(1, 1, 1))
+	FX.shine(hero, 3)
+	for i, em in ipairs({ "🐹", "⭐", "🐹" }) do
+		local m = Kit.text(hero, { Size = UDim2.fromOffset(90, 90), Position = UDim2.new(i == 1 and 0 or 1, i == 1 and 20 or -110, 0, 15), Text = em, Stroke = false, ZIndex = 3, Visible = i ~= 2 })
+		FX.bob(m, 6 + i)
+	end
+	local logo = Kit.text(hero, { Size = UDim2.new(1, -260, 0, 64), Position = UDim2.fromOffset(130, 10), Text = "HAMSTER HAVOC", ZIndex = 4 })
+	Kit.gradient(logo, Color3.new(1, 1, 1), C.gold, 90)
+	local ls = logo:FindFirstChildOfClass("UIStroke")
+	if ls then ls.Thickness = 5 ls.Color = Color3.fromRGB(90, 0, 120) end
+	Kit.text(hero, { Size = UDim2.new(1, -260, 0, 30), Position = UDim2.fromOffset(130, 76), Text = "✨ SPARK SQUAD ✨  ·  ผู้เล่นใน channel นี้ " .. (state.channels and state.channels.here or 1) .. " คน", TextColor3 = C.gold, ZIndex = 4 })
+
+	-- channel strip
+	local ch = state.channels
+	local strip = new("Frame", { Size = UDim2.new(1, 0, 0, 74), Position = UDim2.fromOffset(0, 130), BackgroundColor3 = C.bg, BackgroundTransparency = 0.15, Parent = root })
+	Kit.corner(strip, 18)
+	Kit.glowStroke(strip, 2, C.cyan, C.pink)
+	local cur = ch and ch.current or 0
+	local badge = new("Frame", { Size = UDim2.fromOffset(150, 58), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), Parent = strip })
+	Kit.corner(badge, 14)
+	Kit.gradient(badge, C.cyan, Color3.fromRGB(60, 90, 255), 90)
+	Kit.text(badge, { Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 3), Text = cur == 0 and "CH หลัก" or ("CH " .. cur) })
+	Kit.text(badge, { Size = UDim2.new(1, -10, 0, 20), Position = UDim2.fromOffset(5, 34), Text = (ch and ch.here or 1) .. " / 24 คน", TextColor3 = Color3.fromRGB(220, 250, 255) })
+	for i = 1, 12 do
+		local c = ch and ch.channels and ch.channels[i] or { count = 0, max = 24 }
+		local full = c.count >= 24
+		local tile = new("TextButton", { Size = UDim2.fromOffset(76, 58), Position = UDim2.fromOffset(170 + (i - 1) * 82, 8), Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), Parent = strip })
+		Kit.corner(tile, 12)
+		local fill = c.count / 24
+		local col = full and C.red or (fill > 0.6 and C.gold or C.green)
+		Kit.gradient(tile, i == cur and C.pink or C.panel2, C.bg, 90)
+		if i == cur then Kit.glowStroke(tile, 3, C.gold, Color3.new(1, 1, 1)) else new("UIStroke", { Color = col, Thickness = 1.5, Parent = tile }) end
+		Kit.text(tile, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 4), Text = "CH " .. i })
+		local barBg = new("Frame", { Size = UDim2.new(1, -14, 0, 6), Position = UDim2.new(0, 7, 0, 33), BackgroundColor3 = Color3.fromRGB(40, 25, 70), Parent = tile })
+		Kit.corner(barBg, 3)
+		local bar = new("Frame", { Size = UDim2.fromScale(math.clamp(fill, 0.03, 1), 1), BackgroundColor3 = col, Parent = barBg })
+		Kit.corner(bar, 3)
+		Kit.text(tile, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 40), Text = full and "เต็ม" or (c.count .. "/24"), Font = Kit.BODY, TextColor3 = col, Stroke = false })
+		tile.MouseButton1Click:Connect(function()
+			Sounds.play("click")
+			if i ~= cur then req("channel", i) end
+		end)
+	end
+
+	-- team card (left)
+	local team = new("Frame", { Size = UDim2.fromOffset(340, 460), Position = UDim2.fromOffset(0, 216), BackgroundColor3 = Color3.new(1, 1, 1), Parent = root })
+	Kit.corner(team, 20)
+	Kit.gradient(team, C.panel2, C.bg, 160)
+	Kit.glowStroke(team, 3)
+	Kit.sparkles(team, 6)
+	Kit.text(team, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 10), Text = "👥 ทีมของฉัน (สูงสุด 3)" })
+	local mine
+	for _, r in ipairs(state.rooms) do if r.mine then mine = r end end
+	local members = mine and mine.memberIds or { player.UserId }
+	local names = mine and mine.members or { player.DisplayName }
+	local amHost = not mine or mine.hostId == player.UserId
+	for slot = 1, 3 do
+		local y = 52 + (slot - 1) * 102
+		local card = new("Frame", { Size = UDim2.new(1, -24, 0, 92), Position = UDim2.fromOffset(12, y), BackgroundColor3 = members[slot] and C.panel or C.bg, BackgroundTransparency = members[slot] and 0 or 0.4, Parent = team })
+		Kit.corner(card, 16)
+		local uid = members[slot]
+		if uid then
+			Kit.glowStroke(card, 2, slot == 1 and C.gold or C.cyan, C.pink)
+			local ring = new("Frame", { Size = UDim2.fromOffset(76, 76), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), Parent = card })
+			Kit.corner(ring, 99)
+			Kit.gradient(ring, C.pink, C.cyan, 45)
+			local img = new("ImageLabel", { Size = UDim2.fromOffset(68, 68), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = C.bg, Image = "rbxthumb://type=AvatarHeadShot&id=" .. uid .. "&w=150&h=150", Parent = ring })
+			Kit.corner(img, 99)
+			if slot == 1 then
+				local crown = Kit.text(card, { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(60, -6), Text = "👑", Stroke = false, ZIndex = 3 })
+				FX.bob(crown, 3)
+			end
+			Kit.text(card, { Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(96, 14), Text = names[slot] or "?", TextXAlignment = Enum.TextXAlignment.Left })
+			Kit.text(card, { Size = UDim2.new(1, -110, 0, 22), Position = UDim2.fromOffset(96, 48), Text = slot == 1 and "หัวหน้าทีม" or "สมาชิก", Font = Kit.BODY, TextColor3 = slot == 1 and C.gold or C.dim, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false })
+			if amHost and slot > 1 then
+				Kit.button(card, "X", "red", UDim2.fromOffset(34, 34), UDim2.new(1, -42, 0, 8), function() req("room", { action = "kick", value = uid }) end)
+			end
+		else
+			local plus = Kit.button(card, "+ ชวนเพื่อนเข้าทีม", "dark", UDim2.new(1, -16, 1, -16), UDim2.fromOffset(8, 8), function()
+				lobbySel.inviteOpen = not lobbySel.inviteOpen
+				refreshScreen()
+			end)
+			if slot == #members + 1 then FX.bob(plus, 2) end
+		end
+	end
+	if mine then
+		Kit.button(team, "ออกจากทีม", "red", UDim2.new(1, -24, 0, 40), UDim2.new(0, 12, 1, -52), function() req("room", { action = "leave" }) end)
+	else
+		Kit.text(team, { Size = UDim2.new(1, -24, 0, 40), Position = UDim2.new(0, 12, 1, -52), Text = "ชวนคนใน channel มาเล่นด้วยกันได้ XP x1.5", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
+	end
+
+	-- invite list popup
+	if lobbySel.inviteOpen then
+		local pop = new("Frame", { Size = UDim2.fromOffset(320, 330), Position = UDim2.fromOffset(350, 216), BackgroundColor3 = C.bg, ZIndex = 20, Parent = root })
+		Kit.corner(pop, 16)
+		Kit.glowStroke(pop, 2, C.gold, C.pink)
+		Kit.text(pop, { Size = UDim2.new(1, -60, 0, 30), Position = UDim2.fromOffset(10, 8), Text = "ชวนใครดี?", ZIndex = 21 })
+		local x = Kit.button(pop, "X", "red", UDim2.fromOffset(34, 34), UDim2.new(1, -42, 0, 6), function() lobbySel.inviteOpen = false refreshScreen() end)
+		x.ZIndex = 22
+		local list = new("ScrollingFrame", { Size = UDim2.new(1, -16, 1, -52), Position = UDim2.fromOffset(8, 46), BackgroundTransparency = 1, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 21, Parent = pop })
+		new("UIListLayout", { Padding = UDim.new(0, 6), Parent = list })
+		local any = false
+		for _, q in ipairs(state.lobbyPlayers or {}) do
+			if q.userId ~= player.UserId and not table.find(members, q.userId) then
+				any = true
+				local row = new("Frame", { Size = UDim2.new(1, -6, 0, 52), BackgroundColor3 = C.panel, ZIndex = 21, Parent = list })
+				Kit.corner(row, 12)
+				local img = new("ImageLabel", { Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.bg, Image = "rbxthumb://type=AvatarHeadShot&id=" .. q.userId .. "&w=150&h=150", ZIndex = 22, Parent = row })
+				Kit.corner(img, 99)
+				Kit.text(row, { Size = UDim2.new(1, -150, 0, 24), Position = UDim2.fromOffset(54, 4), Text = q.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 })
+				Kit.text(row, { Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(54, 28), Text = q.inRun and "กำลังเล่น" or (q.party and "อยู่ในทีมอื่น" or "ว่าง"), Font = Kit.BODY, TextColor3 = q.inRun and C.red or C.green, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false, ZIndex = 22 })
+				local b = Kit.button(row, "ชวน", "pink", UDim2.fromOffset(80, 38), UDim2.new(1, -86, 0, 7), function() req("room", { action = "invite", value = q.userId }) end)
+				b.ZIndex = 23
+			end
+		end
+		if not any then Kit.text(list, { Size = UDim2.new(1, 0, 0, 60), Text = "ยังไม่มีคนอื่นใน channel นี้ ลองย้าย channel ดูสิ", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false, ZIndex = 22 }) end
+	end
+
+	-- modes (center)
 	for i, id in ipairs(Meta.ModeOrder) do
 		local m = Meta.Modes[id]
-		local card = new("Frame", { Size = UDim2.fromOffset(272, 160), Position = UDim2.fromOffset(20 + (i - 1) * 286, 44), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = p })
-		Kit.corner(card, 16)
+		local card = new("Frame", { Size = UDim2.fromOffset(250, 150), Position = UDim2.fromOffset(352 + (i - 1) * 262, 216), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
+		Kit.corner(card, 18)
 		Kit.gradient(card, m.color:Lerp(C.bg, 0.3), C.bg, 140)
 		Kit.glowStroke(card, 2, m.color, Color3.new(1, 1, 1))
-		FX.rays(card, m.color, 340, 1).Position = UDim2.fromScale(0.85, 0.2)
-		Kit.sparkles(card, 3, m.color)
+		FX.rays(card, m.color, 320, 1).Position = UDim2.fromScale(0.85, 0.15)
 		local icon = ({ Solo = "🎮", Friends = "👯", Public = "🌍" })[id]
-		Kit.text(card, { Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(10, 8), Text = icon, Stroke = false, ZIndex = 2 })
-		Kit.text(card, { Size = UDim2.new(1, -80, 0, 30), Position = UDim2.fromOffset(70, 10), Text = m.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
-		Kit.text(card, { Size = UDim2.new(1, -80, 0, 26), Position = UDim2.fromOffset(70, 40), Text = "XP x" .. m.xp, TextColor3 = m.color, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
-		Kit.text(card, { Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 72), Text = m.desc, TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, ZIndex = 2 })
-		local b = Kit.button(card, id == "Friends" and "สร้างห้อง" or (id == "Public" and "หาห้อง" or "เริ่มเลย!"), id == "Solo" and "green" or "pink", UDim2.new(1, -24, 0, 44), UDim2.new(0, 12, 1, -54), function()
-			req("room", { action = "play", value = id })
+		Kit.text(card, { Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(10, 8), Text = icon, Stroke = false, ZIndex = 2 })
+		Kit.text(card, { Size = UDim2.new(1, -76, 0, 28), Position = UDim2.fromOffset(66, 10), Text = m.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+		Kit.text(card, { Size = UDim2.new(1, -76, 0, 24), Position = UDim2.fromOffset(66, 38), Text = "XP x" .. m.xp, TextColor3 = m.color, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+		Kit.text(card, { Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 68), Text = m.desc, TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, ZIndex = 2 })
+		local label = id == "Solo" and "เล่นคนเดียว" or (id == "Friends" and (mine and "เริ่มกับทีม!" or "สร้างทีม") or "หาทีมอัตโนมัติ")
+		local b = Kit.button(card, label, id == "Solo" and "green" or "pink", UDim2.new(1, -20, 0, 42), UDim2.new(0, 10, 1, -52), function()
+			if id == "Friends" and mine and amHost then
+				req("room", { action = "start" })
+			else
+				req("room", { action = "play", value = id })
+			end
 		end)
 		b.ZIndex = 3
 	end
-	-- difficulty 1-10
+
+	-- difficulty (center)
 	local sel = prof and prof.difficultySelected or 1
 	local maxOpen = prof and math.min(10, (prof.maxDiff or 0) + 1) or 1
 	if game:GetService("RunService"):IsStudio() then maxOpen = 10 end
-	Kit.text(p, { Size = UDim2.fromOffset(400, 26), Position = UDim2.fromOffset(22, 214), Text = "🔥 ระดับความโหด", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
+	local diffBox = new("Frame", { Size = UDim2.fromOffset(774, 150), Position = UDim2.fromOffset(352, 376), BackgroundColor3 = C.bg, BackgroundTransparency = 0.15, Parent = root })
+	Kit.corner(diffBox, 18)
+	Kit.glowStroke(diffBox, 2, C.red, C.gold)
+	Kit.text(diffBox, { Size = UDim2.fromOffset(300, 26), Position = UDim2.fromOffset(14, 6), Text = "🔥 ระดับความโหด", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
 	for lv = 1, 10 do
 		local dd = Meta.Difficulties[lv]
 		local locked = lv > maxOpen
-		local tile = new("TextButton", { Size = UDim2.fromOffset(80, 92), Position = UDim2.fromOffset(20 + (lv - 1) * 86, 244), Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = p })
+		local tile = new("TextButton", { Size = UDim2.fromOffset(70, 82), Position = UDim2.fromOffset(12 + (lv - 1) * 76, 36), Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = diffBox })
 		Kit.corner(tile, 14)
 		Kit.gradient(tile, locked and Color3.fromRGB(60, 50, 80) or dd.color, locked and Color3.fromRGB(30, 25, 45) or dd.color:Lerp(C.bg, 0.6), 135)
 		if lv == sel then
 			Kit.glowStroke(tile, 4, C.gold, Color3.new(1, 1, 1))
-			FX.rays(tile, Color3.new(1, 1, 1), 160, 1)
-			FX.bob(tile, 4)
+			FX.rays(tile, Color3.new(1, 1, 1), 150, 1)
 		else
 			new("UIStroke", { Color = locked and Color3.fromRGB(90, 80, 110) or dd.color, Thickness = 2, Parent = tile })
 		end
-		Kit.text(tile, { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 6), Text = locked and "🔒" or tostring(lv), ZIndex = 2, Stroke = not locked })
-		-- flame pips: more flames = scarier
-		local flames = math.ceil(lv / 2)
-		Kit.text(tile, { Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 52), Text = string.rep("🔥", flames), Stroke = false, ZIndex = 2 })
-		Kit.text(tile, { Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 70), Text = dd.name, Font = Kit.BODY, ZIndex = 2, Stroke = false })
+		Kit.text(tile, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 4), Text = locked and "🔒" or tostring(lv), ZIndex = 2, Stroke = not locked })
+		Kit.text(tile, { Size = UDim2.new(1, -6, 0, 14), Position = UDim2.fromOffset(3, 46), Text = string.rep("🔥", math.ceil(lv / 2)), Stroke = false, ZIndex = 2 })
+		Kit.text(tile, { Size = UDim2.new(1, -4, 0, 16), Position = UDim2.fromOffset(2, 62), Text = dd.name, Font = Kit.BODY, ZIndex = 2, Stroke = false })
 		tile.MouseButton1Click:Connect(function()
-			Sounds.play("click")
-			if req("room", { action = "difficulty", value = lv }) then
-				FX.burst(FX.centreOf(tile), { dd.color, C.gold }, 12, 100)
-			end
+			if req("room", { action = "difficulty", value = lv }) then FX.burst(FX.centreOf(tile), { dd.color, C.gold }, 12, 100) end
 		end)
 	end
 	local dsel = Meta.Difficulties[sel]
-	Kit.text(p, { Size = UDim2.fromOffset(860, 24), Position = UDim2.fromOffset(20, 342), Text = string.format("ระดับ %d %s · ศัตรูเลือด x%.1f · ดาเมจ x%.1f · รางวัล x%.2f · ผ่าน wave %d เพื่อปลดล็อกระดับถัดไป", sel, dsel.name, dsel.hp, dsel.dmg, dsel.reward, Meta.CLEAR_WAVE), TextColor3 = dsel.color, Font = Kit.BODY })
-	-- rooms list
-	local list = new("ScrollingFrame", { Size = UDim2.new(0.6, 0, 0, 200), Position = UDim2.fromOffset(20, 376), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = p })
-	Kit.corner(list, 12)
-	new("UIListLayout", { Padding = UDim.new(0, 6), Parent = list })
-	new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = list })
-	local mine
-	for _, r in ipairs(state.rooms) do
-		if r.mine then mine = r end
-		local row = new("Frame", { Size = UDim2.new(1, -12, 0, 46), BackgroundColor3 = Meta.Modes[r.mode].color:Lerp(C.bg, 0.6), Parent = list })
-		Kit.corner(row, 10)
-		local d = Meta.Difficulties[r.difficulty or 1]
-		Kit.text(row, { Size = UDim2.new(0.7, 0, 1, -10), Position = UDim2.fromOffset(10, 5), Text = string.format("%s · %s (%d/%d) · ระดับ %d %s", Meta.Modes[r.mode].name, r.host, #r.members, r.max, d.level, r.countdown and ("· เริ่มใน " .. r.countdown .. "s") or ""), TextXAlignment = Enum.TextXAlignment.Left })
-		if not r.mine then
-			Kit.button(row, "เข้าร่วม", "cyan", UDim2.fromOffset(110, 36), UDim2.new(1, -116, 0, 5), function() req("room", { action = "join", value = r.id }) end)
-		end
-	end
-	if #state.rooms == 0 then
-		Kit.text(list, { Size = UDim2.new(1, -12, 0, 30), Text = "ยังไม่มีห้อง ลองสร้างห้องเล่นกับเพื่อนดูสิ", TextColor3 = C.dim, Font = Kit.BODY, Stroke = false })
-	end
-	-- right side: my room / map / rare pack
-	local side = new("Frame", { Size = UDim2.new(0.36, 0, 0, 200), Position = UDim2.new(0.62, 4, 0, 376), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, Parent = p })
-	Kit.corner(side, 12)
+	Kit.text(diffBox, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -26), Text = string.format("ระดับ %d %s · ศัตรูเลือด x%.1f · รางวัล x%.2f · ผ่าน wave %d ปลดระดับถัดไป", sel, dsel.name, dsel.hp, dsel.reward, Meta.CLEAR_WAVE), TextColor3 = dsel.color, Font = Kit.BODY, Stroke = false })
+
+	-- bottom-right: map + rare pack + public rooms + big start
+	local info = new("Frame", { Size = UDim2.fromOffset(510, 140), Position = UDim2.fromOffset(352, 536), BackgroundColor3 = C.bg, BackgroundTransparency = 0.15, Parent = root })
+	Kit.corner(info, 18)
 	local map = prof and Meta.MapById[prof.mapSelected]
-	Kit.text(side, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 8), Text = "🗺 แมพ: " .. (map and map.name or "-"), TextColor3 = C.cyan })
+	local mp = new("Frame", { Size = UDim2.fromOffset(120, 120), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = map and map.floor or C.panel, Parent = info })
+	Kit.corner(mp, 14)
+	if map then Kit.gradient(mp, map.sky, map.floor, 90) new("UIStroke", { Color = map.accent, Thickness = 3, Parent = mp }) Kit.sparkles(mp, 3, map.accent) end
+	Kit.text(mp, { Size = UDim2.new(1, -8, 0, 40), Position = UDim2.new(0, 4, 1, -44), Text = map and map.name or "-", TextWrapped = true })
+	Kit.button(info, "🗺 เปลี่ยนแมพ", "cyan", UDim2.fromOffset(170, 40), UDim2.fromOffset(142, 12), function() openScreen("Maps") end)
 	local pack = prof and prof.pendingRareItems or 0
-	local packLabel = Kit.text(side, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 38), Text = pack > 0 and ("🎁 ไอเท็มแรร์ " .. pack .. " ชิ้น รอสุ่มตอนเริ่ม!") or "🎁 ยังไม่มีแพ็กไอเท็มแรร์", TextWrapped = true, TextColor3 = C.gold })
-	if pack > 0 then FX.punch(packLabel, 0.3) end
-	if mine then
-		Kit.text(side, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 82), Text = "ห้องของฉัน: " .. table.concat(mine.members, ", "), TextWrapped = true, Font = Kit.BODY, Stroke = false })
-		local go = Kit.button(side, "เริ่ม!", "green", UDim2.new(0.5, -12, 0, 44), UDim2.new(0, 8, 1, -52), function() req("room", { action = "start" }) end)
-		FX.bob(go)
-		Kit.button(side, "ออก", "red", UDim2.new(0.5, -12, 0, 44), UDim2.new(0.5, 4, 1, -52), function() req("room", { action = "leave" }) end)
-	else
-		Kit.button(side, "ซื้อแพ็กแรร์ 💎", "gold", UDim2.new(1, -16, 0, 44), UDim2.new(0, 8, 1, -52), function() openScreen("Store") end)
-	end
+	Kit.text(info, { Size = UDim2.fromOffset(350, 40), Position = UDim2.fromOffset(142, 58), Text = pack > 0 and ("🎁 ไอเท็มแรร์ " .. pack .. " ชิ้น รอสุ่มตอนเริ่ม!") or "🎁 ยังไม่มีแพ็กไอเท็มแรร์", TextWrapped = true, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
+	Kit.button(info, "ซื้อแพ็กแรร์ 💎", "gold", UDim2.fromOffset(170, 34), UDim2.fromOffset(142, 98), function() openScreen("Store") end)
+	local pubCount = 0
+	for _, r in ipairs(state.rooms) do if r.mode == "Public" then pubCount += 1 end end
+	Kit.text(info, { Size = UDim2.fromOffset(180, 34), Position = UDim2.fromOffset(322, 98), Text = "ห้องสาธารณะเปิดอยู่ " .. pubCount, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
+
+	local startBox = new("Frame", { Size = UDim2.fromOffset(254, 140), Position = UDim2.fromOffset(872, 536), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
+	Kit.corner(startBox, 22)
+	Kit.gradient(startBox, C.green, Color3.fromRGB(20, 120, 140), 135)
+	Kit.glowStroke(startBox, 4, C.gold, Color3.new(1, 1, 1))
+	FX.rays(startBox, Color3.new(1, 1, 1), 420, 1)
+	FX.shine(startBox, 2)
+	local go = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5, Parent = startBox })
+	Kit.text(startBox, { Size = UDim2.new(1, -20, 0, 60), Position = UDim2.fromOffset(10, 22), Text = "▶ เริ่มเลย!", ZIndex = 4 })
+	Kit.text(startBox, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 86), Text = mine and (amHost and ("ไปกับทีม " .. #members .. " คน") or "รอหัวหน้าทีมกดเริ่ม") or "เล่นคนเดียว", ZIndex = 4, TextColor3 = Color3.fromRGB(230, 255, 240) })
+	local sc = new("UIScale", { Parent = startBox })
+	task.spawn(function()
+		while startBox.Parent do
+			FX.tween(sc, 0.6, { Scale = 1.04 }, Enum.EasingStyle.Sine)
+			task.wait(0.6)
+			FX.tween(sc, 0.6, { Scale = 1 }, Enum.EasingStyle.Sine)
+			task.wait(0.6)
+		end
+	end)
+	go.MouseButton1Click:Connect(function()
+		Sounds.play("click")
+		FX.burst(FX.centreOf(startBox), { C.green, C.gold, Color3.new(1, 1, 1) }, 24, 200)
+		if mine then
+			if amHost then req("room", { action = "start" }) end
+		else
+			req("room", { action = "play", value = "Solo" })
+		end
+	end)
+	-- close
+	local x = Kit.button(root, "X", "red", UDim2.fromOffset(42, 42), UDim2.new(1, 8, 0, -10), closeBtn())
+	x.ZIndex = 10
 end
 
 -- RANKS (leaderboard)
@@ -849,6 +990,31 @@ local function applyMapLighting(mapId)
 	end
 end
 
+---------------------------------------------------------------- team invite popup
+function showInvite(data)
+	Sounds.play("reveal")
+	local box = new("Frame", { Size = UDim2.fromOffset(440, 150), Position = UDim2.new(0.5, 0, 0, 90), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.bg, ZIndex = 40, Parent = layers.FX })
+	Kit.corner(box, 18)
+	Kit.glowStroke(box, 3, C.gold, C.pink)
+	local img = new("ImageLabel", { Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(14, 14), BackgroundColor3 = C.panel, Image = "rbxthumb://type=AvatarHeadShot&id=" .. data.fromId .. "&w=150&h=150", ZIndex = 41, Parent = box })
+	Kit.corner(img, 99)
+	Kit.text(box, { Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(96, 16), Text = data.from .. " ชวนเข้าทีม!", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
+	Kit.text(box, { Size = UDim2.new(1, -110, 0, 22), Position = UDim2.fromOffset(96, 50), Text = "ไปลุยด้วยกัน XP x1.5", Font = Kit.BODY, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false, ZIndex = 41 })
+	local yes = Kit.button(box, "เข้าทีม!", "green", UDim2.fromOffset(190, 44), UDim2.new(0, 14, 1, -56), function()
+		box:Destroy()
+		if req("room", { action = "accept", value = data.room }) then
+			FX.burst(UDim2.fromScale(0.5, 0.2), { C.green, C.gold }, 20, 200)
+			state.screen = nil
+			openScreen("Play")
+		end
+	end)
+	yes.ZIndex = 42
+	local no = Kit.button(box, "ไม่ล่ะ", "dark", UDim2.fromOffset(190, 44), UDim2.new(1, -204, 1, -56), function() box:Destroy() end)
+	no.ZIndex = 42
+	FX.punch(box, 0.2)
+	task.delay(20, function() if box.Parent then box:Destroy() end end)
+end
+
 ---------------------------------------------------------------- big reveals (rare item pack, egg hatch)
 function revealItems(ids)
 	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.25, ZIndex = 30, Parent = layers.FX })
@@ -936,8 +1102,22 @@ Push.OnClientEvent:Connect(function(topic, data)
 		profXp.Size = UDim2.fromScale(math.clamp(cur.xp / cur.xpNeed, 0, 1), 1)
 		if not state.run then refreshScreen() end
 	elseif topic == "Rooms" then
-		state.rooms = data
+		state.rooms = data.rooms or data
+		state.lobbyPlayers = data.players or state.lobbyPlayers
+		-- only redraw the lobby when something other than a countdown changed (avoids flicker)
+		local sig = {}
+		for _, r in ipairs(state.rooms) do table.insert(sig, r.id .. ":" .. table.concat(r.members, ",") .. ":" .. tostring(r.difficulty) .. ":" .. tostring(r.mine)) end
+		for _, q in ipairs(state.lobbyPlayers or {}) do table.insert(sig, q.userId .. tostring(q.inRun) .. tostring(q.party)) end
+		local s = table.concat(sig, "|")
+		if s ~= state.roomSig then
+			state.roomSig = s
+			if state.screen == "Play" then refreshScreen() end
+		end
+	elseif topic == "Channels" then
+		state.channels = data
 		if state.screen == "Play" then refreshScreen() end
+	elseif topic == "Invite" then
+		showInvite(data)
 	elseif topic == "Run" then
 		if data.state == "Lobby" then
 			state.run, state.me, state.shop = nil, nil, nil
@@ -950,6 +1130,8 @@ Push.OnClientEvent:Connect(function(topic, data)
 			return
 		end
 		state.run = data
+		local daily = layers.FX:FindFirstChild("DailyPopup")
+		if daily then daily:Destroy() end
 		hud.Visible = true
 		nav.Visible, panelHolder.Visible = false, false
 		clear(panelHolder)
@@ -1125,6 +1307,10 @@ local function doDash()
 	FX.tween(dashCover, DASH_CD, { Size = UDim2.fromScale(1, 0) }, Enum.EasingStyle.Linear)
 end
 dashBtn.MouseButton1Click:Connect(doDash)
+-- the move buttons only show in a run, or in the lobby when no menu panel is open
+RunServiceC.Heartbeat:Connect(function()
+	moveBar.Visible = hud.Visible or state.screen == nil
+end)
 
 -- emotes: the default Roblox Animate script understands these names
 local EMOTES = { { "dance", "💃 เต้น 1" }, { "dance2", "🕺 เต้น 2" }, { "dance3", "🪩 เต้น 3" }, { "cheer", "🎉 เชียร์" }, { "laugh", "😂 หัวเราะ" }, { "wave", "👋 โบกมือ" } }
@@ -1187,7 +1373,9 @@ end)
 
 ---------------------------------------------------------------- daily login reward (7-day calendar)
 function renderDaily(info)
-	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.35, ZIndex = 30, Parent = layers.FX })
+	local old = layers.FX:FindFirstChild("DailyPopup")
+	if old then old:Destroy() end
+	local holder = new("Frame", { Name = "DailyPopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.35, ZIndex = 30, Parent = layers.FX })
 	local p = Kit.panel(holder, UDim2.fromOffset(860, 380), UDim2.fromScale(0.5, 0.5), "🎁 รางวัลล็อกอินรายวัน", { sparkles = 12 })
 	p.ZIndex = 31
 	Kit.text(p, { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 40), Text = "ล็อกอินต่อเนื่องวันที่ " .. info.streak .. " · ขาดวันเดียวเริ่มใหม่นะ!", TextColor3 = C.gold, ZIndex = 32 })
@@ -1273,6 +1461,10 @@ task.spawn(function()
 	end
 	applyMapLighting(nil)
 	Sounds.music("musicLobby")
+	task.spawn(function()
+		local okC, chs = req("channels")
+		if okC and chs then state.channels = chs if state.screen == "Play" then refreshScreen() end end
+	end)
 	task.spawn(function()
 		task.wait(2)
 		local okD, info = req("dailyInfo")

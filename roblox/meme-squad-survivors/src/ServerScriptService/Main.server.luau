@@ -10,6 +10,7 @@ local LobbyService = require(Modules.LobbyService)
 local PetService = require(Modules.PetService)
 local Monetization = require(Modules.Monetization)
 local Leaderboard = require(Modules.Leaderboard)
+local ChannelService = require(Modules.ChannelService)
 
 Players.CharacterAutoLoads = false
 
@@ -29,6 +30,7 @@ end
 RunManager.push = push
 LobbyService.push = push
 Leaderboard.push = push
+ChannelService.push = push
 RunManager.onStats = Leaderboard.report
 
 local function profileSnapshot(player)
@@ -213,6 +215,15 @@ handlers.daily = function(player)
 	return true, "รับ " .. r.label .. " แล้ว! (ต่อเนื่อง " .. info.streak .. " วัน)"
 end
 
+handlers.channels = function(player)
+	return true, nil, ChannelService.list()
+end
+
+handlers.channel = function(player, ch)
+	if RunManager.byPlayer[player] then return false, "ออกจากรอบก่อนถึงย้าย channel ได้" end
+	return ChannelService.move(LobbyService.partyOf(player), ch)
+end
+
 handlers.dash = function(player)
 	return RunManager.dash(player)
 end
@@ -237,7 +248,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end
