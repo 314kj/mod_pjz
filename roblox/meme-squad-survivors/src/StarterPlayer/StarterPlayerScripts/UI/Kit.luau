@@ -195,44 +195,89 @@ PATTERNS.bolts = function(p, c) for i = 0, 2 do for k = 0, 2 do local s = dot(p,
 PATTERNS.paws = function(p, c) for i = 0, 2 do local x, y = 0.2 + i * 0.3, 0.3 + (i % 2) * 0.35; dot(p, x, y, 16, c, 0.6); for t = -1, 1 do dot(p, x + t * 0.06, y - 0.12, 7, c, 0.6) end end end
 PATTERNS.pixels = function(p, c) for i = 0, 15 do if (i * 7) % 3 ~= 0 then dot(p, (i % 4) / 4 + 0.12, math.floor(i / 4) / 4 + 0.12, 12, c, 0.75, false) end end end
 
+-- colour each description line: bonuses green, drawbacks red, special effects gold
+local function richDesc(desc)
+	local out = {}
+	for line in string.gmatch(desc or "", "[^\n]+") do
+		local col = "#E8DDF5"
+		if line:sub(1, 1) == "+" then col = "#7CFFB0"
+		elseif line:sub(1, 1) == "-" then col = "#FF7A9A"
+		elseif line:find("★") then col = "#FFD866" end
+		line = line:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+		table.insert(out, string.format('<font color="%s">%s</font>', col, line))
+	end
+	return table.concat(out, "\n")
+end
+Kit.richDesc = richDesc
+
 function Kit.itemCard(parent, opts)
 	-- opts: tier, icon, badge, pattern, name, desc, size, pos, price, onBuy, sold, locked, onLock, kindLabel
 	local tier = Rarity.Tiers[opts.tier or 1]
-	local card = new("Frame", { Size = opts.size or UDim2.fromOffset(180, 250), Position = opts.pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = false, Parent = parent })
-	Kit.corner(card, 14)
-	Kit.gradient(card, tier.glow:Lerp(Kit.C.panel, 0.55), Kit.C.bg, 160)
-	if opts.tier >= 3 then Kit.glowStroke(card, 3, tier.color, Color3.new(1, 1, 1)) else new("UIStroke", { Color = tier.color, Thickness = 2.5, Parent = card }) end
-	local art = new("Frame", { Size = UDim2.new(1, -16, 0.42, 0), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = tier.glow:Lerp(Color3.new(0, 0, 0), 0.55), ClipsDescendants = true, Parent = card })
-	Kit.corner(art, 10)
+	local tn = opts.tier or 1
+	local card = new("Frame", { Size = opts.size or UDim2.fromOffset(200, 300), Position = opts.pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = parent })
+	Kit.corner(card, 16)
+	Kit.gradient(card, tier.glow:Lerp(Kit.C.panel, 0.45), Kit.C.bg, 160)
+	-- frame gets fancier with rarity
+	if tn >= 4 then
+		Kit.glowStroke(card, 5, tier.color, Color3.fromRGB(255, 120, 220))
+	elseif tn == 3 then
+		Kit.glowStroke(card, 4, tier.color, Color3.new(1, 1, 1))
+	else
+		new("UIStroke", { Color = tier.color, Thickness = tn == 2 and 3 or 2, Parent = card })
+	end
+	-- rarity ribbon across the top
+	local rib = new("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 4, Parent = card })
+	Kit.gradient(rib, tier.color, tier.glow, 0)
+	local ribText = (opts.kindLabel and (opts.kindLabel .. " · ") or "") .. tier.name .. "  " .. string.rep("★", tier.stars)
+	Kit.text(rib, { Size = UDim2.new(1, -12, 1, -6), Position = UDim2.fromOffset(6, 3), Text = ribText, ZIndex = 5, TextColor3 = Color3.new(1, 1, 1) })
+	-- art box with the family pattern and big icon
+	local art = new("Frame", { Size = UDim2.new(1, -16, 0, 108), Position = UDim2.fromOffset(8, 32), BackgroundColor3 = tier.glow:Lerp(Color3.new(0, 0, 0), 0.55), ClipsDescendants = true, Parent = card })
+	Kit.corner(art, 12)
 	local pat = PATTERNS[opts.pattern or "dots"] or PATTERNS.dots
 	pat(art, tier.color)
-	Kit.text(art, { Size = UDim2.fromScale(0.62, 0.8), Position = UDim2.fromScale(0.19, 0.1), Text = opts.icon or "?", Stroke = false, ZIndex = 3 })
+	if tn >= 3 then
+		-- spinning light behind the icon for epic+
+		local rays = new("Frame", { Size = UDim2.fromOffset(240, 240), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = art })
+		for i = 0, 4 do
+			local r = new("Frame", { Size = UDim2.new(0, 26, 1, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = i * 36, BackgroundColor3 = tier.color, BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = rays })
+			new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = r })
+		end
+		task.spawn(function()
+			while rays.Parent do
+				rays.Rotation = (rays.Rotation + (tn >= 4 and 1.2 or 0.6)) % 360
+				RunService.RenderStepped:Wait()
+			end
+		end)
+	end
+	local iconL = Kit.text(art, { Size = UDim2.fromScale(0.62, 0.86), Position = UDim2.fromScale(0.19, 0.07), Text = opts.icon or "?", Stroke = false, ZIndex = 3 })
 	if opts.badge then
-		local b = new("Frame", { Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -6, 0, 6), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Kit.C.bg, ZIndex = 4, Parent = card })
+		local b = new("Frame", { Size = UDim2.fromOffset(36, 36), Position = UDim2.new(1, -8, 0, 34), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Kit.C.bg, ZIndex = 6, Parent = card })
 		Kit.corner(b, 99)
 		new("UIStroke", { Color = tier.color, Thickness = 2, Parent = b })
-		Kit.text(b, { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = opts.badge, Stroke = false, ZIndex = 5 })
+		Kit.text(b, { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = opts.badge, Stroke = false, ZIndex = 7 })
 	end
-	-- tier stars
-	for i = 1, tier.stars do
-		Kit.star(card, UDim2.new(0, 16 + (i - 1) * 16, 0, 16), 14, tier.color).ZIndex = 6
-	end
-	if opts.kindLabel then
-		Kit.text(card, { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0.42, 10), Text = opts.kindLabel .. " · " .. tier.name, TextColor3 = tier.color, Font = Kit.FONT })
-	end
-	Kit.text(card, { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 0.42, 28), Text = opts.name, TextWrapped = true })
-	Kit.text(card, { Size = UDim2.new(1, -16, 0, 64), Position = UDim2.new(0, 8, 0.42, 52), Text = opts.desc or "", TextWrapped = true, Font = Kit.BODY, TextColor3 = Kit.C.dim, TextYAlignment = Enum.TextYAlignment.Top, Stroke = false })
+	if tn >= 2 then Kit.sparkles(card, tn * 2, tier.color) end
+	-- name: big and clear
+	Kit.text(card, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 146), Text = opts.name, TextWrapped = true, TextColor3 = tn >= 3 and tier.color:Lerp(Color3.new(1, 1, 1), 0.35) or Kit.C.text })
+	-- stats: fixed readable size, coloured per line
+	local d = new("TextLabel", { Size = UDim2.new(1, -16, 1, -230), Position = UDim2.fromOffset(8, 176), BackgroundColor3 = Color3.fromRGB(15, 5, 30), BackgroundTransparency = 0.35, Font = Enum.Font.GothamBold, TextSize = 15, TextWrapped = true, RichText = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Kit.C.text, Text = richDesc(opts.desc), Parent = card })
+	Kit.corner(d, 8)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = d })
 	if opts.price then
-		local buy = Kit.button(card, opts.sold and "ขายแล้ว" or ("S " .. opts.price), opts.sold and "dark" or "gold", UDim2.new(1, opts.onLock and -56 or -16, 0, 38), UDim2.new(0, 8, 1, -46), function()
+		local buy = Kit.button(card, opts.sold and "ขายแล้ว" or ("S " .. opts.price), opts.sold and "dark" or "gold", UDim2.new(1, opts.onLock and -60 or -16, 0, 42), UDim2.new(0, 8, 1, -50), function()
 			if not opts.sold and opts.onBuy then opts.onBuy() end
 		end)
 		buy.ZIndex = 3
 		if opts.onLock then
-			local lk = Kit.button(card, opts.locked and "🔒" or "🔓", opts.locked and "cyan" or "dark", UDim2.fromOffset(40, 38), UDim2.new(1, -48, 1, -46), opts.onLock)
+			local lk = Kit.button(card, opts.locked and "🔒" or "🔓", opts.locked and "cyan" or "dark", UDim2.fromOffset(44, 42), UDim2.new(1, -52, 1, -50), opts.onLock)
 			lk.ZIndex = 3
 		end
 	end
-	if opts.sold then card.BackgroundTransparency = 0.4 end
+	if opts.sold then
+		card.BackgroundTransparency = 0.5
+		local stamp = Kit.text(card, { Size = UDim2.fromOffset(170, 50), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -18, Text = "SOLD", TextColor3 = Kit.C.red, ZIndex = 8 })
+		stamp.TextTransparency = 0.1
+	end
 	return card
 end
 

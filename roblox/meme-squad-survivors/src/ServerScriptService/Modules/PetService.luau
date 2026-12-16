@@ -50,6 +50,10 @@ function PetService.action(player, action, arg)
 		if inRun(player) then return false, "เปลี่ยนสัตว์เลี้ยงได้ในล็อบบี้" end
 		if not d.pets[arg] then return false end
 		d.petEquipped = arg
+		if d.pen then
+			local i = table.find(d.pen.pets, arg)
+			if i then table.remove(d.pen.pets, i) end
+		end
 		return true
 	elseif action == "feed" then
 		local pet = d.pets[arg]

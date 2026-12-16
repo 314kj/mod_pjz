@@ -11,6 +11,7 @@ local PetService = require(Modules.PetService)
 local Monetization = require(Modules.Monetization)
 local Leaderboard = require(Modules.Leaderboard)
 local ChannelService = require(Modules.ChannelService)
+local PenService = require(Modules.PenService)
 
 Players.CharacterAutoLoads = false
 
@@ -58,6 +59,7 @@ local function profileSnapshot(player)
 		paidRandom = Monetization.paidRandomAllowed(player),
 		online = DataService.online and not DataService.noSave[player],
 		difficultySelected = d.difficultySelected or 1,
+		pen = PenService.info(player),
 		maxDiff = d.stats.maxDiff or 0,
 	}
 end
@@ -224,6 +226,11 @@ handlers.channel = function(player, ch)
 	return ChannelService.move(LobbyService.partyOf(player), ch)
 end
 
+handlers.pen = function(player, arg)
+	local ok, msg = PenService.action(player, arg.action, arg.value)
+	return ok, msg
+end
+
 handlers.dash = function(player)
 	return RunManager.dash(player)
 end
@@ -258,13 +265,75 @@ end
 ---------------------------------------------------------------- join / leave
 LobbyService.buildLobby()
 Leaderboard.buildBoards()
+PenService.buildWorld(workspace:WaitForChild("Lobby"))
+PenService.onChanged = function(player, text)
+	pushProfile(player)
+	if text then push(player, "Toast", { text = text, color = Color3.fromRGB(255, 180, 230) }) end
+end
+
+-- name card floating above every player's head: name, level, title, frame colour
+local function addTag(player, char)
+	local head = char:WaitForChild("Head", 10)
+	if not head then return end
+	local prof = DataService.profile(player)
+	local level = prof and prof.level or 1
+	local tt = Meta.titleFor(level)
+	local old = head:FindFirstChild("SparkTag")
+	if old then old:Destroy() end
+	local g = Instance.new("BillboardGui")
+	g.Name = "SparkTag"
+	g.Size = UDim2.fromOffset(200, 54)
+	g.StudsOffset = Vector3.new(0, 2.6, 0)
+	g.MaxDistance = 80
+	g.AlwaysOnTop = false
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = Color3.fromRGB(30, 12, 55)
+	f.BackgroundTransparency = 0.15
+	f.Parent = g
+	Instance.new("UICorner", f).CornerRadius = UDim.new(0, 12)
+	local s = Instance.new("UIStroke")
+	s.Thickness = 2.5
+	s.Color = Color3.new(1, 1, 1)
+	s.Parent = f
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(tt.c1, tt.c2)
+	grad.Parent = s
+	local n = Instance.new("TextLabel")
+	n.Size = UDim2.new(1, -10, 0.55, 0)
+	n.Position = UDim2.fromOffset(5, 2)
+	n.BackgroundTransparency = 1
+	n.Font = Enum.Font.FredokaOne
+	n.TextScaled = true
+	n.TextColor3 = Color3.new(1, 1, 1)
+	n.Text = player.DisplayName .. ((Monetization.ownsPass(player, "VIP")) and " 👑" or "")
+	n.Parent = f
+	local tl = Instance.new("TextLabel")
+	tl.Size = UDim2.new(1, -10, 0.4, 0)
+	tl.Position = UDim2.new(0, 5, 0.55, 0)
+	tl.BackgroundTransparency = 1
+	tl.Font = Enum.Font.GothamMedium
+	tl.TextScaled = true
+	tl.TextColor3 = tt.c1
+	tl.Text = "Lv." .. level .. " · " .. tt.title
+	tl.Parent = f
+	g.Parent = head
+end
 
 local function onJoin(player)
+	player.CharacterAdded:Connect(function(char) task.spawn(addTag, player, char) end)
 	DataService.load(player)
 	DataService.claimMail(player)
 	PetService.reconcileListings(player)
 	LobbyService.toLobby(player)
+	local ups, xp, dt = PenService.accrue(player)
+	PenService.refreshWorld(player)
 	pushProfile(player)
+	if xp and xp > 0 and dt and dt > 300 then
+		task.delay(4, function()
+			push(player, "Toast", { text = string.format("🏠 ระหว่างที่ไม่อยู่ สัตว์ในคอกได้ XP ตัวละ %d (%d ชม.)", xp, math.floor(dt / 3600)), color = Color3.fromRGB(255, 200, 240) })
+		end)
+	end
 	LobbyService.pushRooms()
 end
 

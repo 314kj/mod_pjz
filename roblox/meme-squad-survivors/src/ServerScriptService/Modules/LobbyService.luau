@@ -37,12 +37,12 @@ function LobbyService.buildLobby()
 	local function disc(y, d, color, mat, transp)
 		return P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, d, d), CFrame = CFrame.new(LOBBY + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = mat or Enum.Material.SmoothPlastic, Transparency = transp or 0, CanCollide = true, CanQuery = true, Parent = f })
 	end
-	disc(-0.5, 130, Color3.fromRGB(35, 18, 60))
+	disc(-0.5, 130, Color3.fromRGB(110, 70, 170))
 	disc(-0.45, 128, PINK, NEON, 0.6)
-	disc(-0.4, 124, Color3.fromRGB(45, 22, 80))
-	disc(0.0, 40, PURPLE)
+	disc(-0.4, 124, Color3.fromRGB(150, 100, 210))
+	disc(0.0, 40, Color3.fromRGB(190, 120, 240))
 	disc(0.05, 38, CYAN, NEON, 0.5)
-	disc(0.1, 34, Color3.fromRGB(60, 30, 100))
+	disc(0.1, 34, Color3.fromRGB(230, 170, 255))
 	-- spawn
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "LobbySpawn"
@@ -59,7 +59,7 @@ function LobbyService.buildLobby()
 		local pos = LOBBY + Vector3.new(math.cos(a) * 58, 0, math.sin(a) * 58)
 		P({ Size = Vector3.new(2, 18, 2), Position = pos + Vector3.new(0, 9, 0), Color = Color3.fromRGB(40, 20, 70), Parent = f })
 		local orb = P({ Shape = Enum.PartType.Ball, Size = Vector3.new(4, 4, 4), Position = pos + Vector3.new(0, 19.5, 0), Color = i % 2 == 0 and PINK or CYAN, Material = NEON, Parent = f })
-		Build.light(orb, orb.Color, 20, 1.5)
+		Build.light(orb, orb.Color, 34, 2.5)
 		if i % 4 == 0 then
 			local heart = P({ Shape = Enum.PartType.Ball, Size = Vector3.new(5, 5, 5), Position = pos * 0.7 + Vector3.new(0, 26, 0), Color = Color3.fromRGB(255, 90, 160), Material = NEON, Transparency = 0.2, Parent = f })
 			Build.sparkles(heart, Color3.fromRGB(255, 180, 230))
@@ -84,14 +84,6 @@ function LobbyService.buildLobby()
 	stroke.Parent = t
 	t.Parent = sg
 	sg.Parent = sign
-	-- pet pen with fence posts
-	for i = 0, 11 do
-		local a = i / 12 * math.pi * 2
-		P({ Size = Vector3.new(1, 3, 1), Position = LOBBY + Vector3.new(35 + math.cos(a) * 12, 1.5, math.sin(a) * 12), Color = Color3.fromRGB(255, 200, 230), Parent = f })
-	end
-	P({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 24, 24), CFrame = CFrame.new(LOBBY + Vector3.new(35, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(140, 230, 140), Parent = f })
-	local penSign = P({ Size = Vector3.new(1, 1, 1), Position = LOBBY + Vector3.new(35, 6, 0), Transparency = 1, Parent = f })
-	Build.billboard(penSign, "🐾 คอกสัตว์เลี้ยง", Color3.fromRGB(255, 220, 250), 0, UDim2.fromOffset(200, 40))
 	-- centrepiece: a giant golden King Chonkers statue on a glowing pedestal, ringed by spinning neon halos
 	local ok, err = pcall(function()
 		local HamsterBuilder = require(script.Parent.HamsterBuilder)
@@ -157,14 +149,25 @@ function LobbyService.buildLobby()
 	if not ok then warn("[Lobby] statue failed:", err) end
 	-- lighting for the whole place (client tints per map)
 	local L = game:GetService("Lighting")
-	L.Ambient = Color3.fromRGB(110, 80, 150)
-	L.OutdoorAmbient = Color3.fromRGB(140, 110, 180)
-	L.ClockTime = 20
-	L.Brightness = 1.5
+	L.Ambient = Color3.fromRGB(170, 140, 210)
+	L.OutdoorAmbient = Color3.fromRGB(200, 170, 230)
+	L.ClockTime = 17.6
+	L.Brightness = 3
+	L.ExposureCompensation = 0.1
+	if not L:FindFirstChild("SparkSky") then
+		local atm = Instance.new("Atmosphere")
+		atm.Name = "SparkSky"
+		atm.Density = 0.12
+		atm.Color = Color3.fromRGB(255, 190, 240)
+		atm.Decay = Color3.fromRGB(150, 110, 255)
+		atm.Glare = 0
+		atm.Haze = 0.4
+		atm.Parent = L
+	end
 	if not L:FindFirstChild("SparkBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "SparkBloom"
-		bloom.Intensity = 0.6
+		bloom.Intensity = 0.35
 		bloom.Size = 30
 		bloom.Threshold = 0.9
 		bloom.Parent = L

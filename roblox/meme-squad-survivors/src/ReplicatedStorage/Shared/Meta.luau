@@ -76,6 +76,23 @@ Meta.Talents = {
 Meta.TalentById = {}
 for _, t in ipairs(Meta.Talents) do Meta.TalentById[t.id] = t end
 
+---------------------------------------------------------------- player card titles + frames (by account level)
+Meta.Titles = {
+	{ lv = 1, title = "มือใหม่หัดจับแฮม", frame = "Bronze", c1 = Color3.fromRGB(230, 150, 90), c2 = Color3.fromRGB(120, 60, 30) },
+	{ lv = 5, title = "นักล่าแฮมสเตอร์", frame = "Silver", c1 = Color3.fromRGB(230, 235, 255), c2 = Color3.fromRGB(110, 120, 160) },
+	{ lv = 10, title = "ไอดอลสายลุย", frame = "Gold", c1 = Color3.fromRGB(255, 220, 90), c2 = Color3.fromRGB(200, 110, 20) },
+	{ lv = 20, title = "ราชาแห่งสนาม", frame = "Diamond", c1 = Color3.fromRGB(120, 240, 255), c2 = Color3.fromRGB(60, 90, 255) },
+	{ lv = 35, title = "ตำนานสปาร์ค", frame = "Spark", c1 = Color3.fromRGB(255, 90, 220), c2 = Color3.fromRGB(130, 50, 255) },
+	{ lv = 50, title = "เทพแฮมสเตอร์", frame = "Rainbow", c1 = Color3.fromRGB(255, 120, 120), c2 = Color3.fromRGB(120, 200, 255) },
+}
+function Meta.titleFor(level)
+	local best = Meta.Titles[1]
+	for _, t in ipairs(Meta.Titles) do
+		if level >= t.lv then best = t end
+	end
+	return best
+end
+
 ---------------------------------------------------------------- monetization
 -- Fill these ids from Creator Dashboard > Monetization. 0 = not created yet.
 -- In Studio, products with id 0 are granted for free so everything can be tested.
