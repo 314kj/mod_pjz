@@ -175,9 +175,9 @@ end
 -- monthly subscription (Roblox Experience Subscription). Create it in Creator Dashboard > Monetization >
 -- Subscriptions and paste its id (starts with "EXP-"). While empty, Studio grants it for testing.
 Meta.Subscription = {
-	id = "",
+	id = "EXP-7932920424086766126",
 	name = "Spark Pass รายเดือน",
-	priceText = "ประมาณ R$ 450 / เดือน (ตั้งราคาจริงใน Creator Dashboard)",
+	priceText = "$4.99 / เดือน (ราคาในประเทศไทยตามที่ Roblox แสดง)",
 	perks = {
 		{ icon = "💰", text = "เหรียญจากทุกรอบ +50%" },
 		{ icon = "🎁", text = "รางวัลล็อกอินรายวัน x2" },
