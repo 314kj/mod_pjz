@@ -1548,10 +1548,12 @@ local function endRun(run, reason)
 		local friendBonus = (run.mode == "Friends" and #(function() local l = {} for q in pairs(run.players) do table.insert(l, q) end return l end)() > 1) and 1.2 or 1
 		local coins = math.floor((wave * 18 + ps.kills * 0.5) * run.modeDef.reward * (RunManager.isVIP(p) and 1.25 or 1) * (RunManager.isSub(p) and 1.5 or 1) * friendBonus)
 		local d = DataService.get(p)
-		local ups, petUps = 0, 0
+		local ups, petUps, passXP, passUps = 0, 0, 0, 0
 		if d then
 			ups = DataService.addAccountXP(p, xp)
 			d.coins += coins
+			passXP = math.floor((wave * 10 + ps.kills * 0.25) * math.max(1, run.modeDef.reward))
+			passUps = DataService.addPassXP(d, passXP)
 			d.stats.runs += 1
 			d.stats.kills += ps.kills
 			d.stats.bestWave = math.max(d.stats.bestWave, wave)
@@ -1566,7 +1568,7 @@ local function endRun(run, reason)
 			local pet = d.petEquipped and d.pets[d.petEquipped]
 			if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
 		end
-		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE }
+		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps }
 	end
 	pushRun(run)
 	for p, r in pairs(results) do

@@ -120,6 +120,7 @@ Meta.Products = {
 	VIP = { id = 0, kind = "pass", name = "VIP (+25% เหรียญ, AFK ตั้งแต่ wave 20)", robux = 199 },
 	ProfileSlots = { id = 0, kind = "pass", name = "โปรไฟล์ 5 ช่อง", robux = 99 },
 	AutoMagnet = { id = 0, kind = "pass", name = "แม่เหล็กออโต้ (ดูดเมล็ดทั้งสนามตลอด)", robux = 99 },
+	HamsterPass = { id = 0, kind = "product", name = "Hamster Pass พรีเมียม (ซีซั่นนี้)", robux = 299, grant = { hpass = true } },
 	SeedPack = { id = 0, kind = "product", name = "เมล็ด +60 (รอบนี้)", robux = 15, grant = { seeds = 60 } },
 }
 for _, m in ipairs(Meta.Maps) do
@@ -127,6 +128,35 @@ for _, m in ipairs(Meta.Maps) do
 		Meta.Products[m.product] = { id = 0, kind = "product", name = "ปลดแมพ " .. m.name, robux = math.max(49, math.floor(m.price / 60)), grant = { map = m.id } }
 	end
 end
+
+---------------------------------------------------------------- Hamster Pass (season pass): free + premium track
+-- A season is one calendar month (UTC). Pass XP comes from runs; each tier needs XP_PER_TIER.
+-- reward kinds: coins = n, egg = "Basic"/"Shiny"/"Star" (free hatch), pet = { tier, form, stars }, map = id
+Meta.HamsterPass = { TIERS = 30, XP_PER_TIER = 250 }
+function Meta.hpassSeason() return os.date("!%Y-%m") end
+function Meta.hpassDaysLeft()
+	local now = os.time()
+	local t = os.date("!*t", now)
+	local nextMonth = os.time({ year = t.month == 12 and t.year + 1 or t.year, month = t.month % 12 + 1, day = 1, hour = 0 })
+	return math.max(0, math.ceil((nextMonth - now) / 86400))
+end
+local HP = {}
+for t = 1, Meta.HamsterPass.TIERS do
+	local free, prem = { coins = 150 + t * 30 }, { coins = 400 + t * 60 }
+	if t % 5 == 0 then free = { egg = t < 15 and "Basic" or "Shiny" } end
+	if t % 3 == 0 then prem = { egg = "Shiny" } end
+	if t % 6 == 0 then prem = { egg = "Star" } end
+	HP[t] = { free = free, prem = prem }
+end
+HP[1].prem = { pet = { tier = 6, form = "hamster" } }
+HP[10].free = { map = "Candy" }
+HP[15].prem = { map = "Arcade" }
+HP[20].prem = { pet = { tier = 14, form = "ghost", stars = 1 } }
+HP[25].prem = { map = "Cloud" }
+HP[28].free = { pet = { tier = 10, form = "animal" } }
+HP[30].free = { coins = 3000 }
+HP[30].prem = { pet = { tier = 20, form = "hamster", stars = 2 } }
+Meta.HamsterPass.rewards = HP
 
 -- real ids from Creator Dashboard (game passes use the pass id, products the developer product id)
 local IDS = {

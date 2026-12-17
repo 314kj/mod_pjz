@@ -137,10 +137,30 @@ local dailyBtn = Kit.button(top, "🎁", "gold", UDim2.fromOffset(44, 44), UDim2
 end)
 FX.bob(dailyBtn, 3)
 Kit.button(top, "❓", "cyan", UDim2.fromOffset(44, 44), UDim2.new(1, -636, 0, 12), function() renderTutorial(1) end)
+-- redeem code popup
+local function openRedeem()
+	local old = layers.FX:FindFirstChild("RedeemPopup")
+	if old then old:Destroy() return end
+	local holder = new("Frame", { Name = "RedeemPopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.4, ZIndex = 40, Parent = layers.FX })
+	local p = Kit.panel(holder, UDim2.fromOffset(520, 260), UDim2.fromScale(0.5, 0.5), "🎟 ใส่โค้ด", { sparkles = 6, close = function() holder:Destroy() end })
+	p.ZIndex = 41
+	local box = new("TextBox", { Size = UDim2.new(1, -60, 0, 56), Position = UDim2.fromOffset(30, 60), PlaceholderText = "พิมพ์โค้ดที่นี่", Text = "", ClearTextOnFocus = false, Font = Kit.FONT, TextScaled = true, BackgroundColor3 = C.bg, TextColor3 = C.gold, PlaceholderColor3 = C.dim, ZIndex = 42, Parent = p })
+	Kit.corner(box, 12)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), Parent = box })
+	Kit.button(p, "รับของ!", "gold", UDim2.fromOffset(220, 54), UDim2.new(0.5, -110, 0, 140), function()
+		local ok = req("redeem", box.Text)
+		if ok then
+			Sounds.play("reveal")
+			FX.flash(C.gold, 0.3)
+			holder:Destroy()
+		end
+	end).ZIndex = 42
+end
+Kit.button(top, "🎟", "pink", UDim2.fromOffset(44, 44), UDim2.new(1, -688, 0, 12), openRedeem)
 
 ---------------------------------------------------------------- lobby: nav + panels
-local nav = new("Frame", { Size = UDim2.fromOffset(150, 640), Position = UDim2.new(0, 16, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
-new("UIListLayout", { Padding = UDim.new(0, 7), Parent = nav })
+local nav = new("Frame", { Size = UDim2.fromOffset(150, 680), Position = UDim2.new(0, 16, 0.5, 26), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
+new("UIListLayout", { Padding = UDim.new(0, 6), Parent = nav })
 local panelHolder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = layers.Lobby })
 
 local screens = {}
@@ -158,7 +178,7 @@ local function refreshScreen()
 end
 local function closeBtn() return function() clear(panelHolder) state.screen = nil end end
 
-for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Collection", "📖 คอลเลกชั่น", "gold" }, { "Nursery", "🏥 อนุบาล", "pink" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Card", "🎴 การ์ดฉัน", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
+for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Collection", "📖 คอลเลกชั่น", "gold" }, { "HamsterPass", "🐹 แฮมพาส", "pink" }, { "Nursery", "🏥 อนุบาล", "pink" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Card", "🎴 การ์ดฉัน", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
 	Kit.button(nav, n[2], n[3], UDim2.fromOffset(150, 56), nil, function() openScreen(n[1]) end)
 end
 
@@ -894,6 +914,91 @@ screens.Collection = function(holder)
 	end
 end
 
+-- HAMSTER PASS: season track, free row + premium row
+local function hpassRewardView(cell, r)
+	if r.pet then
+		Kit.viewport(cell, PetBuilder.build(Pets.spec(r.pet.tier, r.pet.form), nil), UDim2.new(1, 0, 0, 80), UDim2.fromOffset(0, 4), false)
+		return Pets.nameOf(r.pet.tier, r.pet.form) .. ((r.pet.stars or 0) > 0 and (" " .. string.rep("★", r.pet.stars)) or "")
+	end
+	local icon, label
+	if r.coins then icon, label = "💰", r.coins .. " เหรียญ"
+	elseif r.egg then icon, label = "🥚", (Pets.Eggs[r.egg] and Pets.Eggs[r.egg].name or r.egg)
+	elseif r.map then icon, label = "🗺", "แมพ " .. ((Meta.MapById[r.map] and Meta.MapById[r.map].th) or r.map) end
+	Kit.text(cell, { Size = UDim2.new(1, 0, 0, 64), Position = UDim2.fromOffset(0, 12), Text = icon or "?", Stroke = false })
+	return label or ""
+end
+local hpassScrolled
+screens.HamsterPass = function(holder)
+	local prof = state.profile
+	if not (prof and prof.hpass) then return end
+	local hp = prof.hpass
+	local cfg = Meta.HamsterPass
+	local p = Kit.panel(holder, UDim2.fromOffset(1100, 600), UDim2.fromScale(0.56, 0.53), "🐹 Hamster Pass", { close = closeBtn() })
+	Kit.text(p, { Size = UDim2.new(0.6, 0, 0, 30), Position = UDim2.fromOffset(20, 40), Text = string.format("ขั้น %d / %d  ·  ซีซั่น %s  ·  เหลือ %d วัน", hp.level, cfg.TIERS, hp.season, hp.daysLeft), TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
+	local into = hp.xp - hp.level * cfg.XP_PER_TIER
+	local barBg = new("Frame", { Size = UDim2.new(0.6, 0, 0, 14), Position = UDim2.fromOffset(20, 76), BackgroundColor3 = Color3.fromRGB(50, 30, 80), Parent = p })
+	Kit.corner(barBg, 7)
+	local bar = new("Frame", { Size = UDim2.fromScale(hp.level >= cfg.TIERS and 1 or into / cfg.XP_PER_TIER, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = barBg })
+	Kit.corner(bar, 7)
+	Kit.gradient(bar, C.pink, C.gold, 0)
+	Kit.text(p, { Size = UDim2.new(0.6, 0, 0, 20), Position = UDim2.fromOffset(20, 94), Text = hp.level >= cfg.TIERS and "ครบทุกขั้นแล้ว! 🎉" or string.format("XP %d / %d  ·  เล่นรอบไหนก็ได้ ยิ่งไปไกลยิ่งได้เยอะ", into, cfg.XP_PER_TIER), Font = Kit.BODY, TextColor3 = C.dim, Stroke = false, TextXAlignment = Enum.TextXAlignment.Left })
+	Kit.button(p, "🎁 รับทั้งหมด", "green", UDim2.fromOffset(180, 50), UDim2.new(1, -420, 0, 46), function()
+		local ok, msg, res = req("hpass", { action = "all" })
+		if ok then Sounds.play("reveal") FX.flash(C.gold, 0.2) end
+	end)
+	if hp.premium then
+		Kit.button(p, "พรีเมียม ✓", "dark", UDim2.fromOffset(210, 50), UDim2.new(1, -230, 0, 46), function() end)
+	else
+		local b = Kit.button(p, "👑 ปลดพรีเมียม R$" .. Meta.Products.HamsterPass.robux, "gold", UDim2.fromOffset(210, 50), UDim2.new(1, -230, 0, 46), function() req("buy", "HamsterPass") end)
+		FX.shine(b, 2.5)
+	end
+	-- row labels
+	local rows = { { "ฟรี", C.cyan, 160 }, { "พรีเมียม 👑", C.gold, 340 } }
+	for _, r in ipairs(rows) do
+		local lab = new("Frame", { Size = UDim2.fromOffset(90, 160), Position = UDim2.fromOffset(20, r[3]), BackgroundColor3 = C.bg, BackgroundTransparency = 0.2, Parent = p })
+		Kit.corner(lab, 12)
+		new("UIStroke", { Color = r[2], Thickness = 2, Parent = lab })
+		Kit.text(lab, { Size = UDim2.new(1, -10, 0, 60), Position = UDim2.new(0, 5, 0.5, -30), Text = r[1], TextColor3 = r[2], TextWrapped = true })
+	end
+	local track = new("ScrollingFrame", { Size = UDim2.new(1, -140, 0, 410), Position = UDim2.fromOffset(120, 124), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UDim2.fromOffset(cfg.TIERS * 122 + 10, 0), Parent = p })
+	for t = 1, cfg.TIERS do
+		local x = (t - 1) * 122
+		local unlocked = t <= hp.level
+		Kit.text(track, { Size = UDim2.fromOffset(112, 26), Position = UDim2.fromOffset(x, 4), Text = (unlocked and "✓ " or "") .. "ขั้น " .. t, TextColor3 = unlocked and C.gold or C.dim })
+		for ri, track_ in ipairs({ "free", "prem" }) do
+			local r = cfg.rewards[t][track_]
+			local claimed = (track_ == "prem" and hp.prem or hp.free)[tostring(t)]
+			local canClaim = unlocked and not claimed and (track_ == "free" or hp.premium)
+			local cell = new("Frame", { Size = UDim2.fromOffset(112, 160), Position = UDim2.fromOffset(x, 36 + (ri - 1) * 180), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = track })
+			Kit.corner(cell, 12)
+			local c1 = track_ == "prem" and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(80, 200, 255)
+			Kit.gradient(cell, (canClaim and c1 or c1:Lerp(C.bg, 0.65)), C.bg, 150)
+			if canClaim then Kit.glowStroke(cell, 3, c1, Color3.new(1, 1, 1)) else new("UIStroke", { Color = c1:Lerp(C.bg, 0.4), Thickness = 1.5, Parent = cell }) end
+			local label = hpassRewardView(cell, r)
+			Kit.text(cell, { Size = UDim2.new(1, -8, 0, 34), Position = UDim2.fromOffset(4, 86), Text = label, TextWrapped = true, Font = Kit.BODY, Stroke = false })
+			if claimed then
+				local cover = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 5, Parent = cell })
+				Kit.text(cover, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0.5, -20), Text = "รับแล้ว ✓", TextColor3 = C.green, ZIndex = 6 })
+			elseif canClaim then
+				local btn = Kit.button(cell, "รับ!", track_ == "prem" and "gold" or "cyan", UDim2.new(1, -12, 0, 32), UDim2.new(0, 6, 1, -38), function()
+					local ok = req("hpass", { tier = t, track = track_ })
+					if ok then Sounds.play("reveal") end
+				end)
+				FX.bob(btn, 2)
+			elseif track_ == "prem" and not hp.premium then
+				Kit.text(cell, { Size = UDim2.new(1, 0, 0, 28), Position = UDim2.new(0, 0, 1, -34), Text = "🔒 พรีเมียม", TextColor3 = C.gold, Font = Kit.BODY, Stroke = false })
+			else
+				Kit.text(cell, { Size = UDim2.new(1, 0, 0, 28), Position = UDim2.new(0, 0, 1, -34), Text = "🔒 ขั้น " .. t, TextColor3 = C.dim, Font = Kit.BODY, Stroke = false })
+			end
+		end
+	end
+	-- jump to the first unclaimed / current tier
+	local focus = math.max(1, math.min(hp.level, cfg.TIERS))
+	task.defer(function()
+		if track.Parent then track.CanvasPosition = Vector2.new(math.max(0, (focus - 3) * 122), 0) end
+	end)
+end
+
 -- MAPS
 screens.Maps = function(holder)
 	local prof = state.profile
@@ -1365,13 +1470,14 @@ end
 
 local function renderResults(r)
 	clear(modal)
-	local p = Kit.panel(modal, UDim2.fromOffset(560, 420), UDim2.fromScale(0.5, 0.5), "สรุปผล", { sparkles = 12 })
+	local p = Kit.panel(modal, UDim2.fromOffset(560, 470), UDim2.fromScale(0.5, 0.5), "สรุปผล", { sparkles = 12 })
 	local lines = {
 		{ "รอดถึง Wave", tostring(r.wave), C.gold },
 		{ "กำจัดหนู", tostring(r.kills), C.text },
 		{ "ดาเมจรวม", tostring(r.damage), C.text },
 		{ "XP ไอดี (" .. Meta.Modes[r.mode].name .. ")", "+" .. r.xp, C.cyan },
 		{ "เหรียญ", "+" .. r.coins, C.gold },
+		{ "🐹 Hamster Pass XP", "+" .. (r.passXP or 0) .. ((r.passUps or 0) > 0 and ("  (ขั้น +" .. r.passUps .. ")") or ""), C.pink },
 	}
 	for i, l in ipairs(lines) do
 		Kit.text(p, { Size = UDim2.new(0.6, -20, 0, 34), Position = UDim2.fromOffset(30, 40 + i * 42), Text = l[1], TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY })

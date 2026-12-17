@@ -104,6 +104,10 @@ local function grant(player, key)
 		end
 	end
 	if g.map then d.maps[g.map] = true end
+	if g.hpass then
+		DataService.hpass(d).premium = true
+		text = "ปลดล็อก Hamster Pass พรีเมียมแล้ว! 🐹✨ รับของรางวัลได้เลย"
+	end
 	if g.egg then
 		local ok, msg = PetService.hatch(player, g.egg)
 		if ok then text = msg end
@@ -155,6 +159,10 @@ end)
 function Monetization.buy(player, key)
 	local p = Meta.Products[key]
 	if not p then return false end
+	if p.grant and p.grant.hpass then
+		local d = DataService.get(player)
+		if d and DataService.hpass(d).premium then return false, "มี Hamster Pass พรีเมียมของซีซั่นนี้แล้ว" end
+	end
 	if p.grant and p.grant.egg and not Monetization.paidRandomAllowed(player) then
 		return false, "ไอเท็มสุ่มแบบเติมเงินไม่เปิดในประเทศของคุณ"
 	end

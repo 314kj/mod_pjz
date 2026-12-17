@@ -152,6 +152,24 @@ function DataService.talentPointsFree(profile)
 	return (profile.level - 1) - spent
 end
 
+-- Hamster Pass state for the current season (resets when the month changes)
+function DataService.hpass(d)
+	local season = Meta.hpassSeason()
+	if not d.hpass or d.hpass.season ~= season then
+		d.hpass = { season = season, xp = 0, premium = false, free = {}, prem = {} }
+	end
+	return d.hpass
+end
+function DataService.hpassLevel(hp)
+	return math.min(Meta.HamsterPass.TIERS, math.floor(hp.xp / Meta.HamsterPass.XP_PER_TIER))
+end
+function DataService.addPassXP(d, xp)
+	local hp = DataService.hpass(d)
+	local before = DataService.hpassLevel(hp)
+	hp.xp += math.max(0, math.floor(xp))
+	return DataService.hpassLevel(hp) - before
+end
+
 function DataService.addPetXP(pet, xp)
 	if pet.level >= Pets.MAX_LEVEL then return 0 end
 	pet.xp += xp

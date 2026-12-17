@@ -13,6 +13,7 @@ local Monetization = require(Modules.Monetization)
 local Leaderboard = require(Modules.Leaderboard)
 local ChannelService = require(Modules.ChannelService)
 local PenService = require(Modules.PenService)
+local Codes = require(Modules.Codes)
 
 Players.CharacterAutoLoads = false
 
@@ -69,6 +70,10 @@ local function profileSnapshot(player)
 		magnet = d.magnet or { range = 0, speed = 0 },
 		collection = d.collection or {},
 		tutorialDone = d.tutorialDone == true,
+		hpass = (function()
+			local hp = DataService.hpass(d)
+			return { season = hp.season, xp = hp.xp, level = DataService.hpassLevel(hp), premium = hp.premium, free = hp.free, prem = hp.prem, daysLeft = Meta.hpassDaysLeft() }
+		end)(),
 		autoMagnet = Monetization.ownsPass(player, "AutoMagnet"),
 	}
 end
@@ -241,6 +246,93 @@ handlers.afk = function(player, on)
 	return RunManager.setAFK(player, on)
 end
 
+-- Hamster Pass: claim one reward ({ tier, track = "free"/"prem" }) or everything unlocked ("all")
+local function giveHpassReward(player, d, r)
+	if r.coins then
+		d.coins += r.coins
+		return r.coins .. " เหรียญ"
+	elseif r.egg then
+		if r.egg == "Star" and not Monetization.paidRandomAllowed(player) then
+			d.coins += 1500
+			return "1500 เหรียญ (แทนไข่ดาว)"
+		end
+		local ok, msg = PetService.hatch(player, r.egg .. "Free")
+		return ok and msg or ("ไข่" .. r.egg)
+	elseif r.pet then
+		local uid = DataService.newPet(d, r.pet.tier, r.pet.form)
+		d.pets[uid].stars = r.pet.stars
+		return Pets.nameOf(r.pet.tier, r.pet.form) .. ((r.pet.stars or 0) > 0 and (" " .. string.rep("★", r.pet.stars)) or "")
+	elseif r.map then
+		if d.maps[r.map] then
+			d.coins += 1000
+			return "1000 เหรียญ (มีแมพนี้แล้ว)"
+		end
+		d.maps[r.map] = true
+		local m = Meta.MapById[r.map]
+		return "แมพ " .. (m and m.th or r.map)
+	end
+	return "?"
+end
+handlers.hpass = function(player, arg)
+	local d = DataService.get(player)
+	if not d or type(arg) ~= "table" then return false end
+	local hp = DataService.hpass(d)
+	local level = DataService.hpassLevel(hp)
+	local got = {}
+	local function claim(tier, track)
+		local key = tostring(tier)
+		if tier < 1 or tier > level then return end
+		if track == "prem" and not hp.premium then return end
+		local list = track == "prem" and hp.prem or hp.free
+		if list[key] then return end
+		local r = Meta.HamsterPass.rewards[tier][track]
+		if not r then return end
+		list[key] = true
+		table.insert(got, giveHpassReward(player, d, r))
+	end
+	if arg.action == "all" then
+		for t = 1, level do
+			claim(t, "free")
+			claim(t, "prem")
+		end
+	else
+		claim(math.floor(tonumber(arg.tier) or 0), arg.track == "prem" and "prem" or "free")
+	end
+	if #got == 0 then return false, "ยังไม่มีของให้รับ" end
+	return true, "ได้รับ: " .. table.concat(got, ", "), { got = got }
+end
+
+-- redeem code ("ใส่โค้ด")
+handlers.redeem = function(player, code)
+	local d = DataService.get(player)
+	code = string.upper((tostring(code or ""):gsub("%s", "")))
+	local def = Codes.LIST[code]
+	if not (d and def) then return false, "โค้ดไม่ถูกต้อง" end
+	d.codes = d.codes or {}
+	if d.codes[code] then return false, "ใช้โค้ดนี้ไปแล้ว" end
+	if not Codes.reserve(code, player.UserId) then return false, "โค้ดนี้ถูกใช้ครบแล้ว" end
+	d.codes[code] = os.time()
+	local r = def.reward
+	local got = {}
+	if r.coins then d.coins += r.coins table.insert(got, r.coins .. " เหรียญ") end
+	if r.allMaps then
+		for _, m in ipairs(Meta.Maps) do d.maps[m.id] = true end
+		table.insert(got, "แมพทุกแมพ")
+	end
+	if r.hpass then
+		DataService.hpass(d).premium = true
+		table.insert(got, "Hamster Pass พรีเมียม (ซีซั่นนี้)")
+	end
+	if r.eggs then
+		local hatched = 0
+		for _ = 1, r.eggs.n do
+			if PetService.hatch(player, r.eggs.egg .. "Free") then hatched += 1 end
+		end
+		table.insert(got, "ไข่ " .. hatched .. " ฟอง")
+	end
+	return true, "🎟 " .. (def.label or "โค้ด") .. ": " .. table.concat(got, ", "), { got = got }
+end
+
 handlers.tutorialDone = function(player)
 	local d = DataService.get(player)
 	if d then d.tutorialDone = true end
@@ -332,6 +424,12 @@ handlers.subEgg = function(player)
 end
 
 -- Studio-only test helper: max out every pet so stars/breeding can be tested quickly
+handlers.debugPassXP = function(player, n)
+	if not game:GetService("RunService"):IsStudio() then return false end
+	DataService.addPassXP(DataService.get(player), tonumber(n) or 1000)
+	return true, "[Studio] +Pass XP"
+end
+
 handlers.debugPets = function(player)
 	if not game:GetService("RunService"):IsStudio() then return false end
 	local d = DataService.get(player)
