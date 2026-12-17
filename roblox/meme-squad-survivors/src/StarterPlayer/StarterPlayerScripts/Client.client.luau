@@ -1571,10 +1571,10 @@ local function applyMapLighting(mapId)
 		-- soft and dim: low contrast so the neon does not sting the eyes
 		cc.TintColor = Color3.fromRGB(235, 222, 230)
 		cc.Saturation = -0.15
-		cc.Brightness = -0.03
+		cc.Brightness = 0.02
 		cc.Contrast = 0.06
-		Lighting.Ambient = Color3.fromRGB(74, 68, 92)
-		Lighting.OutdoorAmbient = Color3.fromRGB(80, 74, 100)
+		Lighting.Ambient = Color3.fromRGB(104, 96, 118)
+		Lighting.OutdoorAmbient = Color3.fromRGB(116, 108, 132)
 	end
 end
 

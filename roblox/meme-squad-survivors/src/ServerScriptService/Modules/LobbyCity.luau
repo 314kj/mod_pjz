@@ -367,7 +367,7 @@ local function window(parent, cf, rng, round)
 	if r < 0.06 then
 		color, m, tr = GLOW[rng:NextInteger(1, #GLOW)], NEON, 0.45
 	elseif r < 0.3 then
-		color, m = WARM, Enum.Material.SmoothPlastic
+		color, m, tr = WARM, NEON, 0.6 -- soft lamp glow, too faint to bloom
 	end
 	if round then
 		P(parent, { Shape = CYL, Size = Vector3.new(0.4, 3, 3), CFrame = cf * CFrame.Angles(0, math.rad(90), 0), Color = color, Material = m, Transparency = tr, CanCollide = false })
