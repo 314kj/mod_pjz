@@ -313,6 +313,80 @@ local function citizens(parent, paths)
 	end)
 end
 
+-- one building kit for the whole town: brick tenements with shopfronts, fire escapes, rooftop clutter
+local BRICKS = { Color3.fromRGB(110, 62, 62), Color3.fromRGB(86, 64, 92), Color3.fromRGB(70, 82, 90), Color3.fromRGB(122, 84, 60) }
+local WINDOW_LIT = { Color3.fromRGB(255, 200, 120), Color3.fromRGB(255, 150, 200), Color3.fromRGB(140, 230, 255) }
+local function tenement(parent, cf, floors, w, d, rng, shop)
+	local fh = 9
+	local h = floors * fh
+	local brick = BRICKS[rng:NextInteger(1, #BRICKS)]
+	local body = P(parent, { Size = Vector3.new(w, h, d), CFrame = cf * CFrame.new(0, h / 2, 0), Color = brick, Material = Enum.Material.Brick })
+	-- floor ledges + window grid on the street face (-Z of cf)
+	for f = 1, floors do
+		local y = (f - 1) * fh
+		P(parent, { Size = Vector3.new(w + 0.6, 0.6, d + 0.6), CFrame = cf * CFrame.new(0, y + fh, 0), Color = brick:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Concrete, CanCollide = false })
+		if f > 1 or not shop then
+			local n = math.max(1, math.floor(w / 6))
+			for k = 1, n do
+				local x = -w / 2 + (k - 0.5) * (w / n)
+				local lit = rng:NextNumber() < 0.55
+				P(parent, { Size = Vector3.new(2.6, 3.6, 0.3), CFrame = cf * CFrame.new(x, y + 4.6, -d / 2 - 0.05), Color = lit and WINDOW_LIT[rng:NextInteger(1, #WINDOW_LIT)] or Color3.fromRGB(30, 26, 40), Material = lit and NEON or Enum.Material.Glass, Transparency = lit and 0.25 or 0.1, CanCollide = false })
+				P(parent, { Size = Vector3.new(3.2, 0.35, 0.8), CFrame = cf * CFrame.new(x, y + 2.6, -d / 2 - 0.3), Color = Color3.fromRGB(60, 50, 50), Material = Enum.Material.Concrete, CanCollide = false })
+				if lit and rng:NextNumber() < 0.25 then
+					-- AC unit under the window
+					P(parent, { Size = Vector3.new(2, 1.4, 1.2), CFrame = cf * CFrame.new(x + 1.6, y + 1.8, -d / 2 - 0.6), Color = Color3.fromRGB(170, 170, 175), Material = Enum.Material.Metal, CanCollide = false })
+				end
+			end
+		end
+	end
+	-- fire escape on the right side
+	if floors >= 2 then
+		for f = 2, floors do
+			local y = (f - 1) * fh
+			P(parent, { Size = Vector3.new(0.4, 0.3, 4), CFrame = cf * CFrame.new(w / 2 + 1.6, y + 0.2, -d / 2 + 3), Color = Color3.fromRGB(40, 36, 44), Material = Enum.Material.DiamondPlate, CanCollide = true })
+			P(parent, { Size = Vector3.new(3, 0.3, 4), CFrame = cf * CFrame.new(w / 2 + 1.5, y + 0.2, -d / 2 + 3), Color = Color3.fromRGB(40, 36, 44), Material = Enum.Material.DiamondPlate })
+			P(parent, { Size = Vector3.new(0.2, 2.4, 4), CFrame = cf * CFrame.new(w / 2 + 3, y + 1.4, -d / 2 + 3), Color = Color3.fromRGB(40, 36, 44), Material = Enum.Material.Metal, CanCollide = false })
+			P(parent, { Size = Vector3.new(0.3, fh * 1.05, 0.3), CFrame = cf * CFrame.new(w / 2 + 2.4, y - fh / 2 + 0.3, -d / 2 + 4.6) * CFrame.Angles(math.rad(-22), 0, 0), Color = Color3.fromRGB(40, 36, 44), Material = Enum.Material.Metal, CanCollide = false })
+		end
+	end
+	-- rooftop: parapet, water tank, antenna
+	P(parent, { Size = Vector3.new(w + 0.8, 1.6, d + 0.8), CFrame = cf * CFrame.new(0, h + 0.8, 0), Color = brick:Lerp(Color3.new(0, 0, 0), 0.4), Material = Enum.Material.Concrete, CanCollide = false })
+	if rng:NextNumber() < 0.6 then
+		P(parent, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 4.4, 4.4), CFrame = cf * CFrame.new(-w / 4, h + 4.2, d / 6) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 85, 60), Material = Enum.Material.WoodPlanks, CanCollide = false })
+		for _, o in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+			P(parent, { Size = Vector3.new(0.3, 2, 0.3), CFrame = cf * CFrame.new(-w / 4 + o[1] * 1.6, h + 1.4, d / 6 + o[2] * 1.6), Color = Color3.fromRGB(50, 40, 40), CanCollide = false })
+		end
+	end
+	if rng:NextNumber() < 0.5 then
+		P(parent, { Size = Vector3.new(0.3, 7, 0.3), CFrame = cf * CFrame.new(w / 3, h + 4, 0), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.Metal, CanCollide = false })
+		local blink = P(parent, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), CFrame = cf * CFrame.new(w / 3, h + 7.6, 0), Color = Color3.fromRGB(255, 40, 60), Material = NEON, CanCollide = false })
+		Build.light(blink, Color3.fromRGB(255, 40, 60), 8, 0.8)
+	end
+	-- drain pipe down the left corner
+	P(parent, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 0.8, 0.8), CFrame = cf * CFrame.new(-w / 2 - 0.4, h / 2, -d / 2 - 0.4) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(90, 80, 70), Material = Enum.Material.CorrodedMetal, CanCollide = false })
+	-- ground-floor shopfront
+	if shop then
+		P(parent, { Size = Vector3.new(w - 2, 6, 0.3), CFrame = cf * CFrame.new(0, 3.4, -d / 2 - 0.05), Color = Color3.fromRGB(255, 220, 160), Material = NEON, Transparency = 0.55, CanCollide = false })
+		-- metal awning
+		P(parent, { Size = Vector3.new(w - 1, 0.3, 3), CFrame = cf * CFrame.new(0, 7.2, -d / 2 - 1.4) * CFrame.Angles(math.rad(12), 0, 0), Color = Color3.fromRGB(90, 96, 104), Material = Enum.Material.CorrodedMetal, CanCollide = false })
+		neonSign(parent, cf * CFrame.new(0, 8.6, -d / 2 - 0.5) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(math.min(w - 2, 14), 2.6), shop[1], shop[2], shop[3])
+	end
+	return body, h
+end
+
+-- a row of tenements along a street; cf = street start, facing the street (+X along the row)
+local function street(parent, cf, count, rng, shops)
+	local x = 0
+	for i = 1, count do
+		local w = rng:NextInteger(12, 18)
+		local floors = rng:NextInteger(2, 5)
+		local shop = shops and shops[i]
+		tenement(parent, cf * CFrame.new(x + w / 2, 0, 0), floors, w, 14, rng, shop)
+		x += w + 6 -- alley between buildings
+	end
+	return x
+end
+
 function LobbyCity.punk(city)
 	local R = LobbyCity.RADIUS
 	local punk = Instance.new("Folder")
@@ -320,66 +394,36 @@ function LobbyCity.punk(city)
 	punk.Parent = city
 	local rng = Random.new(42)
 
-	-- neon street: a market row from the stage down to the bridge
-	for i = 0, 5 do
-		for _, side in ipairs({ -1, 1 }) do
-			local z = 74 + i * 7
-			local x = side * 12
-			local col = ({ PINK, CYAN, GOLD, Color3.fromRGB(140, 255, 120) })[(i + (side > 0 and 1 or 0)) % 4 + 1]
-			P(punk, { Size = Vector3.new(6, 3, 4), Position = Vector3.new(x, 1.5, z), Color = Color3.fromRGB(120, 90, 70), Material = Enum.Material.Wood })
-			for k = 0, 3 do
-				P(punk, { Size = Vector3.new(1.6, 0.3, 5), CFrame = CFrame.new(x - 2.4 + k * 1.6, 5.6, z) * CFrame.Angles(0, 0, math.rad(side * -14)), Color = k % 2 == 0 and col or Color3.new(1, 1, 1), CanCollide = false })
-			end
-			for _, dz in ipairs({ -1.8, 1.8 }) do
-				P(punk, { Size = Vector3.new(0.3, 5.6, 0.3), Position = Vector3.new(x - side * 2.8, 2.8, z + dz), Color = Color3.fromRGB(60, 45, 40), CanCollide = false })
-			end
-			local goods = P(punk, { Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Position = Vector3.new(x, 3.5, z), Color = col, Material = NEON, CanCollide = false })
-			Build.light(goods, col, 8, 0.6)
-		end
-	end
-	cable(punk, Vector3.new(-14, 9, 72), Vector3.new(14, 9, 72), PINK, 2)
-	cable(punk, Vector3.new(-14, 9, 86), Vector3.new(14, 9, 86), CYAN, 2)
-	cable(punk, Vector3.new(-14, 9, 100), Vector3.new(14, 9, 100), GOLD, 2)
-	neonSign(punk, CFrame.new(0, 13, 70) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(22, 4.5), "SEED STREET", PINK, "ถนนเมล็ดทอง · ตลาดใต้ดิน")
-
-	-- shop signs on the landmarks
-	neonSign(punk, CFrame.new(-130, 13.5, 6.4), Vector2.new(14, 3.5), "BUBBLE TEA", CYAN, "ชานมฟรี!")
-	neonSign(punk, CFrame.new(0, 30, -130.6), Vector2.new(30, 6), "HAMSTER WHEEL CO.", GOLD, "โรงงานพลังล้อหนู · ตั้งแต่ปี 1999")
-	neonSign(punk, CFrame.new(140, 8, -20) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(16, 4), "PARKOUR", Color3.fromRGB(140, 255, 120), "ขึ้นยอดรับรางวัล")
-
-	-- graffiti walls around town
-	local tags = { { "HAMS RULE", { PINK, Color3.new(0, 0, 0) } }, { "NO CATS!!", { CYAN, PINK } }, { "SQUEAK", { GOLD, PURPLE } }, { "ชีส > ทุกอย่าง", { Color3.fromRGB(140, 255, 120), Color3.new(0, 0, 0) } }, { "SPARK SQUAD", { PINK, CYAN } }, { "WHEEL = LIFE", { GOLD, Color3.new(0, 0, 0) } } }
+	-- graffiti on alley-facing walls near the plaza
+	local tags = { { "HAMS RULE", { PINK, Color3.new(0, 0, 0) } }, { "NO CATS!!", { CYAN, PINK } }, { "SQUEAK", { GOLD, PURPLE } }, { "ชีส > ทุกอย่าง", { Color3.fromRGB(140, 255, 120), Color3.new(0, 0, 0) } } }
 	for i, t in ipairs(tags) do
-		local a = i / #tags * math.pi * 2 + 0.6
-		local r = 175
-		local pos = Vector3.new(math.cos(a) * r, 4, math.sin(a) * r)
-		if math.abs(pos.Z - 120) > 16 then
-			graffiti(punk, CFrame.lookAt(pos, Vector3.new(0, 4, 0)), Vector2.new(16, 8), t[1], t[2])
-		end
+		local a = i / #tags * math.pi * 2 + 0.785
+		local pos = Vector3.new(math.cos(a) * 92, 4, math.sin(a) * 92)
+		graffiti(punk, CFrame.lookAt(pos, Vector3.new(0, 4, 0)), Vector2.new(14, 7), t[1], t[2])
 	end
 
-	-- overhead cables + lanterns criss-crossing the main square
-	for i = 1, 10 do
-		local a1 = rng:NextNumber() * math.pi * 2
-		local a2 = a1 + math.pi + rng:NextNumber(-0.6, 0.6)
-		cable(punk, Vector3.new(math.cos(a1) * 70, 38 + rng:NextNumber(0, 16), math.sin(a1) * 70), Vector3.new(math.cos(a2) * 70, 38 + rng:NextNumber(0, 16), math.sin(a2) * 70), ({ PINK, CYAN, GOLD })[i % 3 + 1], 8)
+	-- overhead cables + lanterns over the plaza ring road
+	for i = 1, 12 do
+		local a1 = i / 12 * math.pi * 2
+		local a2 = a1 + 0.5
+		cable(punk, Vector3.new(math.cos(a1) * 86, 22, math.sin(a1) * 86), Vector3.new(math.cos(a2) * 86, 22, math.sin(a2) * 86), ({ PINK, CYAN, GOLD })[i % 3 + 1], 3)
 	end
 
-	-- steam vents and wet puddles reflecting the neon
-	for i = 1, 14 do
-		local a = rng:NextNumber() * math.pi * 2
-		local r = rng:NextNumber(75, R - 15)
+	-- steam vents and wet puddles on the ring road
+	for i = 1, 16 do
+		local a = i / 16 * math.pi * 2 + 0.2
+		local r = i % 2 == 0 and 80 or 84
 		local pos = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
 		if math.abs(pos.Z - 120) > 14 then
-			if i % 2 == 0 then steamVent(punk, pos) else puddle(punk, pos, rng:NextNumber(4, 9), rng:NextNumber(3, 7)) end
+			if i % 3 == 0 then steamVent(punk, pos) else puddle(punk, pos, rng:NextNumber(4, 8), rng:NextNumber(3, 6)) end
 		end
 	end
 
-	-- big pipes running along the cave wall with steam bursts
+	-- big pipes running up the cave wall
 	for i = 1, 8 do
 		local a = i / 8 * math.pi * 2 + 0.35
 		local base = Vector3.new(math.cos(a) * (R - 6), 0, math.sin(a) * (R - 6))
-		local h = 46 + (i % 3) * 14
+		local h = 60 + (i % 3) * 16
 		P(punk, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 3.2, 3.2), CFrame = CFrame.new(base + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(130, 90, 70), Material = Enum.Material.CorrodedMetal })
 		for y = 8, h - 6, 12 do
 			P(punk, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 4, 4), CFrame = CFrame.new(base + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(90, 70, 60), Material = Enum.Material.Metal })
@@ -387,104 +431,177 @@ function LobbyCity.punk(city)
 		steamVent(punk, base + Vector3.new(0, h, 0))
 	end
 
-	-- skyscraper detail: rooftop antennas with blinking red lights + AC units
-	for _, b in ipairs(city:GetChildren()) do
-		if b:IsA("BasePart") and b.Material == Enum.Material.Concrete and b.Size.Y > 18 then
-			local top = b.Position + Vector3.new(0, b.Size.Y / 2, 0)
-			P(punk, { Size = Vector3.new(0.4, 8, 0.4), Position = top + Vector3.new(b.Size.X * 0.3, 4, 0), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.Metal, CanCollide = false })
-			local blink = P(punk, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.8, 0.8, 0.8), Position = top + Vector3.new(b.Size.X * 0.3, 8.4, 0), Color = Color3.fromRGB(255, 40, 60), Material = NEON, CanCollide = false })
-			Build.light(blink, Color3.fromRGB(255, 40, 60), 10, 1)
-			P(punk, { Size = Vector3.new(2.4, 1.6, 2.4), Position = top + Vector3.new(-b.Size.X * 0.25, 0.8, b.Size.Z * 0.2), Color = Color3.fromRGB(170, 170, 180), Material = Enum.Material.Metal })
-		end
+	-- street lamps along the ring road and the props that fit the theme
+	for i = 1, 16 do
+		local a = i / 16 * math.pi * 2
+		prop(punk, "City_05", Vector3.new(math.cos(a) * 77, 0, math.sin(a) * 77), 11, -math.deg(a) - 90)
 	end
+	for _, pl in ipairs({
+		{ "City_04", Vector3.new(46, 0, -128), 16, 20 }, { "City_04", Vector3.new(-50, 0, -124), 16, -15 },
+		{ "City_11", Vector3.new(-30, 0, -112), 14, 0 }, { "City_10", Vector3.new(34, 0, -108), 6, 10 }, { "City_10", Vector3.new(-14, 0, -110), 6, 0 },
+		{ "City_03", Vector3.new(26, 0, -175), 14, 0 }, { "City_03", Vector3.new(-26, 0, -175), 14, 180 },
+		{ "City_15", Vector3.new(-104, 0, 40), 5, 0 }, { "City_15", Vector3.new(98, 0, 46), 5, 90 }, { "City_15", Vector3.new(60, 0, 150), 5, 0 },
+		{ "City_12", Vector3.new(-150, 0, 80), 6, 0 }, { "City_12", Vector3.new(150, 0, 90), 6, 0 }, { "City_12", Vector3.new(-175, 0, -70), 6, 0 }, { "City_12", Vector3.new(170, 0, -80), 6, 0 }, { "City_12", Vector3.new(-30, 0, 200), 6, 0 },
+		{ "City_13", Vector3.new(-190, 0, 30), 18, 0 }, { "City_13", Vector3.new(190, 0, -20), 18, 90 }, { "City_13", Vector3.new(60, 0, -200), 18, 30 }, { "City_13", Vector3.new(-120, 0, -165), 18, 60 },
+		{ "City_07", Vector3.new(0, 0, 90), 9, 180 },
+	}) do prop(punk, pl[1], pl[2], pl[3], pl[4]) end
 
-	-- generated 3D props (when available): placed by zone
-	local placements = {
-		{ "City_01", Vector3.new(-30, 0, 96), 9, 90 }, { "City_01", Vector3.new(30, 0, 60), 9, -90 },
-		{ "City_02", Vector3.new(-60, 0, 150), 10, 0 }, { "City_02", Vector3.new(70, 0, -90), 10, 45 },
-		{ "City_03", Vector3.new(-40, 0, -165), 14, 0 }, { "City_03", Vector3.new(45, 0, -170), 14, 30 },
-		{ "City_04", Vector3.new(90, 0, -120), 16, 20 }, { "City_04", Vector3.new(-100, 0, -110), 16, -30 },
-		{ "City_05", Vector3.new(-20, 0, 70), 12, 0 }, { "City_05", Vector3.new(20, 0, 110), 12, 180 }, { "City_05", Vector3.new(-90, 0, 40), 12, 90 }, { "City_05", Vector3.new(100, 0, 40), 12, -90 },
-		{ "City_06", Vector3.new(-118, 0, 8), 7, 90 }, { "City_06", Vector3.new(40, 0, 75), 7, -90 },
-		{ "City_07", Vector3.new(0, 0, 95), 10, 180 },
-		{ "City_08", Vector3.new(-80, 0, -60), 18, 60 }, { "City_08", Vector3.new(85, 0, 90), 18, -120 },
-		{ "City_09", Vector3.new(120, 0, -40), 12, 0 },
-		{ "City_10", Vector3.new(30, 0, -122), 6, 0 }, { "City_10", Vector3.new(-60, 0, 30), 6, 40 }, { "City_10", Vector3.new(60, 0, 140), 6, 0 },
-		{ "City_11", Vector3.new(-45, 0, -140), 16, 0 },
-		{ "City_12", Vector3.new(-150, 0, 80), 6, 0 }, { "City_12", Vector3.new(150, 0, 90), 6, 0 }, { "City_12", Vector3.new(-170, 0, -60), 6, 0 }, { "City_12", Vector3.new(160, 0, -80), 6, 0 },
-		{ "City_13", Vector3.new(-185, 0, 30), 18, 0 }, { "City_13", Vector3.new(185, 0, -20), 18, 90 }, { "City_13", Vector3.new(30, 0, -195), 18, 30 },
-		{ "City_14", Vector3.new(14, 0, 64), 4, 70 }, { "City_14", Vector3.new(-70, 0, 70), 4, 10 },
-		{ "City_15", Vector3.new(-26, 0, 112), 5, 0 }, { "City_15", Vector3.new(75, 0, 10), 5, 90 },
-		{ "City_16", Vector3.new(60, 0, 50), 8, -45 }, { "City_16", Vector3.new(64, 0, 44), 8, -45 },
-		{ "City_17", Vector3.new(-12, 0, 104), 10, 0 }, { "City_17", Vector3.new(12, 0, 78), 10, 0 },
-		{ "City_18", Vector3.new(-8, 0, 140), 4, 0 }, { "City_18", Vector3.new(110, 0, -10), 4, 90 },
-	}
-	for _, pl in ipairs(placements) do prop(punk, pl[1], pl[2], pl[3], pl[4]) end
-
-	-- hamster citizens strolling around town
+	-- hamster citizens strolling the ring road and the avenues
 	local paths = {}
 	for i = 1, 10 do
-		local r = 85 + (i % 4) * 22
+		local r = 80 + (i % 3) * 3
 		local pts = {}
-		for k = 0, 7 do
-			local a = k / 8 * math.pi * 2 + i
+		for k = 0, 11 do
+			local a = (i % 2 == 0 and -1 or 1) * k / 12 * math.pi * 2 + i
 			table.insert(pts, Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
-		end
-		if i % 2 == 0 then
-			local rev = {}
-			for k = #pts, 1, -1 do table.insert(rev, pts[k]) end
-			pts = rev
 		end
 		table.insert(paths, pts)
 	end
-	table.insert(paths, { Vector3.new(-6, 0, 72), Vector3.new(-6, 0, 108), Vector3.new(6, 0, 108), Vector3.new(6, 0, 72) })
+	table.insert(paths, { Vector3.new(-4, 0, 70), Vector3.new(-4, 0, 108), Vector3.new(4, 0, 108), Vector3.new(4, 0, 70) })
+	table.insert(paths, { Vector3.new(-70, 0, -4), Vector3.new(-150, 0, -4), Vector3.new(-150, 0, 4), Vector3.new(-70, 0, 4) })
 	citizens(punk, paths)
 end
 
 ---------------------------------------------------------------- build
+-- Layout (top view, stage in the middle):
+--   North  : Wheelworks factory district (the landmark)
+--   East   : Tower district (parkour scaffold tower between tenements)
+--   South  : river + bridge, tenement blocks across the water
+--   West   : Seed Street shopping avenue (bubble tea shop)
+--   Ring road around the plaza ties everything together.
 function LobbyCity.build(f)
 	local city = Instance.new("Folder")
 	city.Name = "HamsterCity"
 	city.Parent = f
 	local R = LobbyCity.RADIUS
-
-	-- ground ring around the stage (slightly below it) with neon street rings
+	local rng = Random.new(7)
 	LobbyCity.terrain()
-	for _, r in ipairs({ 80, 150 }) do
-		P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, r * 2, r * 2), CFrame = CFrame.new(0, -0.08, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = CYAN, Material = NEON, Transparency = 0.7, CanCollide = false })
-		P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, r * 2 - 3, r * 2 - 3), CFrame = CFrame.new(0, -0.07, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(45, 30, 70), Material = Enum.Material.Slate, CanCollide = false })
+
+	-- ring road (dark asphalt with lane markings) and four avenues
+	P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 180, 180), CFrame = CFrame.new(0, -0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(42, 38, 50), Material = Enum.Material.Asphalt, CanCollide = false })
+	P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 141, 141), CFrame = CFrame.new(0, -0.09, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(70, 58, 98), Material = Enum.Material.Pavement, CanCollide = false })
+	for i = 1, 36 do
+		local a = i / 36 * math.pi * 2
+		P(city, { Size = Vector3.new(3, 0.1, 0.4), CFrame = CFrame.new(math.cos(a) * 80, -0.03, math.sin(a) * 80) * CFrame.Angles(0, -a, 0), Color = Color3.fromRGB(230, 200, 90), Material = NEON, Transparency = 0.4, CanCollide = false })
+	end
+	for _, dir in ipairs({ Vector3.new(0, 0, -1), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0) }) do
+		local mid = dir * 140
+		P(city, { Size = Vector3.new(dir.Z ~= 0 and 14 or 110, 0.1, dir.X ~= 0 and 14 or 110), Position = mid + Vector3.new(0, -0.05, 0), Color = Color3.fromRGB(42, 38, 50), Material = Enum.Material.Asphalt, CanCollide = false })
 	end
 
-	-- hanging lamps under the (terrain) cave ceiling
-	for i = 1, 40 do
+	-- hanging lamps under the cave ceiling
+	for i = 1, 30 do
 		local a = i * 2.4
 		local r = 40 + (i * 53) % (R - 40)
-		if i % 3 == 0 then
-			local y = 108 - (i % 5) * 6
-			local lamp = P(city, { Shape = Enum.PartType.Ball, Size = Vector3.new(2.4, 2.4, 2.4), Position = Vector3.new(math.cos(a) * r, y, math.sin(a) * r), Color = ({ PINK, CYAN, GOLD })[i % 3 + 1], Material = NEON, CanCollide = false })
-			P(city, { Size = Vector3.new(0.2, 126 - y, 0.2), Position = lamp.Position + Vector3.new(0, (126 - y) / 2, 0), Color = Color3.fromRGB(30, 25, 40), CanCollide = false })
-			Build.light(lamp, lamp.Color, 40, 1.4)
-		end
+		local y = 100 - (i % 5) * 6
+		local lamp = P(city, { Shape = Enum.PartType.Ball, Size = Vector3.new(2.4, 2.4, 2.4), Position = Vector3.new(math.cos(a) * r, y, math.sin(a) * r), Color = ({ PINK, CYAN, GOLD })[i % 3 + 1], Material = NEON, CanCollide = false })
+		P(city, { Size = Vector3.new(0.2, 126 - y, 0.2), Position = lamp.Position + Vector3.new(0, (126 - y) / 2, 0), Color = Color3.fromRGB(30, 25, 40), CanCollide = false })
+		Build.light(lamp, lamp.Color, 40, 1.2)
 	end
 
-	---------------------------------------------------------------- parkour tower (east)
-	local pk = Vector3.new(140, 0, 0)
-	sign(city, pk + Vector3.new(0, 10, -18), "🏃 ปาร์กัวหอคอย · ขึ้นไปถึงยอดรับรางวัล!", CYAN)
+	---------------------------------------------------------------- NORTH: Wheelworks factory
+	local fc = Vector3.new(0, 0, -150)
+	local fac = Instance.new("Folder")
+	fac.Name = "Wheelworks"
+	fac.Parent = city
+	-- steel frame hall with a sawtooth roof, open glass front so the wheel is visible
+	local W, D, H = 64, 40, 30
+	for _, x in ipairs({ -W / 2, -W / 4, 0, W / 4, W / 2 }) do
+		for _, z in ipairs({ -D / 2, D / 2 }) do
+			P(fac, { Size = Vector3.new(1.6, H, 1.6), Position = fc + Vector3.new(x, H / 2, z), Color = Color3.fromRGB(70, 74, 84), Material = Enum.Material.Metal })
+		end
+	end
+	P(fac, { Size = Vector3.new(W, H, 1), Position = fc + Vector3.new(0, H / 2, -D / 2), Color = Color3.fromRGB(96, 60, 52), Material = Enum.Material.Brick }) -- back wall
+	for _, x in ipairs({ -W / 2, W / 2 }) do
+		P(fac, { Size = Vector3.new(1, H, D), Position = fc + Vector3.new(x, H / 2, 0), Color = Color3.fromRGB(96, 60, 52), Material = Enum.Material.Brick })
+	end
+	-- glass front with steel mullions
+	P(fac, { Size = Vector3.new(W, H - 8, 0.4), Position = fc + Vector3.new(0, (H - 8) / 2 + 8, D / 2), Color = Color3.fromRGB(150, 200, 220), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = true })
+	for x = -W / 2, W / 2, 8 do
+		P(fac, { Size = Vector3.new(0.6, H - 8, 0.6), Position = fc + Vector3.new(x, (H - 8) / 2 + 8, D / 2 + 0.3), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal, CanCollide = false })
+	end
+	-- big roll-up door + entrance light
+	P(fac, { Size = Vector3.new(16, 8, 0.5), Position = fc + Vector3.new(0, 4, D / 2 + 0.2), Color = Color3.fromRGB(120, 126, 134), Material = Enum.Material.CorrodedMetal })
+	-- sawtooth roof
+	for k = 0, 5 do
+		local z = -D / 2 + 3.4 + k * 6.6
+		P(fac, { Size = Vector3.new(W + 2, 0.5, 7.4), CFrame = CFrame.new(fc + Vector3.new(0, H + 2.4, z)) * CFrame.Angles(math.rad(-34), 0, 0), Color = Color3.fromRGB(80, 86, 96), Material = Enum.Material.CorrodedMetal, CanCollide = false })
+		P(fac, { Size = Vector3.new(W + 2, 4.2, 0.3), Position = fc + Vector3.new(0, H + 2.2, z + 3.2), Color = Color3.fromRGB(255, 200, 120), Material = NEON, Transparency = 0.6, CanCollide = false })
+	end
+	-- smokestacks with rings and smoke
+	for _, x in ipairs({ -22, 22 }) do
+		local stack = P(fac, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(36, 6, 6), CFrame = CFrame.new(fc + Vector3.new(x, H + 18, -D / 2 + 4)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 70, 58), Material = Enum.Material.Brick, CanCollide = false })
+		for y = 8, 30, 8 do
+			P(fac, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 6.6, 6.6), CFrame = CFrame.new(fc + Vector3.new(x, H + y, -D / 2 + 4)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 60, 68), Material = Enum.Material.Metal, CanCollide = false })
+		end
+		local smoke = Instance.new("Smoke")
+		smoke.Color = Color3.fromRGB(220, 200, 240)
+		smoke.Opacity = 0.18
+		smoke.RiseVelocity = 7
+		smoke.Size = 8
+		smoke.Parent = stack
+	end
+	-- the giant hamster wheel inside, seen through the glass (spins)
+	local wheel = Instance.new("Model")
+	wheel.Name = "BigWheel"
+	local hub = P(wheel, { Name = "Hub", Shape = Enum.PartType.Cylinder, Size = Vector3.new(12, 3, 3), CFrame = CFrame.new(fc + Vector3.new(0, 14.5, 2)), Color = GOLD, Material = Enum.Material.Metal, CanCollide = false })
+	wheel.PrimaryPart = hub
+	for i = 1, 28 do
+		local a = i / 28 * math.pi * 2
+		P(wheel, { Size = Vector3.new(11, 0.8, 3.4), CFrame = hub.CFrame * CFrame.Angles(a, 0, 0) * CFrame.new(0, 12.5, 0), Color = Color3.fromRGB(205, 160, 80), Material = Enum.Material.Metal, CanCollide = false })
+		if i % 4 == 0 then P(wheel, { Size = Vector3.new(0.6, 25, 0.6), CFrame = hub.CFrame * CFrame.Angles(a, 0, 0), Color = Color3.fromRGB(80, 80, 90), Material = Enum.Material.Metal, CanCollide = false }) end
+	end
+	for _, x in ipairs({ -5.8, 5.8 }) do
+		P(wheel, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 26, 26), CFrame = hub.CFrame * CFrame.new(x, 0, 0), Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.Metal, Transparency = 0.85, CanCollide = false })
+	end
+	wheel.Parent = fac
+	for _, x in ipairs({ -7.5, 7.5 }) do
+		P(fac, { Size = Vector3.new(1.4, 15, 1.4), Position = fc + Vector3.new(x, 7.5, 2), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
+	end
+	local runner = Enemies.Types.Chonk
+	local hm, hroot = HamsterBuilder.build({ name = "Wheel Worker", fur = runner.fur, belly = runner.belly, outfit = { "helmet" } }, 1.0, fac, false)
+	hroot.CFrame = CFrame.new(fc + Vector3.new(0, 4, 2))
+	for _, d in ipairs(hm:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true d.CanCollide = false end end
+	local base = hub.CFrame
+	local hbase = hm:GetPivot()
+	local t = 0
+	RunService.Heartbeat:Connect(function(dt)
+		t += dt
+		wheel:PivotTo(base * CFrame.Angles(-t * 1.2, 0, 0))
+		hm:PivotTo(hbase * CFrame.new(0, math.abs(math.sin(t * 9)) * 0.5, 0))
+	end)
+	-- catwalk across the hall + a gantry crane
+	P(fac, { Size = Vector3.new(W - 4, 0.4, 3), Position = fc + Vector3.new(0, 22, -8), Color = Color3.fromRGB(50, 52, 60), Material = Enum.Material.DiamondPlate })
+	P(fac, { Size = Vector3.new(W - 2, 2, 2), Position = fc + Vector3.new(0, H - 2, 8), Color = Color3.fromRGB(230, 170, 40), Material = Enum.Material.Metal, CanCollide = false })
+	-- conveyor coming out of the door to a loading yard, with seed crates
+	P(fac, { Size = Vector3.new(5, 1.4, 34), Position = fc + Vector3.new(14, 0.7, D / 2 + 17), Color = Color3.fromRGB(50, 50, 58), Material = Enum.Material.DiamondPlate })
+	for k = 0, 4 do
+		P(fac, { Size = Vector3.new(3, 3, 3), Position = fc + Vector3.new(14, 2.9, D / 2 + 4 + k * 7), Color = Color3.fromRGB(170, 120, 70), Material = Enum.Material.WoodPlanks })
+	end
+	neonSign(fac, CFrame.new(fc + Vector3.new(0, H - 3, D / 2 + 0.8)) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(34, 5), "WHEELWORKS", GOLD, "โรงงานพลังล้อหนู")
+	goldenSeed(city, "factory", fc + Vector3.new(-26, 23.6, -8)) -- up on the catwalk
+	-- factory-district tenements flanking the yard
+	street(city, CFrame.lookAt(Vector3.new(-128, 0, -86), Vector3.new(0, 0, 0)), 3, rng)
+	street(city, CFrame.lookAt(Vector3.new(52, 0, -126), Vector3.new(0, 0, 0)), 3, rng)
+
+	---------------------------------------------------------------- EAST: tower district + parkour scaffold
+	local pk = Vector3.new(150, 0, 0)
 	local steps = 26
 	for i = 1, steps do
 		local a = i * 0.55
-		local r = 16 + math.sin(i * 0.7) * 3
+		local r = 14 + math.sin(i * 0.7) * 2
 		local y = 2 + i * 2.6
-		local col = Color3.fromHSV((i / steps) % 1, 0.6, 1)
-		local plat = P(city, { Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(pk + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)) * CFrame.Angles(0, -a, 0), Color = col, Material = Enum.Material.SmoothPlastic })
-		P(city, { Size = Vector3.new(6.2, 0.15, 6.2), CFrame = plat.CFrame * CFrame.new(0, 0.58, 0), Color = col, Material = NEON, Transparency = 0.4, CanCollide = false })
+		local plat = P(city, { Size = Vector3.new(6, 0.8, 6), CFrame = CFrame.new(pk + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)) * CFrame.Angles(0, -a, 0), Color = Color3.fromRGB(60, 62, 72), Material = Enum.Material.DiamondPlate })
+		P(city, { Size = Vector3.new(6.1, 0.15, 0.4), CFrame = plat.CFrame * CFrame.new(0, 0.5, -2.9), Color = i % 2 == 0 and PINK or CYAN, Material = NEON, CanCollide = false })
+		P(city, { Size = Vector3.new(0.5, y, 0.5), CFrame = CFrame.new(plat.Position - Vector3.new(0, y / 2, 0)), Color = Color3.fromRGB(70, 74, 84), Material = Enum.Material.Metal, CanCollide = false })
 	end
 	local topY = 2 + (steps + 1) * 2.6
-	local top = P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.5, 18, 18), CFrame = CFrame.new(pk + Vector3.new(0, topY, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = GOLD, Material = Enum.Material.Glass })
-	P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(topY, 6, 6), CFrame = CFrame.new(pk + Vector3.new(0, topY / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = PURPLE, Material = Enum.Material.Glass, Transparency = 0.3 })
-	local chest = P(city, { Size = Vector3.new(4, 3, 3), Position = top.Position + Vector3.new(0, 2.3, 0), Color = Color3.fromRGB(170, 110, 60) })
-	P(city, { Size = Vector3.new(4.2, 0.6, 3.2), Position = chest.Position + Vector3.new(0, 1.6, 0), Color = GOLD, Material = NEON, CanCollide = false })
+	P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(topY, 5, 5), CFrame = CFrame.new(pk + Vector3.new(0, topY / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(90, 80, 100), Material = Enum.Material.CorrodedMetal })
+	local top = P(city, { Size = Vector3.new(16, 1.2, 16), Position = pk + Vector3.new(0, topY, 0), Color = Color3.fromRGB(60, 62, 72), Material = Enum.Material.DiamondPlate })
+	local chest = P(city, { Size = Vector3.new(4, 3, 3), Position = top.Position + Vector3.new(0, 2.1, 0), Color = Color3.fromRGB(140, 96, 56), Material = Enum.Material.WoodPlanks })
+	P(city, { Size = Vector3.new(4.2, 0.5, 3.2), Position = chest.Position + Vector3.new(0, 1.6, 0), Color = GOLD, Material = NEON, CanCollide = false })
 	Build.light(chest, GOLD, 20, 2)
+	neonSign(city, CFrame.new(pk + Vector3.new(0, 10, -18)) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(16, 4), "THE SCAFFOLD", Color3.fromRGB(140, 255, 120), "ปาร์กัวขึ้นยอด รับรางวัลวันละครั้ง")
 	local pp = prompt(chest, "รับรางวัลปาร์กัว", "หีบยอดหอคอย")
 	pp.Triggered:Connect(function(player)
 		local d = LobbyCity.DataService and LobbyCity.DataService.get(player)
@@ -498,109 +615,74 @@ function LobbyCity.build(f)
 		d.coins += 500
 		if LobbyCity.onReward then LobbyCity.onReward(player, "🏆 พิชิตหอคอย! รับ 500 เหรียญ (รับได้วันละครั้ง)") end
 	end)
-	goldenSeed(city, "tower", top.Position + Vector3.new(6, 3, 0))
+	goldenSeed(city, "tower", top.Position + Vector3.new(6, 2.6, 0))
+	street(city, CFrame.new(112, 0, -14) * CFrame.Angles(0, math.rad(90), 0), 2, rng, { { "SQUEAK BAR", PINK, "บาร์น้ำเมล็ด" } })
+	street(city, CFrame.new(112, 0, 66) * CFrame.Angles(0, math.rad(90), 0), 2, rng, { { "GEAR SHOP", CYAN, "ร้านอะไหล่ล้อ" } })
 
-	---------------------------------------------------------------- hamster wheel factory (north)
-	local fc = Vector3.new(0, 0, -150)
-	sign(city, fc + Vector3.new(0, 44, 18), "⚙ โรงงานพลังล้อหนู", GOLD)
-	P(city, { Size = Vector3.new(60, 26, 34), Position = fc + Vector3.new(0, 13, -14), Color = Color3.fromRGB(110, 80, 150), Material = Enum.Material.Brick })
-	for x = -24, 24, 8 do
-		P(city, { Size = Vector3.new(4, 4, 0.4), Position = fc + Vector3.new(x, 18, 3.2), Color = GOLD, Material = NEON, Transparency = 0.2, CanCollide = false })
-	end
-	for _, x in ipairs({ -18, 18 }) do
-		local ch = P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(22, 6, 6), CFrame = CFrame.new(fc + Vector3.new(x, 37, -22)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(90, 70, 120), Material = Enum.Material.Brick })
-		local smoke = Instance.new("Smoke")
-		smoke.Color = Color3.fromRGB(230, 210, 255)
-		smoke.Opacity = 0.15
-		smoke.RiseVelocity = 6
-		smoke.Size = 6
-		smoke.Parent = ch
-	end
-	-- the giant wheel (spins) with a hamster running inside
-	local wheel = Instance.new("Model")
-	wheel.Name = "BigWheel"
-	local hub = P(wheel, { Name = "Hub", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 3, 3), CFrame = CFrame.new(fc + Vector3.new(0, 16, 14)), Color = GOLD, Material = Enum.Material.Metal, CanCollide = false })
-	wheel.PrimaryPart = hub
-	for i = 1, 24 do
-		local a = i / 24 * math.pi * 2
-		P(wheel, { Size = Vector3.new(10, 1, 4.6), CFrame = hub.CFrame * CFrame.Angles(a, 0, 0) * CFrame.new(0, 14, 0), Color = i % 2 == 0 and PINK or CYAN, Material = NEON, Transparency = 0.15, CanCollide = false })
-		if i % 4 == 0 then P(wheel, { Size = Vector3.new(0.6, 28, 0.6), CFrame = hub.CFrame * CFrame.Angles(a, 0, 0), Color = Color3.fromRGB(200, 200, 220), Material = Enum.Material.Metal, CanCollide = false }) end
-	end
-	wheel.Parent = city
-	local runner = Enemies.Types.Chonk
-	local hm, hroot = HamsterBuilder.build({ name = "Wheel Worker", fur = runner.fur, belly = runner.belly, outfit = { "headband" } }, 1.1, city, false)
-	hroot.CFrame = CFrame.new(fc + Vector3.new(0, 4.4, 14))
-	for _, d in ipairs(hm:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true end end
-	Build.billboard(hroot, "แฮมคนงาน (วิ่งตลอดกะ)", CYAN, 6, UDim2.fromOffset(170, 30))
-	local base = hub.CFrame
-	local hbase = hm:GetPivot()
-	local t = 0
-	RunService.Heartbeat:Connect(function(dt)
-		t += dt
-		wheel:PivotTo(base * CFrame.Angles(-t * 1.2, 0, 0))
-		hm:PivotTo(hbase * CFrame.new(0, math.abs(math.sin(t * 9)) * 0.6, 0))
-	end)
-	-- conveyor with crates of seeds
-	P(city, { Size = Vector3.new(4, 1.2, 40), Position = fc + Vector3.new(26, 0.6, 30), Color = Color3.fromRGB(60, 60, 70), Material = Enum.Material.DiamondPlate })
-	for k = 0, 4 do
-		P(city, { Size = Vector3.new(2.6, 2.6, 2.6), Position = fc + Vector3.new(26, 2.5, 14 + k * 8), Color = Color3.fromRGB(190, 140, 80), Material = Enum.Material.Wood })
-	end
-	goldenSeed(city, "factory", fc + Vector3.new(-28, 3, -34))
-
-	---------------------------------------------------------------- river + bridge (south)
+	---------------------------------------------------------------- SOUTH: river, bridge, tenements across the water
 	local rz = 120
-	P(city, { Size = Vector3.new(R * 2, 0.2, 16), Position = Vector3.new(0, -0.05, rz), Color = Color3.fromRGB(120, 220, 255), Material = NEON, Transparency = 0.85, CanCollide = false })
 	for _, side in ipairs({ -1, 1 }) do
-		P(city, { Size = Vector3.new(R * 2, 1.4, 1.2), Position = Vector3.new(0, 0.4, rz + side * 8.6), Color = Color3.fromRGB(110, 90, 140), Material = Enum.Material.Cobblestone })
-	end
-	-- arched bridge
-	for i = -6, 6 do
-		local y = 3.2 * math.cos(i / 6 * math.pi / 2)
-		P(city, { Size = Vector3.new(10, 1, 3), CFrame = CFrame.new(0, y + 0.2, rz + i * 2.8) * CFrame.Angles(math.rad(-i * 4), 0, 0), Color = Color3.fromRGB(200, 150, 110), Material = Enum.Material.Wood })
-		if i % 3 == 0 then
-			for _, x in ipairs({ -5, 5 }) do
-				local post = P(city, { Size = Vector3.new(0.6, 3, 0.6), Position = Vector3.new(x, y + 1.9, rz + i * 2.8), Color = GOLD, Material = Enum.Material.Metal })
-				if i == 0 then Build.light(post, GOLD, 14, 1) end
-			end
+		P(city, { Size = Vector3.new(R * 2, 2, 1.6), Position = Vector3.new(0, 0, rz + side * 9), Color = Color3.fromRGB(96, 84, 110), Material = Enum.Material.Cobblestone })
+		for x = -R + 10, R - 10, 12 do
+			P(city, { Size = Vector3.new(0.4, 2.6, 0.4), Position = Vector3.new(x, 2.3, rz + side * 9), Color = Color3.fromRGB(40, 36, 44), Material = Enum.Material.Metal, CanCollide = false })
 		end
+		P(city, { Size = Vector3.new(R * 2, 0.3, 0.3), Position = Vector3.new(0, 3.5, rz + side * 9), Color = Color3.fromRGB(40, 36, 44), Material = Enum.Material.Metal, CanCollide = false })
 	end
-	sign(city, Vector3.new(0, 9, rz), "🌉 สะพานเมล็ดทอง", GOLD)
-	goldenSeed(city, "bridge", Vector3.new(0, 1.2, rz + 1)) -- under the bridge arch
-	-- waterfall at the river's west end, with a secret seed behind it
-	local wf = Vector3.new(-R + 6, 0, rz)
-	P(city, { Size = Vector3.new(2, 60, 16), Position = wf + Vector3.new(0, 30, 0), Color = Color3.fromRGB(150, 220, 255), Material = Enum.Material.Glass, Transparency = 0.45, CanCollide = false })
+	-- steel truss bridge
+	for i = -7, 7 do
+		local y = 3.4 * math.cos(i / 7 * math.pi / 2)
+		P(city, { Size = Vector3.new(12, 0.8, 2.6), CFrame = CFrame.new(0, y + 0.4, rz + i * 2.5) * CFrame.Angles(math.rad(-i * 3.6), 0, 0), Color = Color3.fromRGB(64, 66, 76), Material = Enum.Material.DiamondPlate })
+	end
+	for _, x in ipairs({ -6.2, 6.2 }) do
+		for i = -6, 6, 2 do
+			local y = 3.4 * math.cos(i / 7 * math.pi / 2)
+			P(city, { Size = Vector3.new(0.4, 3, 0.4), Position = Vector3.new(x, y + 2.3, rz + i * 2.5), Color = Color3.fromRGB(200, 70, 60), Material = Enum.Material.Metal, CanCollide = false })
+		end
+		P(city, { Size = Vector3.new(0.4, 0.4, 36), Position = Vector3.new(x, 6.4, rz), Color = Color3.fromRGB(200, 70, 60), Material = Enum.Material.Metal, CanCollide = false })
+	end
+	neonSign(city, CFrame.new(0, 11, rz - 17) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(16, 3.6), "SEED BRIDGE", GOLD, "สะพานเมล็ดทอง")
+	goldenSeed(city, "bridge", Vector3.new(0, 1.2, rz + 1)) -- under the arch
+	local wf = Vector3.new(-R + 8, 0, rz)
+	P(city, { Size = Vector3.new(2, 70, 16), Position = wf + Vector3.new(0, 35, 0), Color = Color3.fromRGB(150, 220, 255), Material = Enum.Material.Glass, Transparency = 0.45, CanCollide = false })
 	goldenSeed(city, "waterfall", wf + Vector3.new(-3, 2, 0))
-
-	---------------------------------------------------------------- skyscrapers (south, beyond the river)
-	local rng = Random.new(7)
-	local tallest
-	for i = 1, 14 do
-		local x = -150 + (i - 1) * 22 + rng:NextNumber(-3, 3)
-		local z = 160 + rng:NextNumber(-6, 18)
-		if (Vector3.new(x, 0, z)).Magnitude < R - 20 then
-			local h = rng:NextNumber(20, 70)
-			local w = rng:NextNumber(10, 15)
-			local b = P(city, { Size = Vector3.new(w, h, w), Position = Vector3.new(x, h / 2, z), Color = Color3.fromRGB(60, 45, 95):Lerp(Color3.fromRGB(90, 60, 140), rng:NextNumber()), Material = Enum.Material.Concrete })
-			for y = 6, h - 4, 7 do
-				P(city, { Size = Vector3.new(w + 0.2, 1.2, w + 0.2), Position = Vector3.new(x, y, z), Color = ({ PINK, CYAN, GOLD })[(i + y) % 3 + 1], Material = NEON, Transparency = 0.5, CanCollide = false })
-			end
-			if not tallest or h > tallest.Size.Y then tallest = b end
+	-- tenement blocks lining the far bank (two rows facing the river)
+	local tallest, tallH
+	local x = -140
+	for i = 1, 9 do
+		local w = rng:NextInteger(14, 20)
+		local floors = rng:NextInteger(3, 7)
+		local pos = Vector3.new(x + w / 2, 0, 152)
+		if pos.Magnitude < R - 20 then
+			local b, h = tenement(city, CFrame.new(pos), floors, w, 16, rng, i % 3 == 1 and { ({ "NOODLE DEN", "LAUNDRY", "CHEESE MART" })[(i // 3) % 3 + 1], ({ PINK, CYAN, GOLD })[(i // 3) % 3 + 1] } or nil)
+			if not tallH or h > tallH then tallest, tallH = b, h end
 		end
+		x += w + 5
 	end
-	if tallest then goldenSeed(city, "rooftop", tallest.Position + Vector3.new(0, tallest.Size.Y / 2 + 2, 0)) end
-	sign(city, Vector3.new(0, 30, 175), "🏙 ตัวเมืองแฮมใต้ดิน", PINK)
+	if tallest then goldenSeed(city, "rooftop", tallest.Position + Vector3.new(0, tallH / 2 + 3, 0)) end
 
-	---------------------------------------------------------------- bubble tea stand (west, free)
-	local st = Vector3.new(-130, 0, -10)
-	P(city, { Size = Vector3.new(18, 10, 12), Position = st + Vector3.new(0, 5, 0), Color = Color3.fromRGB(255, 200, 220), Material = Enum.Material.SmoothPlastic })
-	for k = 0, 5 do
-		P(city, { Size = Vector3.new(3.2, 0.6, 14), Position = st + Vector3.new(-8 + k * 3.2, 10.6, 0), Color = k % 2 == 0 and PINK or Color3.new(1, 1, 1) })
+	---------------------------------------------------------------- WEST: Seed Street shopping avenue
+	local shops = {
+		{ "BUBBLE TEA", CYAN, "ชานมฟรี!" }, { "SEED STORE", GOLD, "เมล็ดสด" }, { "PET CLINIC", PINK, "หมอสัตว์" },
+	}
+	-- north side of the avenue (facing south)
+	local ax = -84
+	for i = 1, 3 do
+		local w = 16
+		tenement(city, CFrame.new(ax - w / 2, 0, -18) * CFrame.Angles(0, math.rad(0), 0) * CFrame.Angles(0, math.rad(180), 0), rng:NextInteger(2, 4), w, 14, rng, shops[i])
+		ax -= w + 6
 	end
-	local counter = P(city, { Size = Vector3.new(16, 3.4, 3), Position = st + Vector3.new(0, 1.7, 7.5), Color = Color3.fromRGB(160, 110, 80), Material = Enum.Material.Wood })
-	for k = -2, 2 do
-		P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 1, 1), CFrame = CFrame.new(counter.Position + Vector3.new(k * 2.6, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(220, 180, 140), Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false })
+	-- south side of the avenue (facing north)
+	ax = -84
+	for i = 1, 3 do
+		local w = 16
+		tenement(city, CFrame.new(ax - w / 2, 0, 18), rng:NextInteger(2, 4), w, 14, rng, { ({ "SPARK RADIO", "CHEESE CAFE", "WHEEL GYM" })[i], ({ PINK, GOLD, CYAN })[i] })
+		ax -= w + 6
 	end
-	sign(city, st + Vector3.new(0, 15, 6), "🧋 ชานมฟรี! หยิบแล้วดื่ม วิ่งไวขึ้น", PINK)
+	-- the free bubble tea counter in front of the first shop
+	local counter = P(city, { Size = Vector3.new(10, 3.2, 2.4), Position = Vector3.new(-92, 1.6, -9), Color = Color3.fromRGB(150, 100, 70), Material = Enum.Material.WoodPlanks })
+	for k = -1, 1 do
+		P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 1, 1), CFrame = CFrame.new(counter.Position + Vector3.new(k * 2.6, 2.4, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(220, 180, 140), Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false })
+	end
 	local teaPrompt = prompt(counter, "หยิบชานมไข่มุก", "ร้านชานมฟรี")
 	teaPrompt.Triggered:Connect(function(player)
 		local bp = player:FindFirstChildOfClass("Backpack")
@@ -609,22 +691,11 @@ function LobbyCity.build(f)
 		if bp:FindFirstChild("ชานมไข่มุก") or (char and char:FindFirstChild("ชานมไข่มุก")) then return end
 		makeTea().Parent = bp
 	end)
-	goldenSeed(city, "teashop", st + Vector3.new(0, 1.4, -4.5)) -- inside, behind the counter
-
-	---------------------------------------------------------------- little houses dotted around
-	for i = 1, 10 do
-		local a = i / 10 * math.pi * 2 + 0.3
-		local r = 100 + (i % 3) * 12
-		local pos = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-		-- keep clear of the big landmarks
-		if (pos - pk).Magnitude > 34 and (pos - fc).Magnitude > 50 and math.abs(pos.Z - rz) > 22 and (pos - st).Magnitude > 26 and pos.Z < 140 then
-			local col = Color3.fromHSV(i / 10, 0.35, 1)
-			P(city, { Size = Vector3.new(10, 7, 10), Position = pos + Vector3.new(0, 3.5, 0), Color = col })
-			P(city, { Size = Vector3.new(11, 1.2, 11), Position = pos + Vector3.new(0, 7.6, 0), Color = col:Lerp(Color3.new(0, 0, 0), 0.25) })
-			P(city, { Size = Vector3.new(2.4, 4, 0.3), Position = pos + Vector3.new(0, 2, 0) + (Vector3.new(0, 0, 0) - pos).Unit * 5.1, Color = Color3.fromRGB(150, 100, 60), CanCollide = false })
-			P(city, { Size = Vector3.new(2, 2, 0.3), Position = pos + Vector3.new(0, 4.5, 0) + (Vector3.new(0, 0, 0) - pos).Unit * 5.1 + Vector3.new(3, 0, 0), Color = GOLD, Material = NEON, CanCollide = false })
-		end
-	end
+	goldenSeed(city, "teashop", Vector3.new(-160, 1.4, 0)) -- at the far end of Seed Street
+	neonSign(city, CFrame.new(-72, 12, 0) * CFrame.Angles(0, math.rad(-90), 0), Vector2.new(20, 4), "SEED STREET", PINK, "ถนนเมล็ดทอง")
+	cable(city, Vector3.new(-90, 16, -18), Vector3.new(-90, 16, 18), PINK, 3)
+	cable(city, Vector3.new(-112, 16, -18), Vector3.new(-112, 16, 18), CYAN, 3)
+	cable(city, Vector3.new(-134, 16, -18), Vector3.new(-134, 16, 18), GOLD, 3)
 
 	LobbyCity.punk(city)
 	return city
