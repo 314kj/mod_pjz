@@ -167,6 +167,7 @@ local IDS = {
 	CoinsS = 3746989671, CoinsM = 3746989766, CoinsL = 3747001809,
 	MapCandy = 3747002147, MapArcade = 3747002240, MapBedroom = 3747002311, MapKitchen = 3747002418, MapCloud = 3747002475,
 	MapPumpkin = 3747002630, MapFrost = 3747002920, MapSushi = 3747003001, MapGalaxy = 3747003063,
+	HamsterPass = 3747008110,
 }
 for key, id in pairs(IDS) do
 	if Meta.Products[key] then Meta.Products[key].id = id end
@@ -175,7 +176,7 @@ end
 -- monthly subscription (Roblox Experience Subscription). Create it in Creator Dashboard > Monetization >
 -- Subscriptions and paste its id (starts with "EXP-"). While empty, Studio grants it for testing.
 Meta.Subscription = {
-	id = "EXP-504490249014084056",
+	id = "EXP-7932920424086766126",
 	name = "Spark Pass รายเดือน",
 	priceText = "$4.99 / เดือน (ราคาในประเทศไทยตามที่ Roblox แสดง)",
 	perks = {
