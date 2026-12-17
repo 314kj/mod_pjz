@@ -44,7 +44,7 @@ local function profileSnapshot(player)
 	end
 	local pets = {}
 	for uid, pet in pairs(d.pets) do
-		table.insert(pets, { uid = uid, tier = pet.tier, form = Pets.formOf(pet), level = pet.level, xp = pet.xp, stars = pet.stars or 0, feedCost = PetService.feedCost(pet) })
+		table.insert(pets, { uid = uid, tier = pet.tier, form = Pets.formOf(pet), fav = pet.fav == true, got = pet.got or 0, level = pet.level, xp = pet.xp, stars = pet.stars or 0, feedCost = PetService.feedCost(pet) })
 	end
 	table.sort(pets, function(a, b)
 		if a.tier ~= b.tier then return a.tier > b.tier end

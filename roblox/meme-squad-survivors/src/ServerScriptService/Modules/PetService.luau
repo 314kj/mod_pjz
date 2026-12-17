@@ -56,6 +56,11 @@ function PetService.action(player, action, arg)
 			if i then table.remove(d.pen.pets, i) end
 		end
 		return true
+	elseif action == "fav" then
+		local pet = d.pets[arg]
+		if not pet then return false end
+		pet.fav = not pet.fav or nil
+		return true, pet.fav and "ติดดาวแล้ว 🌟 (จะไม่ถูกรวมร่างอัตโนมัติ)" or "เอาดาวออกแล้ว"
 	elseif action == "feed" then
 		local pet = d.pets[arg]
 		if not pet then return false end
@@ -96,7 +101,7 @@ function PetService.action(player, action, arg)
 			while true do
 				local group = {}
 				for uid, pet in pairs(d.pets) do
-					if pet.tier == tier and uid ~= d.petEquipped then table.insert(group, { uid = uid, pet = pet }) end
+					if pet.tier == tier and uid ~= d.petEquipped and not pet.fav then table.insert(group, { uid = uid, pet = pet }) end
 				end
 				if #group < Pets.FUSE_COUNT then break end
 				table.sort(group, function(a, b) return a.pet.level < b.pet.level end)

@@ -628,8 +628,58 @@ screens.Pets = function(holder)
 		end)
 		if egg.currency == "Robux" and not prof.paidRandom then b.Visible = false end
 	end
+	-- toolbar: search, sort, family filter, favourites only
+	local bar = new("Frame", { Size = UDim2.new(0, 560, 0, 34), Position = UDim2.fromOffset(20, 160), BackgroundTransparency = 1, Parent = p })
+	local search = new("TextBox", { Size = UDim2.fromOffset(150, 34), PlaceholderText = "🔍 ค้นหาชื่อ/ขั้น", Text = petSel.query or "", ClearTextOnFocus = false, Font = Kit.BODY, TextScaled = true, BackgroundColor3 = C.panel, TextColor3 = C.text, PlaceholderColor3 = C.dim, Parent = bar })
+	Kit.corner(search, 8)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = search })
+	search.FocusLost:Connect(function()
+		if search.Text ~= (petSel.query or "") then petSel.query = search.Text petSel.scroll = Vector2.zero refreshScreen() end
+	end)
+	local SORTS = { { "rare", "เรียง: แรร์ ▼" }, { "level", "เรียง: เลเวล ▼" }, { "new", "เรียง: ใหม่สุด" } }
+	local sortI = 1
+	for i, s in ipairs(SORTS) do if s[1] == (petSel.sort or "rare") then sortI = i end end
+	Kit.button(bar, SORTS[sortI][2], "cyan", UDim2.fromOffset(140, 34), UDim2.fromOffset(156, 0), function()
+		petSel.sort = SORTS[sortI % #SORTS + 1][1]
+		refreshScreen()
+	end)
+	local FAMS = { "all", "ghost", "hamster", "animal" }
+	local famI = table.find(FAMS, petSel.family or "all") or 1
+	local fi = Pets.FormInfo[FAMS[famI]]
+	Kit.button(bar, fi and (fi.icon .. " " .. fi.label) or "ทุกสาย", "pink", UDim2.fromOffset(140, 34), UDim2.fromOffset(302, 0), function()
+		petSel.family = FAMS[famI % #FAMS + 1]
+		refreshScreen()
+	end)
+	Kit.button(bar, petSel.favOnly and "🌟 ติดดาว ✓" or "🌟 ติดดาว", petSel.favOnly and "gold" or "dark", UDim2.fromOffset(112, 34), UDim2.fromOffset(448, 0), function()
+		petSel.favOnly = not petSel.favOnly
+		refreshScreen()
+	end)
+	-- filter + sort (favourites always first)
+	local q = string.lower(petSel.query or "")
+	local list = {}
+	for _, pet in ipairs(prof.pets) do
+		local name = string.lower(Pets.nameOf(pet.tier, pet.form))
+		local okQ = q == "" or string.find(name, q, 1, true) or tostring(pet.tier) == q or string.find(string.lower(Pets.FormInfo[pet.form].label), q, 1, true)
+		local okF = (petSel.family or "all") == "all" or pet.form == petSel.family
+		local okFav = not petSel.favOnly or pet.fav
+		if okQ and okF and okFav then table.insert(list, pet) end
+	end
+	local mode = petSel.sort or "rare"
+	table.sort(list, function(a, b)
+		if (a.fav and 1 or 0) ~= (b.fav and 1 or 0) then return a.fav == true end
+		if mode == "level" then
+			if a.level ~= b.level then return a.level > b.level end
+			if a.tier ~= b.tier then return a.tier > b.tier end
+		elseif mode == "new" then
+			if (a.got or 0) ~= (b.got or 0) then return (a.got or 0) > (b.got or 0) end
+		end
+		if a.tier ~= b.tier then return a.tier > b.tier end
+		if (a.stars or 0) ~= (b.stars or 0) then return (a.stars or 0) > (b.stars or 0) end
+		if a.level ~= b.level then return a.level > b.level end
+		return a.uid < b.uid
+	end)
 	-- pet grid
-	local grid = new("ScrollingFrame", { Size = UDim2.new(0, 560, 1, -180), Position = UDim2.fromOffset(20, 165), BackgroundColor3 = C.bg, BackgroundTransparency = 0.4, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = p })
+	local grid = new("ScrollingFrame", { Size = UDim2.new(0, 560, 1, -220), Position = UDim2.fromOffset(20, 200), BackgroundColor3 = C.bg, BackgroundTransparency = 0.4, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = p })
 	-- keep the scroll position when the screen redraws (selecting a pet used to jump back to the top)
 	local keep = petSel.scroll or Vector2.zero
 	task.defer(function()
@@ -639,8 +689,11 @@ screens.Pets = function(holder)
 	Kit.corner(grid, 12)
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(128, 150), CellPadding = UDim2.fromOffset(8, 8), Parent = grid })
 	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), Parent = grid })
-	for i, pet in ipairs(prof.pets) do
-		if i > 60 then break end
+	if #list == 0 then
+		Kit.text(grid, { Size = UDim2.new(1, -20, 0, 40), Text = "ไม่เจอสัตว์เลี้ยงที่ตรงกับตัวกรอง", TextColor3 = C.dim, Font = Kit.BODY })
+	end
+	for i, pet in ipairs(list) do
+		if i > 80 then break end
 		local spec = Pets.spec(pet.tier, pet.form)
 		local selected = petSel.uid == pet.uid or table.find(petSel.fuse, pet.uid)
 		local cell = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = selected and C.panel2 or C.panel, Parent = grid })
@@ -653,6 +706,11 @@ screens.Pets = function(holder)
 		if prof.pen and table.find(prof.pen.pets, pet.uid) then
 			Kit.text(cell, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -30, 0, 2), Text = "🏠", Stroke = false, ZIndex = 3 })
 		end
+		-- favourite toggle (top-left)
+		local favBtn = new("TextButton", { Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1, Text = pet.fav and "🌟" or "☆", TextScaled = true, Font = Kit.FONT, TextColor3 = pet.fav and C.gold or C.dim, ZIndex = 4, Parent = cell })
+		favBtn.MouseButton1Click:Connect(function()
+			req("pet", { action = "fav", value = pet.uid })
+		end)
 		Kit.text(cell, { Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 122), Text = "ขั้น " .. pet.tier .. " · Lv." .. pet.level .. ((pet.stars or 0) > 0 and (" " .. string.rep("★", pet.stars)) or ""), TextColor3 = (pet.stars or 0) > 0 and C.gold or tierColor, Font = Kit.BODY })
 		cell.MouseButton1Click:Connect(function()
 			if petSel.fuseMode then
@@ -693,7 +751,7 @@ screens.Pets = function(holder)
 			end
 		end)
 		FX.shine(auto, 2.5)
-		Kit.text(det, { Size = UDim2.new(1, -16, 0, 60), Position = UDim2.fromOffset(8, 182), Text = "รวมทุกชุดที่มีครบ 3 ตัวขั้นเดียวกัน ไล่จนรวมต่อไม่ได้ (ตัวที่ใส่อยู่จะไม่ถูกรวม)", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
+		Kit.text(det, { Size = UDim2.new(1, -16, 0, 60), Position = UDim2.fromOffset(8, 182), Text = "รวมทุกชุดที่มีครบ 3 ตัวขั้นเดียวกัน ไล่จนรวมต่อไม่ได้ (ตัวที่ใส่อยู่และตัวติดดาว 🌟 จะไม่ถูกรวม)", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 		return
 	end
 	local spec = Pets.spec(sel.tier, sel.form)
