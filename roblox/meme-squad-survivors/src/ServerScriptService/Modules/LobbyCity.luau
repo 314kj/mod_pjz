@@ -474,6 +474,99 @@ function LobbyCity.punk(city)
 	citizens(punk, paths)
 end
 
+
+---------------------------------------------------------------- UNDERGROUND: the rat gang's sewer lair
+local LAIR = Vector3.new(0, -120, 0)
+local TOXIC = Color3.fromRGB(110, 255, 90)
+local function teleport(player, pos)
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if hrp then hrp.CFrame = CFrame.new(pos) end
+end
+
+function LobbyCity.ratLair(city, manholePos)
+	local T = workspace.Terrain
+	local lair = Instance.new("Folder")
+	lair.Name = "RatLair"
+	lair.Parent = city
+	local L = LAIR
+	-- the sewer cavern (terrain box: floor, walls, ceiling)
+	T:FillBlock(CFrame.new(L + Vector3.new(0, -8, 0)), Vector3.new(320, 12, 220), Enum.Material.Basalt)
+	T:FillBlock(CFrame.new(L + Vector3.new(0, 62, 0)), Vector3.new(320, 12, 220), Enum.Material.Rock)
+	for _, w in ipairs({ { Vector3.new(0, 27, -114), Vector3.new(332, 76, 12) }, { Vector3.new(0, 27, 114), Vector3.new(332, 76, 12) }, { Vector3.new(-164, 27, 0), Vector3.new(12, 76, 240) }, { Vector3.new(164, 27, 0), Vector3.new(12, 76, 240) } }) do
+		T:FillBlock(CFrame.new(L + w[1]), w[2], Enum.Material.Brick)
+	end
+	local rng = Random.new(66)
+	for i = 1, 40 do
+		T:FillBall(L + Vector3.new(rng:NextNumber(-150, 150), 56, rng:NextNumber(-100, 100)), rng:NextNumber(3, 7), Enum.Material.Rock)
+	end
+	-- brick walkway floor + toxic canals
+	P(lair, { Size = Vector3.new(300, 1, 200), Position = L + Vector3.new(0, -1.5, 0), Color = Color3.fromRGB(70, 62, 60), Material = Enum.Material.Cobblestone })
+	for _, z in ipairs({ -40, 40 }) do
+		local canal = P(lair, { Size = Vector3.new(290, 0.6, 14), Position = L + Vector3.new(0, -0.7, z), Color = TOXIC, Material = NEON, Transparency = 0.35, CanCollide = false })
+		Build.light(canal, TOXIC, 30, 1.2)
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		pe.Color = ColorSequence.new(TOXIC)
+		pe.Size = NumberSequence.new(0.6, 0)
+		pe.Lifetime = NumberRange.new(1, 2)
+		pe.Rate = 20
+		pe.Speed = NumberRange.new(1, 3)
+		pe.EmissionDirection = Enum.NormalId.Top
+		pe.Parent = canal
+		for _, side in ipairs({ -1, 1 }) do
+			P(lair, { Size = Vector3.new(290, 1.4, 1.2), Position = L + Vector3.new(0, -0.3, z + side * 7.6), Color = Color3.fromRGB(80, 70, 66), Material = Enum.Material.Brick })
+		end
+		-- grate bridges across the canal
+		for x = -120, 120, 60 do
+			P(lair, { Size = Vector3.new(8, 0.5, 16), Position = L + Vector3.new(x, 0.2, z), Color = Color3.fromRGB(50, 50, 56), Material = Enum.Material.DiamondPlate })
+		end
+	end
+	-- red warning lamps + green work lights
+	for i = 1, 14 do
+		local x = -150 + (i - 1) * 23
+		for _, z in ipairs({ -108, 108 }) do
+			local lamp = P(lair, { Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), Position = L + Vector3.new(x, 18, z), Color = i % 2 == 0 and Color3.fromRGB(255, 40, 40) or TOXIC, Material = NEON, CanCollide = false })
+			Build.light(lamp, lamp.Color, 24, 1)
+		end
+	end
+	-- rat gang graffiti
+	for i, tag in ipairs({ { "RATS RULE", { Color3.fromRGB(255, 60, 60), Color3.new(0, 0, 0) } }, { "หนูครองเมือง", { TOXIC, Color3.new(0, 0, 0) } }, { "SEEDS = OURS", { Color3.fromRGB(255, 200, 40), Color3.new(0, 0, 0) } }, { "NO HAMS", { Color3.fromRGB(255, 60, 60), TOXIC } } }) do
+		local x = -120 + (i - 1) * 80
+		graffiti(lair, CFrame.new(L + Vector3.new(x, 10, -107.5)), Vector2.new(22, 10), tag[1], tag[2])
+	end
+	-- props from the concept art
+	local function hp(key, pos, h, yaw) return prop(lair, key, L + pos, h, yaw) end
+	hp("Hero_05", Vector3.new(0, 0, -92), 16, 0) -- rat king throne at the back
+	P(lair, { Size = Vector3.new(30, 2, 18), Position = L + Vector3.new(0, -0.5, -92), Color = Color3.fromRGB(90, 50, 50), Material = Enum.Material.Brick }) -- throne dais
+	for i, pos in ipairs({ Vector3.new(-110, 0, -80), Vector3.new(-70, 0, -82), Vector3.new(70, 0, -82), Vector3.new(110, 0, -80), Vector3.new(-120, 0, 80), Vector3.new(120, 0, 80) }) do
+		hp("Hero_06", pos, 18, i * 40)
+	end
+	for _, pos in ipairs({ Vector3.new(-30, 0, -78), Vector3.new(30, 0, -78), Vector3.new(-40, 0, 80), Vector3.new(40, 0, 80) }) do
+		hp("Hero_08", pos, 6, 0)
+	end
+	for _, pos in ipairs({ Vector3.new(-150, 0, -60), Vector3.new(150, 0, -60), Vector3.new(-150, 0, 60), Vector3.new(150, 0, 60) }) do
+		hp("Hero_10", pos, 20, pos.X > 0 and -90 or 90)
+	end
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		hp("Hero_11", Vector3.new(math.cos(a) * 26, 0, -60 + math.sin(a) * 12), 4.5, math.deg(-a) + 90)
+	end
+	sign(lair, L + Vector3.new(0, 26, -92), "👑 บัลลังก์ราชาหนู · แก๊งหนูชั่วร้ายขโมยเมล็ดของเรามาไว้ที่นี่!", Color3.fromRGB(255, 80, 80))
+
+	-- way down: a glowing manhole in the city; way up: the rusty elevator
+	local entry = L + Vector3.new(0, 3, 90)
+	hp("Hero_07", Vector3.new(0, 0, 96), 16, 180)
+	local up = P(lair, { Size = Vector3.new(8, 1, 8), Position = L + Vector3.new(0, 0.2, 96), Color = Color3.fromRGB(255, 60, 60), Material = NEON, Transparency = 0.5, CanCollide = false })
+	prompt(up, "ขึ้นลิฟต์กลับเมือง", "ลิฟต์สนิม", 0.5).Triggered:Connect(function(player) teleport(player, manholePos + Vector3.new(4, 4, 0)) end)
+	local mh = prop(city, "Hero_09", manholePos, 1.2, 0)
+	local hole = P(city, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 6, 6), CFrame = CFrame.new(manholePos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = TOXIC, Material = NEON, Transparency = 0.4, CanCollide = false })
+	Build.light(hole, TOXIC, 16, 1.5)
+	steamVent(city, manholePos)
+	prompt(hole, "ลงท่อ (รังหนูชั่วร้าย)", "ฝาท่อเรืองแสง", 0.5).Triggered:Connect(function(player) teleport(player, entry) end)
+	sign(city, manholePos + Vector3.new(0, 7, 0), "⚠ ฝาท่อเรืองแสง… ได้ยินเสียงหนูชั่วร้ายข้างล่าง", TOXIC)
+	return lair
+end
+
 ---------------------------------------------------------------- build
 -- Layout (top view, stage in the middle):
 --   North  : Wheelworks factory district (the landmark)
@@ -733,7 +826,17 @@ function LobbyCity.build(f)
 	cable(city, Vector3.new(-134, 16, -18), Vector3.new(-134, 16, 18), GOLD, 3)
 	for xx = -160, -240, -22 do cable(city, Vector3.new(xx, 16, -18), Vector3.new(xx, 16, 18), ({ PINK, CYAN, GOLD })[(math.abs(xx) // 22) % 3 + 1], 3) end
 
+	-- hero models from the approved concept art
+	prop(city, "Hero_04", Vector3.new(-101, 0, -12), 10, 180) -- bubble tea shopfront behind the free counter
+	prop(city, "Hero_03", Vector3.new(160, 0, 240), 14, 90) -- second footbridge over the canal
+	prop(city, "Hero_02", Vector3.new(250, 0, -60), 30, 0) -- extra scaffold in the tower district
+	for xx = -110, -290, -36 do
+		prop(city, "Hero_12", Vector3.new(xx, 0, -10), 10, 0)
+		prop(city, "Hero_12", Vector3.new(xx - 18, 0, 10), 10, 180)
+	end
+	for xx = -300, 300, 50 do prop(city, "Hero_12", Vector3.new(xx, 0, 250), 10, 0) end
 	LobbyCity.punk(city)
+	LobbyCity.ratLair(city, Vector3.new(-60, 0, 60)) -- manhole in the alley between Seed Street and the river
 	return city
 end
 
