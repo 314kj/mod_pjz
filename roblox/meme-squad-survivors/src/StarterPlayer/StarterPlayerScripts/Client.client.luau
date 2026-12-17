@@ -1093,7 +1093,11 @@ new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = U
 local afkBtn = Kit.button(hud, "🤖 AFK: ปิด", "dark", UDim2.fromOffset(170, 46), UDim2.new(1, -186, 1, -150), function()
 	if state.me then req("afk", not state.me.afk) end
 end)
-local leaveBtn = Kit.button(hud, "ออกจากรอบ", "red", UDim2.fromOffset(140, 36), UDim2.new(1, -156, 1, -50), function() req("leaveRun") end)
+local leaveBtn = Kit.button(hud, "ออกจากรอบ", "red", UDim2.fromOffset(140, 36), UDim2.new(1, -156, 1, -50), function()
+	req("leaveRun")
+	local down = layers.Modal:FindFirstChild("DownPanel")
+	if down then down:Destroy() end
+end)
 
 local function renderTraits(traits)
 	clear(traitBox)
@@ -1295,6 +1299,7 @@ end
 local function renderDown()
 	clear(modal)
 	local p = Kit.panel(modal, UDim2.fromOffset(520, 260), UDim2.fromScale(0.5, 0.5), "ทีมหมดแรง!", { sparkles = 6 })
+	p.Name = "DownPanel"
 	Kit.text(p, { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.fromOffset(20, 50), Text = "ฟื้นทั้งทีมแล้วลุยต่อ wave นี้ไหม? (" .. (state.run and state.run.timeLeft or 0) .. "s)" , TextWrapped = true })
 	Kit.button(p, "ฟื้นทั้งทีม R$" .. Meta.Products.Revive.robux, "gold", UDim2.fromOffset(300, 56), UDim2.new(0.5, -150, 0, 120), function() req("buy", "Revive") end)
 end
@@ -1623,6 +1628,11 @@ Push.OnClientEvent:Connect(function(topic, data)
 	elseif topic == "Invite" then
 		showInvite(data)
 	elseif topic == "Run" then
+		-- the revive popup only belongs to the "Down" state: drop it on any other state (incl. back in the lobby)
+		if data.state ~= "Down" then
+			local down = modal:FindFirstChild("DownPanel")
+			if down then down:Destroy() end
+		end
 		if data.state == "Lobby" then
 			state.run, state.me, state.shop = nil, nil, nil
 			hud.Visible = false
