@@ -303,6 +303,21 @@ local function hurtPlayer(run, ps, dmg, source)
 	if dmg <= 0 then return end
 	ps.hum:TakeDamage(dmg)
 	damageText(ps.root.Position, tostring(math.floor(dmg)), Color3.fromRGB(255, 80, 80))
+	-- thief hamsters steal a stat for the rest of this run (capped per stat)
+	local steal = source and source.def and source.def.steal
+	if steal then
+		ps.stolen = ps.stolen or {}
+		local already = ps.stolen[steal.stat] or 0
+		if already < steal.cap then
+			local amt = math.min(steal.amount, steal.cap - already)
+			ps.stolen[steal.stat] = already + amt
+			ps.levelStats[steal.stat] = (ps.levelStats[steal.stat] or 0) - amt
+			recompute(run, ps)
+			local st = Stats.ById[steal.stat]
+			damageText(ps.root.Position + Vector3.new(0, 2, 0), "-" .. amt .. " " .. (st and st.name or steal.stat), Color3.fromRGB(200, 120, 255))
+			ps.dirty = true
+		end
+	end
 	if source and ps.fx.thorns and run.enemies[source.root] then
 		RunManager.damageEnemy(run, source, dmg * 0.3 * ps.fx.thorns + 3, ps, false, false)
 	end
@@ -1571,37 +1586,46 @@ local function runShop(run)
 	end
 end
 
+-- rewards for one player; mult < 1 for leaving early
+local function rewardPlayer(run, p, ps, reason, mult)
+	mult = mult or 1
+	local wave = run.wave
+	local xp = math.floor((wave ^ 1.35 * 12 + ps.kills * 0.4) * run.modeDef.xp * mult)
+	local count = 0
+	for _ in pairs(run.players) do count += 1 end
+	local friendBonus = (run.mode == "Friends" and count > 1) and 1.2 or 1
+	local coins = math.floor((wave * 18 + ps.kills * 0.5) * run.modeDef.reward * (RunManager.isVIP(p) and 1.25 or 1) * (RunManager.isSub(p) and 1.5 or 1) * friendBonus * mult)
+	local d = DataService.get(p)
+	local ups, petUps, passXP, passUps = 0, 0, 0, 0
+	if d then
+		ups = DataService.addAccountXP(p, xp)
+		d.coins += coins
+		passXP = math.floor((wave * 10 + ps.kills * 0.25) * math.max(1, run.modeDef.reward) * mult)
+		passUps = DataService.addPassXP(d, passXP)
+		d.stats.runs += 1
+		d.stats.kills += ps.kills
+		d.stats.bestWave = math.max(d.stats.bestWave, wave)
+		if run.endless then d.stats.bestEndless = math.max(d.stats.bestEndless or 0, wave) end
+		d.stats.totalWaves = (d.stats.totalWaves or 0) + math.max(0, wave - 1)
+		if wave > Meta.CLEAR_WAVE then
+			d.stats.maxDiff = math.max(d.stats.maxDiff or 0, run.difficulty)
+		end
+		d.stats.hardest = math.max(d.stats.hardest or 0, run.difficulty * 1000 + wave)
+		if RunManager.onStats then RunManager.onStats(p, d.stats) end
+		local prof = d.profiles[d.active]
+		prof.bestWave = math.max(prof.bestWave or 0, wave)
+		local pet = d.petEquipped and d.pets[d.petEquipped]
+		if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
+	end
+	return { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps, early = mult < 1 }
+end
+RunManager.LEAVE_REWARD = 0.75 -- leaving a run early still pays 75% of what you earned so far
+
 local function endRun(run, reason)
 	run.state = "Over"
 	local results = {}
 	for p, ps in pairs(run.players) do
-		local wave = run.wave
-		local xp = math.floor((wave ^ 1.35 * 12 + ps.kills * 0.4) * run.modeDef.xp)
-		local friendBonus = (run.mode == "Friends" and #(function() local l = {} for q in pairs(run.players) do table.insert(l, q) end return l end)() > 1) and 1.2 or 1
-		local coins = math.floor((wave * 18 + ps.kills * 0.5) * run.modeDef.reward * (RunManager.isVIP(p) and 1.25 or 1) * (RunManager.isSub(p) and 1.5 or 1) * friendBonus)
-		local d = DataService.get(p)
-		local ups, petUps, passXP, passUps = 0, 0, 0, 0
-		if d then
-			ups = DataService.addAccountXP(p, xp)
-			d.coins += coins
-			passXP = math.floor((wave * 10 + ps.kills * 0.25) * math.max(1, run.modeDef.reward))
-			passUps = DataService.addPassXP(d, passXP)
-			d.stats.runs += 1
-			d.stats.kills += ps.kills
-			d.stats.bestWave = math.max(d.stats.bestWave, wave)
-			if run.endless then d.stats.bestEndless = math.max(d.stats.bestEndless or 0, wave) end
-			d.stats.totalWaves = (d.stats.totalWaves or 0) + math.max(0, wave - 1)
-			if wave > Meta.CLEAR_WAVE then
-				d.stats.maxDiff = math.max(d.stats.maxDiff or 0, run.difficulty)
-			end
-			d.stats.hardest = math.max(d.stats.hardest or 0, run.difficulty * 1000 + wave)
-			if RunManager.onStats then RunManager.onStats(p, d.stats) end
-			local prof = d.profiles[d.active]
-			prof.bestWave = math.max(prof.bestWave or 0, wave)
-			local pet = d.petEquipped and d.pets[d.petEquipped]
-			if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
-		end
-		results[p] = { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps }
+		results[p] = rewardPlayer(run, p, ps, reason, 1)
 	end
 	pushRun(run)
 	for p, r in pairs(results) do
@@ -1623,11 +1647,17 @@ function RunManager.destroy(run)
 	if run.folder then run.folder:Destroy() end
 end
 
-function RunManager.leave(player)
+function RunManager.leave(player, noReward)
 	local run = RunManager.byPlayer[player]
 	sync(run)
 	if not run then return end
 	local ps = run.players[player]
+	-- leaving early still pays part of the rewards (not for an Endless save, not while still on wave 1)
+	if ps and not noReward and not run.endless and run.wave >= 2 and player.Parent then
+		local r = rewardPlayer(run, player, ps, "left", RunManager.LEAVE_REWARD)
+		if RunManager.push then RunManager.push(player, "Results", r) end
+		if RunManager.onBadgeCheck then RunManager.onBadgeCheck(player) end
+	end
 	if ps and ps.pet then ps.pet.model:Destroy() end
 	run.players[player] = nil
 	RunManager.byPlayer[player] = nil
@@ -1762,7 +1792,7 @@ function RunManager.saveEndless(player)
 		wave = run.wave, map = run.map.id, difficulty = run.difficulty, weapons = weapons, items = ps.items,
 		levelStats = ps.levelStats, level = ps.level, xp = ps.xp, seeds = ps.seeds, kills = ps.kills, t = os.time(),
 	}
-	RunManager.leave(player)
+	RunManager.leave(player, true)
 	return true, "เซฟแล้ว! กลับมาเล่นต่อที่ wave " .. run.wave .. " ได้จากหน้าเล่น 💾"
 end
 

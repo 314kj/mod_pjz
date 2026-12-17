@@ -27,6 +27,7 @@ FX.centreOf = centreOf
 
 -- star/confetti burst at a gui position
 function FX.burst(pos, colors, count, power)
+	if FX.reduced then return end
 	colors = colors or { C.pink, C.cyan, C.gold, Color3.new(1, 1, 1) }
 	count = count or 14
 	power = power or 120
@@ -117,7 +118,9 @@ function FX.floatText(pos, text, color, size)
 end
 
 -- full-screen colour flash
+FX.reduced = false -- "effects off" setting: skip flashes and bursts
 function FX.flash(color, strength)
+	if FX.reduced then return end
 	local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color or Color3.new(1, 1, 1), BackgroundTransparency = 1 - (strength or 0.35), ZIndex = 40, Parent = FX.layer })
 	tween(f, 0.4, { BackgroundTransparency = 1 })
 	task.delay(0.45, function() f:Destroy() end)

@@ -71,6 +71,7 @@ local function profileSnapshot(player)
 		magnet = d.magnet or { range = 0, speed = 0 },
 		collection = d.collection or {},
 		tutorialDone = d.tutorialDone == true,
+		settings = d.settings or {},
 		endlessSave = d.endlessSave and { wave = d.endlessSave.wave, map = d.endlessSave.map, difficulty = d.endlessSave.difficulty } or nil,
 		hpass = (function()
 			local hp = DataService.hpass(d)
@@ -358,6 +359,16 @@ handlers.endlessDiscard = function(player)
 	return true, "ลบเซฟ Endless แล้ว"
 end
 
+-- player settings saved with the account (only known keys)
+local SETTINGS = { fxOff = "boolean" }
+handlers.setting = function(player, arg)
+	local d = DataService.get(player)
+	if not (d and type(arg) == "table" and SETTINGS[arg.key] and type(arg.value) == SETTINGS[arg.key]) then return false end
+	d.settings = d.settings or {}
+	d.settings[arg.key] = arg.value
+	return true
+end
+
 handlers.speed = function(player, value)
 	return RunManager.setSpeed(player, value)
 end
@@ -484,7 +495,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" and kind ~= "skill" and kind ~= "inviteInfo" and kind ~= "speed" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" and kind ~= "skill" and kind ~= "inviteInfo" and kind ~= "speed" and kind ~= "setting" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end

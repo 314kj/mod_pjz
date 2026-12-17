@@ -58,7 +58,7 @@ local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
-local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill, renderTutorial -- defined further down
+local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill, renderTutorial, toggleFx -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
@@ -1506,7 +1506,7 @@ end
 
 local function renderResults(r)
 	clear(modal)
-	local p = Kit.panel(modal, UDim2.fromOffset(560, 470), UDim2.fromScale(0.5, 0.5), "สรุปผล", { sparkles = 12 })
+	local p = Kit.panel(modal, UDim2.fromOffset(560, 470), UDim2.fromScale(0.5, 0.5), r.early and "สรุปผล (ออกก่อน ได้ 75%)" or "สรุปผล", { sparkles = 12 })
 	local lines = {
 		{ "รอดถึง Wave", tostring(r.wave), C.gold },
 		{ "กำจัดหนู", tostring(r.kills), C.text },
@@ -2273,6 +2273,58 @@ local function useSkill(i)
 	if b then FX.punch(b, 0.25) FX.burst(FX.centreOf(b), { col, Color3.new(1, 1, 1) }, 12, 90) end
 end
 
+-- effects off (T): hides skill / weapon / hit effects for this player only. Red danger attacks always stay visible.
+local DANGER_COLORS = { Color3.fromRGB(255, 30, 50), Color3.fromRGB(255, 220, 220), Color3.fromRGB(255, 70, 70) }
+local function isDanger(part)
+	for _, c in ipairs(DANGER_COLORS) do
+		if (part.Color.R - c.R) ^ 2 + (part.Color.G - c.G) ^ 2 + (part.Color.B - c.B) ^ 2 < 0.004 then return true end
+	end
+	return false
+end
+local function hideFx(inst)
+	if not FX.reduced then return end
+	if inst:IsA("BasePart") then
+		if inst.Name == "Orb" or isDanger(inst) then return end
+		inst.LocalTransparencyModifier = 1
+	elseif inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("PointLight") then
+		inst.Enabled = false
+	end
+end
+local function watchFxFolder(folder)
+	folder.DescendantAdded:Connect(function(d)
+		-- effects only: skip enemies, the floor/map and pets
+		local p = d.Parent
+		while p and p ~= folder do
+			if p.Name == "Enemies" or p.Name == "Endless" or p.Name:match("^Arena_") or p:IsA("Model") then return end
+			p = p.Parent
+		end
+		task.defer(hideFx, d)
+	end)
+end
+local runFx = workspace:FindFirstChild("RunFx")
+if runFx then watchFxFolder(runFx) end
+for _, c in ipairs(workspace:GetChildren()) do if c.Name:match("^Run_") then watchFxFolder(c) end end
+workspace.ChildAdded:Connect(function(c)
+	if c.Name == "RunFx" or c.Name:match("^Run_") then watchFxFolder(c) end
+end)
+local fxBtn = Kit.button(hud, "✨ เอฟเฟค: เปิด (T)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -366, 1, -244), function() toggleFx() end)
+local function applyFxLabel()
+	fxBtn.Label.Text = FX.reduced and "✨ เอฟเฟค: ปิด (T)" or "✨ เอฟเฟค: เปิด (T)"
+end
+function toggleFx(quiet)
+	FX.reduced = not FX.reduced
+	applyFxLabel()
+	task.spawn(req, "setting", { key = "fxOff", value = FX.reduced })
+	if not quiet then toast(FX.reduced and "ปิดเอฟเฟคแล้ว (การโจมตีสีแดงของมอนยังเห็นอยู่ จะได้หลบได้)" or "เปิดเอฟเฟคแล้ว", C.cyan) end
+end
+task.spawn(function()
+	while not state.profile do task.wait(0.5) end
+	if state.profile.settings and state.profile.settings.fxOff then
+		FX.reduced = true
+		applyFxLabel()
+	end
+end)
+
 -- auto skills (R): cast every skill as soon as it is ready; heals only when HP is under 80%
 local autoSkill = false
 local offColor
@@ -2370,7 +2422,8 @@ UIS.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.Three then useSkill(3)
 	elseif input.KeyCode == Enum.KeyCode.V then toggleCamera()
 	elseif input.KeyCode == Enum.KeyCode.F then cycleSpeed()
-	elseif input.KeyCode == Enum.KeyCode.R then toggleAutoSkill() end
+	elseif input.KeyCode == Enum.KeyCode.R then toggleAutoSkill()
+	elseif input.KeyCode == Enum.KeyCode.T then toggleFx() end
 end)
 
 ---------------------------------------------------------------- fast-forward (Solo / team runs): x1 -> x1.5 -> x2 (F)
