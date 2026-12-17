@@ -65,6 +65,8 @@ local function profileSnapshot(player)
 		subMonthClaimed = (DataService.get(player).subEgg == os.date("!%Y-%m")),
 		nursery = PenService.nurseryInfo(player),
 		maxDiff = d.stats.maxDiff or 0,
+		magnet = d.magnet or { range = 0, speed = 0 },
+		autoMagnet = Monetization.ownsPass(player, "AutoMagnet"),
 	}
 end
 
@@ -136,6 +138,21 @@ handlers.talent = function(player, id)
 	if (prof.talents[id] or 0) >= t.max then return false, "เต็มแล้ว" end
 	prof.talents[id] = (prof.talents[id] or 0) + 1
 	return true
+end
+
+handlers.magnet = function(player, which)
+	local d = DataService.get(player)
+	local cfg = Meta.Magnet[which]
+	if not (d and cfg) then return false end
+	d.magnet = d.magnet or { range = 0, speed = 0 }
+	local lvl = d.magnet[which] or 0
+	if lvl >= cfg.max then return false, "เต็มแล้ว" end
+	local cost = Meta.magnetCost(lvl)
+	if not DataService.addCoins(player, -cost) then return false, "เหรียญไม่พอ (ต้องใช้ " .. cost .. ")" end
+	d.magnet[which] = lvl + 1
+	local run = RunManager.byPlayer[player]
+	if run and run.players[player] then RunManager.applyMagnet(run.players[player]) end
+	return true, cfg.name .. " Lv." .. (lvl + 1) .. " 🧲"
 end
 
 handlers.resetTalents = function(player)

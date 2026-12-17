@@ -74,6 +74,18 @@ Meta.Talents = {
 	{ id = "Pocket", name = "กระเป๋าเงิน", special = "startSeeds", per = 10, max = 10, desc = "+10 เมล็ดตอนเริ่มรอบ" },
 }
 Meta.TalentById = {}
+---------------------------------------------------------------- seed magnet (account-wide, bought with coins)
+-- range: how far seeds get pulled from; speed: how fast they fly to you. Upgraded separately.
+Meta.Magnet = {
+	range = { name = "รัศมีดูด", icon = "🧲", base = 10, per = 2, max = 10, unit = "ช่อง" },
+	speed = { name = "ความเร็วดูด", icon = "💨", base = 45, per = 0.15, max = 10, unit = "%" },
+}
+function Meta.magnetCost(level) -- coins for the next level (level = current level)
+	return math.floor(250 * (level + 1) ^ 1.7 / 50 + 0.5) * 50
+end
+function Meta.magnetRange(level) return Meta.Magnet.range.base + Meta.Magnet.range.per * (level or 0) end
+function Meta.magnetSpeed(level) return Meta.Magnet.speed.base * (1 + Meta.Magnet.speed.per * (level or 0)) end
+Meta.AUTO_MAGNET_SPEED = 90 -- AutoMagnet pass: every seed on the map flies to you at this speed (or faster with upgrades)
 for _, t in ipairs(Meta.Talents) do Meta.TalentById[t.id] = t end
 
 ---------------------------------------------------------------- player card titles + frames (by account level)
@@ -107,6 +119,7 @@ Meta.Products = {
 	Revive = { id = 0, kind = "product", name = "ฟื้นทั้งทีม", robux = 25, grant = { revive = true } },
 	VIP = { id = 0, kind = "pass", name = "VIP (+25% เหรียญ, AFK ตั้งแต่ wave 20)", robux = 199 },
 	ProfileSlots = { id = 0, kind = "pass", name = "โปรไฟล์ 5 ช่อง", robux = 99 },
+	AutoMagnet = { id = 0, kind = "pass", name = "แม่เหล็กออโต้ (ดูดเมล็ดทั้งสนามตลอด)", robux = 99 },
 	SeedPack = { id = 0, kind = "product", name = "เมล็ด +60 (รอบนี้)", robux = 15, grant = { seeds = 60 } },
 }
 for _, m in ipairs(Meta.Maps) do

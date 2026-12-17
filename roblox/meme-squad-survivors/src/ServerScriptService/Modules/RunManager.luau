@@ -28,6 +28,7 @@ RunManager.push = nil -- set by Main: function(player, topic, data)
 RunManager.onRunEnded = Instance.new("BindableEvent")
 RunManager.isVIP = function() return false end -- set by Monetization
 RunManager.isSub = function() return false end -- set by Monetization
+RunManager.hasAutoMagnet = function() return false end -- set by Monetization
 
 local NEON = Enum.Material.Neon
 local HALF = MapBuilder.SIZE / 2
@@ -84,6 +85,16 @@ local function damageText(pos, text, color)
 end
 
 ---------------------------------------------------------------- player state + stats
+-- account magnet upgrades (coins) + AutoMagnet pass (pulls every seed on the map)
+function RunManager.applyMagnet(ps)
+	local d = DataService.get(ps.player)
+	local m = (d and d.magnet) or {}
+	ps.magnetRange = Meta.magnetRange(m.range) - Meta.Magnet.range.base -- extra studs on top of the Pickup stat
+	ps.magnetSpeed = Meta.magnetSpeed(m.speed)
+	ps.autoMagnet = RunManager.hasAutoMagnet(ps.player)
+	if ps.autoMagnet then ps.magnetSpeed = math.max(ps.magnetSpeed, Meta.AUTO_MAGNET_SPEED) end
+end
+
 local function talentStats(profile)
 	local s = Stats.blank()
 	for id, n in pairs(profile.talents) do
@@ -1335,7 +1346,7 @@ local function updateRun(run, dt, now)
 	-- orbs
 	for orb, o in pairs(run.orbs) do
 		for _, ps in ipairs(alive) do
-			local range = ps.d.pickup
+			local range = ps.autoMagnet and math.huge or (ps.d.pickup + ps.magnetRange)
 			local d = (flat(ps.root.Position) - flat(orb.Position)).Magnitude
 			if d < 2.5 then
 				ps.seeds += o.seeds
@@ -1345,7 +1356,7 @@ local function updateRun(run, dt, now)
 				ps.dirty = true
 				break
 			elseif d < range then
-				orb.Position += flat(ps.root.Position - orb.Position).Unit * math.min(45 * dt, d)
+				orb.Position += flat(ps.root.Position - orb.Position).Unit * math.min(ps.magnetSpeed * dt, d)
 				break
 			end
 		end
@@ -1596,6 +1607,7 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 		RunManager.byPlayer[p] = run
 		if RunManager.isVIP(p) then run.afkWave = math.min(run.afkWave, 20) end
 		if RunManager.isSub(p) then run.afkWave = math.min(run.afkWave, 15) end
+		RunManager.applyMagnet(ps)
 		spawnPet(run, ps)
 		recompute(run, ps)
 		-- rare item pack bought before the run

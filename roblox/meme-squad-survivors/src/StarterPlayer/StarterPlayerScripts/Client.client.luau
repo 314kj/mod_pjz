@@ -19,6 +19,40 @@ local FX = require(UI:WaitForChild("FX"))
 local Sounds = require(UI:WaitForChild("Sounds"))
 local C, new = Kit.C, Kit.new
 
+-- Avatar pictures: ask Roblox for the thumbnail (rbxthumb:// sometimes stays blank, e.g. in Studio);
+-- for my own card, also show a live 3D bust of my character in a ViewportFrame on top.
+local function setAvatar(img, uid, bust)
+	uid = tonumber(uid) or 0
+	img.Image = ""
+	task.spawn(function()
+		local ok, url = pcall(Players.GetUserThumbnailAsync, Players, uid,
+			bust and Enum.ThumbnailType.AvatarBust or Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
+		if ok and url and img.Parent then img.Image = url end
+		-- my own card: draw my live character on top (thumbnails can come back blank)
+		local char = uid == player.UserId and player.Character
+		local head = char and char:FindFirstChild("Head")
+		if not (bust and head and img.Parent) then return end
+		char.Archivable = true
+		local copy = char:Clone()
+		if not copy then return end
+		for _, d in ipairs(copy:GetDescendants()) do
+			if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then d:Destroy() end
+			if d:IsA("BasePart") then d.Anchored = true end
+		end
+		local vp = new("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Ambient = Color3.fromRGB(200, 200, 210), LightColor = Color3.new(1, 1, 1), ZIndex = img.ZIndex, Parent = img })
+		Kit.corner(vp, 999)
+		local wm = new("WorldModel", { Parent = vp })
+		copy.Parent = wm
+		local h = copy:FindFirstChild("Head") or head
+		local cam = new("Camera", { FieldOfView = 30, Parent = vp })
+		vp.CurrentCamera = cam
+		local look = h.CFrame
+		local dist = bust and 7 or 4.2
+		local target = look.Position - Vector3.new(0, bust and 1 or 0.1, 0)
+		cam.CFrame = CFrame.lookAt(target + look.LookVector * dist, target)
+	end)
+end
+
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
@@ -205,7 +239,8 @@ screens.Play = function(holder)
 			local ring = new("Frame", { Size = UDim2.fromOffset(76, 76), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), Parent = card })
 			Kit.corner(ring, 99)
 			Kit.gradient(ring, C.pink, C.cyan, 45)
-			local img = new("ImageLabel", { Size = UDim2.fromOffset(68, 68), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = C.bg, Image = "rbxthumb://type=AvatarHeadShot&id=" .. uid .. "&w=150&h=150", Parent = ring })
+			local img = new("ImageLabel", { Size = UDim2.fromOffset(68, 68), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = C.bg, Parent = ring })
+			setAvatar(img, uid, false)
 			Kit.corner(img, 99)
 			if slot == 1 then
 				local crown = Kit.text(card, { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(60, -6), Text = "👑", Stroke = false, ZIndex = 3 })
@@ -248,7 +283,8 @@ screens.Play = function(holder)
 				any = true
 				local row = new("Frame", { Size = UDim2.new(1, -6, 0, 52), BackgroundColor3 = C.panel, ZIndex = 21, Parent = list })
 				Kit.corner(row, 12)
-				local img = new("ImageLabel", { Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.bg, Image = "rbxthumb://type=AvatarHeadShot&id=" .. q.userId .. "&w=150&h=150", ZIndex = 22, Parent = row })
+				local img = new("ImageLabel", { Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.bg, ZIndex = 22, Parent = row })
+				setAvatar(img, q.userId, false)
 				Kit.corner(img, 99)
 				Kit.text(row, { Size = UDim2.new(1, -150, 0, 24), Position = UDim2.fromOffset(54, 4), Text = q.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 })
 				Kit.text(row, { Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(54, 28), Text = q.inRun and "กำลังเล่น" or (q.party and "อยู่ในทีมอื่น" or "ว่าง"), Font = Kit.BODY, TextColor3 = q.inRun and C.red or C.green, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false, ZIndex = 22 })
@@ -690,7 +726,7 @@ screens.Talent = function(holder)
 	local prof = state.profile
 	if not prof then return end
 	local cur = prof.profiles[prof.active]
-	local p = Kit.panel(holder, UDim2.fromOffset(860, 540), UDim2.fromScale(0.55, 0.54), "อัปไอดี (ยิ่งเล่นยิ่งเก่ง)", { close = closeBtn() })
+	local p = Kit.panel(holder, UDim2.fromOffset(860, 660), UDim2.fromScale(0.55, 0.54), "อัปไอดี (ยิ่งเล่นยิ่งเก่ง)", { close = closeBtn() })
 	-- profile tabs
 	for i, pr in ipairs(prof.profiles) do
 		Kit.button(p, pr.name .. " Lv." .. pr.level, i == prof.active and "pink" or "dark", UDim2.fromOffset(170, 38), UDim2.fromOffset(20 + (i - 1) * 178, 40), function() req("switchProfile", i) end)
@@ -713,6 +749,39 @@ screens.Talent = function(holder)
 		Kit.corner(bar, 4)
 		Kit.gradient(bar, C.cyan, C.pink, 0)
 		Kit.button(box, "+", "gold", UDim2.fromOffset(52, 52), UDim2.new(1, -60, 0, 15), function() req("talent", t.id) end)
+	end
+	-- seed magnet: radius and pull speed upgrade separately with coins; AutoMagnet pass pulls the whole map
+	Kit.text(p, { Size = UDim2.new(1, -40, 0, 24), Position = UDim2.fromOffset(20, 488), Text = "🧲 แม่เหล็กดูดเมล็ด (ใช้เหรียญ ใช้ได้ทุกโปรไฟล์)", TextColor3 = C.cyan, TextXAlignment = Enum.TextXAlignment.Left })
+	local mg = prof.magnet or { range = 0, speed = 0 }
+	for i, which in ipairs({ "range", "speed" }) do
+		local cfg = Meta.Magnet[which]
+		local lvl = mg[which] or 0
+		local box = new("Frame", { Size = UDim2.fromOffset(265, 82), Position = UDim2.fromOffset(20 + (i - 1) * 275, 516), BackgroundColor3 = C.bg, BackgroundTransparency = 0.25, Parent = p })
+		Kit.corner(box, 12)
+		local now = which == "range" and string.format("%d ช่อง", Meta.magnetRange(lvl)) or string.format("x%.2f", Meta.magnetSpeed(lvl) / Meta.Magnet.speed.base)
+		Kit.text(box, { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.fromOffset(10, 6), Text = cfg.icon .. " " .. cfg.name .. " Lv." .. lvl, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
+		Kit.text(box, { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.fromOffset(10, 34), Text = "ตอนนี้ " .. now, TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
+		local barBg = new("Frame", { Size = UDim2.new(1, -120, 0, 8), Position = UDim2.fromOffset(10, 62), BackgroundColor3 = Color3.fromRGB(50, 30, 80), Parent = box })
+		Kit.corner(barBg, 4)
+		local bar = new("Frame", { Size = UDim2.fromScale(lvl / cfg.max, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = barBg })
+		Kit.corner(bar, 4)
+		Kit.gradient(bar, C.cyan, C.gold, 0)
+		local full = lvl >= cfg.max
+		Kit.button(box, full and "เต็ม" or ("🪙" .. Meta.magnetCost(lvl)), full and "dark" or "gold", UDim2.fromOffset(98, 52), UDim2.new(1, -104, 0, 15), function()
+			if not full then req("magnet", which) end
+		end)
+	end
+	do
+		local box = new("Frame", { Size = UDim2.fromOffset(265, 82), Position = UDim2.fromOffset(570, 516), BackgroundColor3 = Color3.new(1, 1, 1), Parent = p })
+		Kit.corner(box, 12)
+		Kit.gradient(box, Color3.fromRGB(255, 120, 200), Color3.fromRGB(120, 200, 255), 0)
+		Kit.text(box, { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.fromOffset(10, 6), Text = "🌈 แม่เหล็กออโต้", TextXAlignment = Enum.TextXAlignment.Left })
+		Kit.text(box, { Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(10, 34), Text = "ดูดเมล็ดทั้งสนามตลอด ซื้อครั้งเดียวใช้ได้ถาวร", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY, Stroke = false })
+		if prof.autoMagnet then
+			Kit.button(box, "มีแล้ว ✓", "dark", UDim2.fromOffset(98, 52), UDim2.new(1, -104, 0, 15), function() end)
+		else
+			Kit.button(box, "R$" .. Meta.Products.AutoMagnet.robux, "gold", UDim2.fromOffset(98, 52), UDim2.new(1, -104, 0, 15), function() req("buy", "AutoMagnet") end)
+		end
 	end
 	Kit.button(p, "รีเซ็ตแต้ม (500 เหรียญ)", "red", UDim2.fromOffset(240, 36), UDim2.new(1, -260, 1, -50), function() req("resetTalents") end)
 end
@@ -925,8 +994,9 @@ screens.Store = function(holder)
 			Kit.text(area, { Size = UDim2.new(1, 0, 0, 60), Text = "ไข่ดาวแบบเติมเงินไม่เปิดในประเทศของคุณ เปิดไข่ด้วยเหรียญได้ที่หน้าสัตว์เลี้ยง", TextWrapped = true, TextColor3 = C.dim })
 		end
 	elseif storeTab == "Passes" then
-		productCard("VIP", 0, 440, { icon = "👑", stack = 1, c1 = Color3.fromRGB(255, 210, 80), c2 = Color3.fromRGB(120, 20, 100), title = prof and prof.vip and "VIP (มีแล้ว ✓)" or "VIP ถาวร", desc = "+25% เหรียญทุกรอบ, กด AFK ได้ตั้งแต่ wave 20, มงกุฎข้างชื่อ", ribbon = "ถาวร", best = true })
-		productCard("ProfileSlots", 460, 440, { icon = "📁", stack = 2, c1 = Color3.fromRGB(80, 200, 255), c2 = Color3.fromRGB(40, 20, 100), stroke = C.cyan, title = "โปรไฟล์ 5 ช่อง", desc = "ลองบิลด์ talent ได้หลายแบบ ไม่ต้องรีเซ็ต" })
+		productCard("VIP", 0, 296, { icon = "👑", stack = 1, c1 = Color3.fromRGB(255, 210, 80), c2 = Color3.fromRGB(120, 20, 100), title = prof and prof.vip and "VIP (มีแล้ว ✓)" or "VIP ถาวร", desc = "+25% เหรียญทุกรอบ, กด AFK ได้ตั้งแต่ wave 20, มงกุฎข้างชื่อ", ribbon = "ถาวร", best = true })
+		productCard("ProfileSlots", 304, 296, { icon = "📁", stack = 2, c1 = Color3.fromRGB(80, 200, 255), c2 = Color3.fromRGB(40, 20, 100), stroke = C.cyan, title = "โปรไฟล์ 5 ช่อง", desc = "ลองบิลด์ talent ได้หลายแบบ ไม่ต้องรีเซ็ต" })
+		productCard("AutoMagnet", 608, 296, { icon = "🧲", stack = 3, c1 = Color3.fromRGB(255, 120, 200), c2 = Color3.fromRGB(60, 40, 140), stroke = C.pink, title = prof and prof.autoMagnet and "แม่เหล็กออโต้ (มีแล้ว ✓)" or "แม่เหล็กออโต้", desc = "ดูดเมล็ดทั้งสนามเข้าตัวตลอดเวลา ไม่ต้องเดินเก็บ ซื้อครั้งเดียวถาวร", ribbon = "ถูกสุด!", ribbonColor = C.pink })
 	end
 end
 
@@ -1226,7 +1296,8 @@ function showInvite(data)
 	local box = new("Frame", { Size = UDim2.fromOffset(440, 150), Position = UDim2.new(0.5, 0, 0, 90), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.bg, ZIndex = 40, Parent = layers.FX })
 	Kit.corner(box, 18)
 	Kit.glowStroke(box, 3, C.gold, C.pink)
-	local img = new("ImageLabel", { Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(14, 14), BackgroundColor3 = C.panel, Image = "rbxthumb://type=AvatarHeadShot&id=" .. data.fromId .. "&w=150&h=150", ZIndex = 41, Parent = box })
+	local img = new("ImageLabel", { Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(14, 14), BackgroundColor3 = C.panel, ZIndex = 41, Parent = box })
+	setAvatar(img, data.fromId, false)
 	Kit.corner(img, 99)
 	Kit.text(box, { Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(96, 16), Text = data.from .. " ชวนเข้าทีม!", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
 	Kit.text(box, { Size = UDim2.new(1, -110, 0, 22), Position = UDim2.fromOffset(96, 50), Text = "ไปลุยด้วยกัน XP x1.5", Font = Kit.BODY, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false, ZIndex = 41 })
@@ -1284,7 +1355,8 @@ function renderCard()
 	local ring = new("Frame", { Size = UDim2.fromOffset(200, 200), Position = UDim2.new(0.5, 0, 0, 62), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 34, Parent = cardF })
 	Kit.corner(ring, 999)
 	Kit.gradient(ring, tt.c1, tt.c2, 45)
-	local img = new("ImageLabel", { Size = UDim2.fromOffset(186, 186), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = C.bg, Image = "rbxthumb://type=AvatarBust&id=" .. player.UserId .. "&w=420&h=420", ZIndex = 35, Parent = ring })
+	local img = new("ImageLabel", { Size = UDim2.fromOffset(186, 186), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = C.bg, ZIndex = 35, Parent = ring })
+	setAvatar(img, player.UserId, true)
 	Kit.corner(img, 999)
 	Kit.text(cardF, { Size = UDim2.new(1, -30, 0, 40), Position = UDim2.fromOffset(15, 272), Text = player.DisplayName .. (prof.vip and " 👑" or ""), ZIndex = 34 })
 	Kit.text(cardF, { Size = UDim2.new(1, -30, 0, 28), Position = UDim2.fromOffset(15, 312), Text = "「 " .. tt.title .. " 」", TextColor3 = tt.c1, ZIndex = 34 })

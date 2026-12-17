@@ -15,6 +15,11 @@ local Monetization = {}
 Monetization.onGranted = nil -- function(player, text)
 local passCache = {} -- [player] = {VIP=bool,...}
 local policyCache = {}
+local function refreshRunPerks(player)
+	local run = RunManager.byPlayer[player]
+	local ps = run and run.players[player]
+	if ps and RunManager.applyMagnet then RunManager.applyMagnet(ps) end
+end
 
 local keyById = {}
 for key, p in pairs(Meta.Products) do
@@ -23,8 +28,9 @@ end
 
 function Monetization.ownsPass(player, key)
 	local p = Meta.Products[key]
-	if not p or p.kind ~= "pass" or p.id == 0 then return false end
+	if not p or p.kind ~= "pass" then return false end
 	passCache[player] = passCache[player] or {}
+	if p.id == 0 then return passCache[player][key] == true end -- only true after a Studio test purchase
 	if passCache[player][key] == nil then
 		local ok, owns = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, p.id) end)
 		passCache[player][key] = ok and owns or false
@@ -41,6 +47,7 @@ function Monetization.paidRandomAllowed(player)
 end
 
 RunManager.isVIP = function(player) return Monetization.ownsPass(player, "VIP") end
+RunManager.hasAutoMagnet = function(player) return Monetization.ownsPass(player, "AutoMagnet") end
 
 ---------------------------------------------------------------- monthly subscription (Spark Pass)
 local subCache = {}
@@ -140,6 +147,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 		for key, p in pairs(Meta.Products) do
 			if p.id == passId then passCache[player][key] = true end
 		end
+		refreshRunPerks(player)
 		if Monetization.onGranted then Monetization.onGranted(player, "ขอบคุณที่สนับสนุน! ★") end
 	end
 end)
@@ -155,6 +163,7 @@ function Monetization.buy(player, key)
 			if p.kind == "pass" then
 				passCache[player] = passCache[player] or {}
 				passCache[player][key] = true
+				refreshRunPerks(player)
 				if Monetization.onGranted then Monetization.onGranted(player, "[ทดสอบ Studio] ได้ " .. p.name) end
 				return true
 			end

@@ -46,6 +46,7 @@ local function defaultData()
 		listings = {}, -- market listings I created: [listingId] = pet
 		stats = { runs = 0, bestWave = 0, kills = 0 },
 		receipts = {},
+		magnet = { range = 0, speed = 0 },
 	}
 	d.petEquipped = newPet(d, 1) -- everyone starts with a chick
 	return d
