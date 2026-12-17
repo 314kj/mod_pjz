@@ -24,17 +24,21 @@ function Badges.award(player, key)
 	local def = Badges.LIST[key]
 	local d = Badges.DataService and Badges.DataService.get(player)
 	if not (def and d) then return end
-	d.badges = d.badges or {}
+	d.badges = d.badges or {} -- badges really given by Roblox
+	d.badgeSeen = d.badgeSeen or {} -- toast already shown
 	if d.badges[key] then return end
-	d.badges[key] = os.time()
+	local firstTime = not d.badgeSeen[key]
+	d.badgeSeen[key] = d.badgeSeen[key] or os.time()
 	if def.id ~= 0 then
+		-- no id yet = not marked as given, so it is awarded later once the id is filled in
+		d.badges[key] = os.time()
 		task.spawn(function()
 			pcall(function()
 				if not BadgeService:UserHasBadgeAsync(player.UserId, def.id) then BadgeService:AwardBadge(player.UserId, def.id) end
 			end)
 		end)
 	end
-	if Badges.onAwarded then Badges.onAwarded(player, key, def) end
+	if firstTime and Badges.onAwarded then Badges.onAwarded(player, key, def) end
 end
 
 -- check everything that can be derived from save data
