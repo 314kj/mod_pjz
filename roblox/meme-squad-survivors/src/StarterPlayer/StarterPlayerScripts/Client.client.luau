@@ -1565,12 +1565,13 @@ local function applyMapLighting(mapId)
 		Lighting.OutdoorAmbient = m.sky:Lerp(Color3.new(1, 1, 1), 0.4)
 	else
 		-- lobby city: moody, high-contrast underground night
-		cc.TintColor = Color3.fromRGB(225, 220, 245)
-		cc.Saturation = -0.05
-		cc.Brightness = 0.02
-		cc.Contrast = 0.22
-		Lighting.Ambient = Color3.fromRGB(92, 84, 118)
-		Lighting.OutdoorAmbient = Color3.fromRGB(104, 96, 132)
+		-- soft and dim: low contrast so the neon does not sting the eyes
+		cc.TintColor = Color3.fromRGB(235, 222, 230)
+		cc.Saturation = -0.15
+		cc.Brightness = -0.03
+		cc.Contrast = 0.06
+		Lighting.Ambient = Color3.fromRGB(74, 68, 92)
+		Lighting.OutdoorAmbient = Color3.fromRGB(80, 74, 100)
 	end
 end
 

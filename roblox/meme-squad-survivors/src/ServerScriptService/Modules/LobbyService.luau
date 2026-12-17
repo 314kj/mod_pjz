@@ -182,11 +182,11 @@ function LobbyService.buildLobby()
 	if not ok then warn("[Lobby] statue failed:", err) end
 	-- lighting for the whole place (client tints per map)
 	local L = game:GetService("Lighting")
-	L.Ambient = Color3.fromRGB(92, 84, 118)
-	L.OutdoorAmbient = Color3.fromRGB(104, 96, 132)
+	L.Ambient = Color3.fromRGB(74, 68, 92)
+	L.OutdoorAmbient = Color3.fromRGB(80, 74, 100)
 	L.ClockTime = 20.5 -- night: the cave is lit by neon and lamps, not the sky
-	L.Brightness = 1.6
-	L.ExposureCompensation = -0.15
+	L.Brightness = 1
+	L.ExposureCompensation = -0.25
 	if not L:FindFirstChild("SparkSky") then
 		local atm = Instance.new("Atmosphere")
 		atm.Name = "SparkSky"
@@ -199,14 +199,14 @@ function LobbyService.buildLobby()
 	end
 	local oldBloom = L:FindFirstChild("SparkBloom")
 	local sky = L:FindFirstChild("SparkSky")
-	if sky then sky.Density = 0.24 sky.Color = Color3.fromRGB(90, 70, 120) sky.Decay = Color3.fromRGB(30, 18, 50) sky.Haze = 1.2 end
-	if oldBloom then oldBloom.Intensity = 0.35 oldBloom.Size = 24 oldBloom.Threshold = 1.2 end
+	if sky then sky.Density = 0.3 sky.Color = Color3.fromRGB(70, 78, 92) sky.Decay = Color3.fromRGB(26, 34, 40) sky.Haze = 1.8 end -- murky smog: lower-town haze, soft on the eyes
+	if oldBloom then oldBloom.Intensity = 0.12 oldBloom.Size = 20 oldBloom.Threshold = 1.7 end
 	if not L:FindFirstChild("SparkBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "SparkBloom"
-		bloom.Intensity = 0.2
-		bloom.Size = 30
-		bloom.Threshold = 1.4
+		bloom.Intensity = 0.12
+		bloom.Size = 20
+		bloom.Threshold = 1.7
 		bloom.Parent = L
 	end
 	return f
