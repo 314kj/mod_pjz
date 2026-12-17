@@ -21,7 +21,9 @@ Kit.C = {
 	dim = Color3.fromRGB(128, 98, 66),
 	green = Color3.fromRGB(86, 150, 64),
 	red = Color3.fromRGB(196, 62, 50),
-	wood = Color3.fromRGB(128, 82, 46),
+	wood = Color3.fromRGB(112, 70, 42),
+	neonPink = Color3.fromRGB(255, 70, 180),
+	neonCyan = Color3.fromRGB(60, 220, 240),
 	woodDark = Color3.fromRGB(84, 52, 28),
 	cream = Color3.fromRGB(255, 249, 232),
 }
@@ -131,6 +133,10 @@ function Kit.panel(parent, size, pos, title, opts)
 	Kit.corner(f, 16)
 	Kit.gradient(f, Color3.fromRGB(250, 240, 215), Color3.fromRGB(232, 210, 168), 120)
 	new("UIStroke", { Color = Kit.C.wood, Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
+	-- thin neon edge just outside the frame
+	local edge = new("Frame", { Size = UDim2.new(1, 10, 1, 10), Position = UDim2.fromOffset(-5, -5), BackgroundTransparency = 1, ZIndex = 0, Parent = f })
+	Kit.corner(edge, 20)
+	Kit.glowStroke(edge, 1.5, Kit.C.neonPink, Kit.C.neonCyan).Transparency = 0.35
 	local inner = new("Frame", { Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), BackgroundTransparency = 1, Parent = f })
 	Kit.corner(inner, 12)
 	new("UIStroke", { Color = Kit.C.dim, Thickness = 1.5, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
@@ -139,10 +145,18 @@ function Kit.panel(parent, size, pos, title, opts)
 		new("Frame", { Size = UDim2.fromOffset(3 + i % 3, 3 + i % 2), Position = UDim2.fromScale(((i * 37) % 100) / 100, ((i * 53) % 100) / 100), BackgroundColor3 = Kit.C.wood, BackgroundTransparency = 0.88, BorderSizePixel = 0, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	end
 	for _, c in ipairs({ UDim2.new(0, 10, 0, 10), UDim2.new(1, -10, 0, 10), UDim2.new(0, 10, 1, -10), UDim2.new(1, -10, 1, -10) }) do
-		local nail = new("Frame", { Size = UDim2.fromOffset(9, 9), Position = c, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(190, 150, 80), ZIndex = 3, Parent = f })
+		local nail = new("Frame", { Size = UDim2.fromOffset(10, 10), Position = c, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(150, 150, 160), ZIndex = 3, Parent = f }) -- steel rivet
 		Kit.corner(nail, 99)
 		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1, Parent = nail })
 	end
+	-- underground-punk touches: masking tape on the corners and a sprayed tag, like a flyer stuck on a city wall
+	for _, t in ipairs({ { UDim2.new(0, 34, 0, 8), -32 }, { UDim2.new(1, -34, 0, 8), 32 } }) do
+		local tape = new("Frame", { Size = UDim2.fromOffset(64, 18), Position = t[1], AnchorPoint = Vector2.new(0.5, 0.5), Rotation = t[2], BackgroundColor3 = Color3.fromRGB(236, 226, 200), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 4, Parent = f })
+		new("UIStroke", { Color = Kit.C.dim, Thickness = 1, Transparency = 0.7, Parent = tape })
+	end
+	local TAGS = { "SQUEAK!", "HAMS RULE", "NO CATS", "★ SPARK ★", "WHEEL 4 LIFE" }
+	local tag = new("TextLabel", { Size = UDim2.fromOffset(150, 34), Position = UDim2.new(1, -24, 1, -22), AnchorPoint = Vector2.new(1, 1), Rotation = -8, BackgroundTransparency = 1, Font = Enum.Font.Bangers, TextScaled = true, Text = TAGS[math.random(1, #TAGS)], TextColor3 = math.random() < 0.5 and Kit.C.neonPink or Kit.C.neonCyan, TextTransparency = 0.55, ZIndex = 1, Parent = f })
+	new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1.5, Transparency = 0.7, Parent = tag })
 	if (opts.sparkles or 0) > 0 then Kit.sparkles(f, math.min(4, opts.sparkles)) end
 	if title then
 		-- wooden sign hanging over the top edge
@@ -153,6 +167,10 @@ function Kit.panel(parent, size, pos, title, opts)
 		for k = 1, 2 do
 			new("Frame", { Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, k / 3, 0), BackgroundColor3 = Kit.C.woodDark, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 3, Parent = rib })
 		end
+		-- neon tube under the sign (the city's punk glow)
+		local tube = new("Frame", { Size = UDim2.new(0.8, 0, 0, 4), Position = UDim2.new(0.5, 0, 1, 3), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.neonPink, BorderSizePixel = 0, ZIndex = 4, Parent = rib })
+		Kit.corner(tube, 2)
+		new("UIStroke", { Color = Kit.C.neonPink, Thickness = 2, Transparency = 0.6, Parent = tube })
 		Kit.text(rib, { Size = UDim2.new(1, -24, 1, -10), Position = UDim2.fromOffset(12, 5), Text = title, TextColor3 = Kit.C.cream, ZIndex = 4 })
 		for _, x in ipairs({ 0, 1 }) do
 			local leaf = Kit.text(rib, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(x, x == 0 and -14 or 14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "🍂", Stroke = false, ZIndex = 5 })
