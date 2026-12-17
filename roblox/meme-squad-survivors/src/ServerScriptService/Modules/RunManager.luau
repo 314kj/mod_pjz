@@ -1694,7 +1694,7 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 			d.pendingRareItems = 0
 			local got = {}
 			for _ = 1, n do
-				local tier = math.max(Meta.RARE_PACK_MIN_TIER, Rarity.roll(30, 50, run.rng))
+				local tier = run.rng:NextNumber() < Meta.RARE_PACK_LEGENDARY and 4 or Meta.RARE_PACK_MIN_TIER
 				local it = Items.random(tier, run.rng)
 				ps.items[it.id] = (ps.items[it.id] or 0) + 1
 				table.insert(got, it.id)

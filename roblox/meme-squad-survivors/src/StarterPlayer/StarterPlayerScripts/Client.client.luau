@@ -959,6 +959,13 @@ screens.HamsterPass = function(holder)
 		local b = Kit.button(p, "👑 ปลดพรีเมียม R$" .. Meta.Products.HamsterPass.robux, "gold", UDim2.fromOffset(210, 50), UDim2.new(1, -230, 0, 46), function() req("buy", "HamsterPass") end)
 		FX.shine(b, 2.5)
 	end
+	-- odds for the eggs in the track (premium is bought with Robux, so its random rewards show odds up front)
+	local function oddsText(eggId)
+		local parts = {}
+		for _, o in ipairs(Pets.Eggs[eggId].odds) do table.insert(parts, "ขั้น " .. o[1] .. " " .. o[2] .. "%") end
+		return Pets.Eggs[eggId].name .. ": " .. table.concat(parts, ", ")
+	end
+	Kit.text(p, { Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 1, -54), Text = "🥚 โอกาสในไข่ (สุ่มสายภูตผี/แฮมสเตอร์/สัตว์ป่า เท่ากัน)  " .. oddsText("Basic") .. "  |  " .. oddsText("Shiny") .. "  |  " .. oddsText("Star"), TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false, TextXAlignment = Enum.TextXAlignment.Left })
 	-- row labels
 	local rows = { { "ฟรี", C.cyan, 160 }, { "พรีเมียม 👑", C.gold, 340 } }
 	for _, r in ipairs(rows) do
@@ -1186,9 +1193,14 @@ screens.Store = function(holder)
 		if pending > 0 then
 			Kit.text(area, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, -18), Text = "มีไอเท็มแรร์รอสุ่มอยู่ " .. pending .. " ชิ้น (จะสุ่มตอนเริ่มรอบถัดไป)", TextColor3 = C.gold, Font = Kit.BODY })
 		end
-		productCard("RarePack5", 0, 286, { icon = "🎁", stack = 1, c1 = Color3.fromRGB(60, 140, 255), c2 = Color3.fromRGB(40, 20, 90), stroke = C.cyan, title = "แพ็กแรร์ x5", desc = "ไอเท็มขั้นมหากาพย์ขึ้นไป 5 ชิ้น ตอนเริ่มรอบ" })
-		productCard("RarePack10", 300, 286, { icon = "🎁", stack = 2, c1 = Color3.fromRGB(200, 60, 255), c2 = Color3.fromRGB(50, 15, 90), stroke = C.pink, title = "แพ็กแรร์ x10", desc = "10 ชิ้น! เริ่มมาก็แรงกว่าเพื่อน", ribbon = "ยอดนิยม", ribbonColor = C.pink })
-		productCard("RarePack20", 600, 300, { icon = "🎁", stack = 3, c1 = Color3.fromRGB(255, 190, 40), c2 = Color3.fromRGB(120, 30, 120), stroke = C.gold, title = "แพ็กแรร์ x20", desc = "20 ชิ้น สายเปย์ตัวจริง เทพตั้งแต่ wave 1", ribbon = "คุ้มสุด!", best = true, bonus = "-19%" })
+		if prof and not prof.paidRandom then
+			Kit.text(area, { Size = UDim2.new(1, 0, 0, 60), Text = "แพ็กไอเท็มสุ่มแบบเติมเงินไม่เปิดในประเทศของคุณ", TextWrapped = true, TextColor3 = C.dim })
+			return
+		end
+		local packOdds = string.format("โอกาสต่อชิ้น: ตำนาน %d%% · มหากาพย์ %d%%", math.floor(Meta.RARE_PACK_LEGENDARY * 100 + 0.5), 100 - math.floor(Meta.RARE_PACK_LEGENDARY * 100 + 0.5))
+		productCard("RarePack5", 0, 286, { icon = "🎁", stack = 1, c1 = Color3.fromRGB(60, 140, 255), c2 = Color3.fromRGB(40, 20, 90), stroke = C.cyan, title = "แพ็กแรร์ x5", desc = "ไอเท็มขั้นมหากาพย์ขึ้นไป 5 ชิ้น ตอนเริ่มรอบ · " .. packOdds })
+		productCard("RarePack10", 300, 286, { icon = "🎁", stack = 2, c1 = Color3.fromRGB(200, 60, 255), c2 = Color3.fromRGB(50, 15, 90), stroke = C.pink, title = "แพ็กแรร์ x10", desc = "10 ชิ้น! เริ่มมาก็แรงกว่าเพื่อน · " .. packOdds, ribbon = "ยอดนิยม", ribbonColor = C.pink })
+		productCard("RarePack20", 600, 300, { icon = "🎁", stack = 3, c1 = Color3.fromRGB(255, 190, 40), c2 = Color3.fromRGB(120, 30, 120), stroke = C.gold, title = "แพ็กแรร์ x20", desc = "20 ชิ้น เทพตั้งแต่ wave 1 · " .. packOdds, ribbon = "คุ้มสุด!", best = true, bonus = "-19%" })
 	elseif storeTab == "Coins" then
 		productCard("CoinsS", 0, 286, { icon = "💰", stack = 1, c1 = Color3.fromRGB(255, 200, 80), c2 = Color3.fromRGB(90, 40, 20), desc = "ซื้อไข่ ปลดแมพ เลี้ยงสัตว์" })
 		productCard("CoinsM", 300, 286, { icon = "💰", stack = 2, c1 = Color3.fromRGB(255, 170, 60), c2 = Color3.fromRGB(100, 30, 40), desc = "เหรียญต่อ R$ มากกว่า 6%", bonus = "+6%" })

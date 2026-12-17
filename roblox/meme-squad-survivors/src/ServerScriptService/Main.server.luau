@@ -257,14 +257,16 @@ handlers.afk = function(player, on)
 end
 
 -- Hamster Pass: claim one reward ({ tier, track = "free"/"prem" }) or everything unlocked ("all")
-local function giveHpassReward(player, d, r)
+local function giveHpassReward(player, d, r, track)
 	if r.coins then
 		d.coins += r.coins
 		return r.coins .. " เหรียญ"
 	elseif r.egg then
-		if r.egg == "Star" and not Monetization.paidRandomAllowed(player) then
-			d.coins += 1500
-			return "1500 เหรียญ (แทนไข่ดาว)"
+		-- premium-track eggs come from a paid pass: where paid random items are restricted, give coins instead
+		if track == "prem" and not Monetization.paidRandomAllowed(player) then
+			local c = r.egg == "Star" and 1500 or 800
+			d.coins += c
+			return c .. " เหรียญ (แทนไข่)"
 		end
 		local ok, msg = PetService.hatch(player, r.egg .. "Free")
 		return ok and msg or ("ไข่" .. r.egg)
@@ -298,7 +300,7 @@ handlers.hpass = function(player, arg)
 		local r = Meta.HamsterPass.rewards[tier][track]
 		if not r then return end
 		list[key] = true
-		table.insert(got, giveHpassReward(player, d, r))
+		table.insert(got, giveHpassReward(player, d, r, track))
 	end
 	if arg.action == "all" then
 		for t = 1, level do

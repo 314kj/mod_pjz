@@ -191,5 +191,7 @@ Meta.Subscription = {
 
 -- rare pack items are at least this tier
 Meta.RARE_PACK_MIN_TIER = 3
+-- published odds for each rare-pack item (shown in the store before purchase, required for paid random items)
+Meta.RARE_PACK_LEGENDARY = 0.18 -- 18% Legendary, otherwise Epic; the item is then picked evenly from that tier
 
 return Meta

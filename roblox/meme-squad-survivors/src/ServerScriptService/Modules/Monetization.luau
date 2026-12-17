@@ -163,7 +163,7 @@ function Monetization.buy(player, key)
 		local d = DataService.get(player)
 		if d and DataService.hpass(d).premium then return false, "มี Hamster Pass พรีเมียมของซีซั่นนี้แล้ว" end
 	end
-	if p.grant and p.grant.egg and not Monetization.paidRandomAllowed(player) then
+	if p.grant and (p.grant.egg or p.grant.rareItems) and not Monetization.paidRandomAllowed(player) then
 		return false, "ไอเท็มสุ่มแบบเติมเงินไม่เปิดในประเทศของคุณ"
 	end
 	if p.id == 0 then
