@@ -182,11 +182,11 @@ function LobbyService.buildLobby()
 	if not ok then warn("[Lobby] statue failed:", err) end
 	-- lighting for the whole place (client tints per map)
 	local L = game:GetService("Lighting")
-	L.Ambient = Color3.fromRGB(104, 96, 118)
-	L.OutdoorAmbient = Color3.fromRGB(116, 108, 132)
+	L.Ambient = Color3.fromRGB(94, 86, 106)
+	L.OutdoorAmbient = Color3.fromRGB(104, 96, 118)
 	L.ClockTime = 20.5 -- night: the cave is lit by neon and lamps, not the sky
-	L.Brightness = 1.4
-	L.ExposureCompensation = 0.1
+	L.Brightness = 1.2
+	L.ExposureCompensation = -0.05
 	if not L:FindFirstChild("SparkSky") then
 		local atm = Instance.new("Atmosphere")
 		atm.Name = "SparkSky"

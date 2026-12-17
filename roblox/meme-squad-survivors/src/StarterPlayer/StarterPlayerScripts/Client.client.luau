@@ -1573,8 +1573,8 @@ local function applyMapLighting(mapId)
 		cc.Saturation = -0.15
 		cc.Brightness = 0.02
 		cc.Contrast = 0.06
-		Lighting.Ambient = Color3.fromRGB(104, 96, 118)
-		Lighting.OutdoorAmbient = Color3.fromRGB(116, 108, 132)
+		Lighting.Ambient = Color3.fromRGB(94, 86, 106)
+		Lighting.OutdoorAmbient = Color3.fromRGB(104, 96, 118)
 	end
 end
 

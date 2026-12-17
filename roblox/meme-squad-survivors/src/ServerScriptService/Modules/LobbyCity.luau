@@ -14,7 +14,7 @@ LobbyCity.DataService = nil -- set by Main
 LobbyCity.onReward = nil -- function(player, text)
 
 local NEON = Enum.Material.Neon
-local PINK, CYAN, GOLD, PURPLE = Color3.fromRGB(255, 80, 200), Color3.fromRGB(80, 220, 255), Color3.fromRGB(255, 210, 80), Color3.fromRGB(120, 70, 190)
+local PINK, CYAN, GOLD, PURPLE = Color3.fromRGB(210, 90, 160), Color3.fromRGB(80, 180, 176), Color3.fromRGB(230, 170, 70), Color3.fromRGB(120, 70, 190) -- desaturated so signs do not sting
 
 local function P(parent, props)
 	props.Parent = parent
@@ -132,10 +132,10 @@ function LobbyCity.terrain()
 	T:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(70, 58, 98))
 	T:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(48, 38, 70))
 	T:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(66, 52, 92))
-	T:SetMaterialColor(Enum.Material.Pavement, Color3.fromRGB(78, 64, 108))
+	T:SetMaterialColor(Enum.Material.Pavement, Color3.fromRGB(62, 56, 66))
 	T:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(70, 90, 70))
-	T:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(255, 80, 190))
-	T.WaterColor = Color3.fromRGB(40, 190, 230)
+	T:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(170, 90, 140))
+	T.WaterColor = Color3.fromRGB(40, 90, 86)
 	T.WaterTransparency = 0.55
 	T.WaterReflectance = 0.7
 	T.WaterWaveSize = 0.08
@@ -300,7 +300,7 @@ local function prop(parent, key, pos, height, yaw)
 		bulb.Anchored, bulb.CanCollide, bulb.Transparency, bulb.Size = true, false, 1, Vector3.new(0.5, 0.5, 0.5)
 		bulb.Position = pos + Vector3.new(0, height * 0.92, 0)
 		bulb.Parent = c
-		Build.light(bulb, Color3.fromRGB(255, 180, 100), 34, 1.6)
+		Build.light(bulb, Color3.fromRGB(255, 170, 95), 22, 0.7)
 	end
 	c.Parent = parent
 	return c
@@ -334,12 +334,11 @@ end
 -- rooms added over time (brick base, then tin, wood or brick rooms that jut out, lean and change width),
 -- topped by gables, roof shacks, water tanks or wind vanes, with gears, pipes, lean-tos and fire escapes.
 -- Lighting is dim on purpose: most lit windows are a dull lamp glow, only a few are neon.
-local BRICKS = { Color3.fromRGB(100, 58, 58), Color3.fromRGB(78, 58, 84), Color3.fromRGB(64, 74, 82), Color3.fromRGB(108, 76, 56) }
-local METALS = { Color3.fromRGB(84, 96, 92), Color3.fromRGB(112, 72, 54), Color3.fromRGB(72, 78, 90) }
-local WOODS = { Color3.fromRGB(100, 72, 50), Color3.fromRGB(80, 58, 44) }
-local WARM = Color3.fromRGB(176, 116, 60) -- a lamp-lit window seen from the street (no glow)
-local GLOW = { Color3.fromRGB(240, 150, 70), Color3.fromRGB(230, 130, 60), Color3.fromRGB(100, 170, 200) }
-local DARKWIN = Color3.fromRGB(22, 18, 28)
+local BRICKS = { Color3.fromRGB(88, 62, 58), Color3.fromRGB(96, 70, 84), Color3.fromRGB(150, 120, 95), Color3.fromRGB(110, 64, 58) }
+local METALS = { Color3.fromRGB(120, 72, 48), Color3.fromRGB(70, 66, 68), Color3.fromRGB(62, 98, 92), Color3.fromRGB(150, 120, 60), Color3.fromRGB(140, 84, 80) }
+local WOODS = { Color3.fromRGB(92, 64, 44), Color3.fromRGB(104, 96, 88) }
+local ROOFTIN = { Color3.fromRGB(62, 98, 92), Color3.fromRGB(70, 66, 68), Color3.fromRGB(96, 104, 96) }
+local DARKWIN = Color3.fromRGB(38, 44, 52)
 local IRON = Color3.fromRGB(36, 32, 40)
 local CYL = Enum.PartType.Cylinder
 
@@ -361,19 +360,35 @@ local function gear(parent, cf, r, color)
 	P(parent, { Shape = CYL, Size = Vector3.new(0.9, r * 0.5, r * 0.5), CFrame = cf * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, math.rad(90), 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
 end
 
+-- a window: dark metal frame + pane. Lit panes are opaque neon dimmed by colour (no brick showing through);
+-- dark panes are blue-grey glass; some are boarded up; ~28% are skipped so the grid breaks up.
 local function window(parent, cf, rng, round)
+	if not round and rng:NextNumber() < 0.28 then return end
 	local r = rng:NextNumber()
-	local color, m, tr = DARKWIN, Enum.Material.Glass, 0
-	if r < 0.06 then
-		color, m, tr = GLOW[rng:NextInteger(1, #GLOW)], NEON, 0.45
-	elseif r < 0.3 then
-		color, m, tr = WARM, NEON, 0.6 -- soft lamp glow, too faint to bloom
+	local lit = r < 0.3
+	local color, m = DARKWIN, Enum.Material.Glass
+	if lit then
+		local c = rng:NextNumber()
+		if r < 0.06 then color = Color3.fromRGB(235, 160, 80)
+		elseif c < 0.15 then color = Color3.fromRGB(200, 180, 130)
+		elseif c < 0.2 then color = Color3.fromRGB(90, 150, 150)
+		else color = Color3.fromRGB(150, 88, 38) end
+		m = NEON
 	end
 	if round then
-		P(parent, { Shape = CYL, Size = Vector3.new(0.4, 3, 3), CFrame = cf * CFrame.Angles(0, math.rad(90), 0), Color = color, Material = m, Transparency = tr, CanCollide = false })
-	else
-		P(parent, { Size = Vector3.new(2.6, 3.6, 0.3), CFrame = cf, Color = color, Material = m, Transparency = tr, CanCollide = false })
+		-- porthole: brass ring + thin pane
+		P(parent, { Shape = CYL, Size = Vector3.new(0.35, 2.9, 2.9), CFrame = cf * CFrame.new(0, 0, 0.1) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, CanCollide = false })
+		P(parent, { Shape = CYL, Size = Vector3.new(0.2, 2.2, 2.2), CFrame = cf * CFrame.new(0, 0, -0.05) * CFrame.Angles(0, math.rad(90), 0), Color = color, Material = m, Reflectance = lit and 0 or 0.15, CanCollide = false })
+		return
 	end
+	local sc = rng:NextNumber(0.85, 1.15)
+	local j = cf * CFrame.new(0, rng:NextNumber(-0.6, 0.6), 0)
+	if not lit and rng:NextNumber() < 0.12 then
+		P(parent, { Size = Vector3.new(2.8 * sc, 3.8 * sc, 0.3), CFrame = j * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-8, 8))), Color = Color3.fromRGB(104, 84, 62), Material = Enum.Material.WoodPlanks, CanCollide = false })
+		return
+	end
+	P(parent, { Size = Vector3.new(3.2 * sc, 4.2 * sc, 0.25), CFrame = j * CFrame.new(0, 0, 0.08), Color = Color3.fromRGB(28, 22, 20), Material = Enum.Material.Metal, CanCollide = false })
+	P(parent, { Size = Vector3.new(2.6 * sc, 3.6 * sc, 0.25), CFrame = j * CFrame.new(0, 0, -0.04), Color = color, Material = m, Reflectance = lit and 0 or 0.15, CanCollide = false })
 end
 
 local function tenement(parent, cf, floors, w, d, rng, shop)
@@ -381,6 +396,7 @@ local function tenement(parent, cf, floors, w, d, rng, shop)
 	local brick = BRICKS[rng:NextInteger(1, #BRICKS)]
 	local body, top, topW, topD
 	local y, f = 0, 1
+	local tiltSign = rng:NextNumber() < 0.5 and 1 or -1
 	while f <= floors do
 		local span = f == 1 and 1 or math.min(rng:NextInteger(1, 2), floors - f + 1)
 		local sh = span * fh
@@ -397,7 +413,7 @@ local function tenement(parent, cf, floors, w, d, rng, shop)
 			sd = math.clamp(d + rng:NextNumber(-3, 2), 8, d + 2)
 			ox = rng:NextNumber(-1.5, 1.5)
 			oz = rng:NextNumber() < 0.35 and -rng:NextNumber(1.5, 3) or rng:NextNumber(0, 1.5) -- built-on rooms jut over the street
-			if rng:NextNumber() < 0.25 then tilt = math.rad(rng:NextNumber(-2.5, 2.5)) end
+			if rng:NextNumber() < 0.3 then tiltSign = -tiltSign tilt = math.rad(tiltSign * rng:NextNumber(0.8, 1.8)) end -- wobble, never lean
 		end
 		local base = cf * CFrame.new(ox, y, oz) * CFrame.Angles(0, 0, tilt)
 		local seg = P(parent, { Size = Vector3.new(sw, sh, sd), CFrame = base * CFrame.new(0, sh / 2, 0), Color = col, Material = mat })
@@ -409,13 +425,21 @@ local function tenement(parent, cf, floors, w, d, rng, shop)
 				P(parent, { Size = Vector3.new(0.5, 0.5, 4.2), CFrame = base * CFrame.new(sx, -1.4, front + 1.6) * CFrame.Angles(math.rad(40), 0, 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
 			end
 		end
-		P(parent, { Size = Vector3.new(sw + 0.6, 0.5, sd + 0.6), CFrame = base * CFrame.new(0, sh, 0), Color = col:Lerp(Color3.new(0, 0, 0), 0.45), Material = Enum.Material.Concrete, CanCollide = false })
+		local isTop = f + span > floors
+		if isTop then
+			P(parent, { Size = Vector3.new(sw + 0.8, 0.35, sd + 0.8), CFrame = base * CFrame.new(0, sh, 0), Color = Color3.fromRGB(58, 52, 50), Material = Enum.Material.Slate, CanCollide = false })
+		elseif rng:NextNumber() < 0.5 then
+			P(parent, { Size = Vector3.new(sw + 0.4, 0.35, sd + 0.4), CFrame = base * CFrame.new(0, sh, 0), Color = Color3.fromRGB(62, 56, 58), Material = Enum.Material.Concrete, CanCollide = false })
+		end
 		local round = mat == Enum.Material.CorrodedMetal and rng:NextNumber() < 0.6
+		local holes = 0
 		for k2 = 0, span - 1 do
 			if f + k2 > 1 or not shop then
 				local n = math.max(1, math.floor(sw / 6.5))
 				for k = 1, n do
-					window(parent, base * CFrame.new(-sw / 2 + (k - 0.5) * (sw / n), k2 * fh + 4.7, front - 0.08), rng, round)
+					local useRound = round and holes < 2
+					if useRound then holes += 1 end
+					window(parent, base * CFrame.new(-sw / 2 + (k - 0.5) * (sw / n), k2 * fh + 4.7, front - 0.08), rng, useRound)
 				end
 			end
 		end
@@ -427,12 +451,12 @@ local function tenement(parent, cf, floors, w, d, rng, shop)
 
 	-- roof
 	local roll = rng:NextNumber()
-	local tin = METALS[rng:NextInteger(1, #METALS)]
+	local tin = ROOFTIN[rng:NextInteger(1, #ROOFTIN)]
 	if roll < 0.32 then
 		-- tin gable roof
 		local rh = rng:NextNumber(3, 5)
-		wedge(parent, { Size = Vector3.new(topW + 1, rh, topD / 2 + 0.5), CFrame = top * CFrame.new(0, rh / 2 + 0.25, -topD / 4), Color = tin, Material = Enum.Material.CorrodedMetal })
-		wedge(parent, { Size = Vector3.new(topW + 1, rh, topD / 2 + 0.5), CFrame = top * CFrame.new(0, rh / 2 + 0.25, topD / 4) * CFrame.Angles(0, math.pi, 0), Color = tin, Material = Enum.Material.CorrodedMetal })
+		wedge(parent, { Size = Vector3.new(topW + 1, rh, topD / 2 + 0.5), CFrame = top * CFrame.new(0, rh / 2 + 0.25, -topD / 4), Color = tin, Material = Enum.Material.Metal })
+		wedge(parent, { Size = Vector3.new(topW + 1, rh, topD / 2 + 0.5), CFrame = top * CFrame.new(0, rh / 2 + 0.25, topD / 4) * CFrame.Angles(0, math.pi, 0), Color = tin, Material = Enum.Material.Metal })
 	elseif roll < 0.58 then
 		-- a shack somebody built on the roof, with a lean-to roof and a stovepipe
 		local sw2, sd2 = topW * 0.5, topD * 0.55
@@ -443,20 +467,21 @@ local function tenement(parent, cf, floors, w, d, rng, shop)
 		window(parent, shack * CFrame.new(0, 3, -sd2 / 2 - 0.08), rng, false)
 		P(parent, { Shape = CYL, Size = Vector3.new(5, 0.9, 0.9), CFrame = shack * CFrame.new(sw2 / 2 - 0.8, 7.5, sd2 / 4) * CFrame.Angles(0, 0, math.rad(90)), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
 	elseif roll < 0.8 then
-		-- wooden water tank on stilts
-		P(parent, { Shape = CYL, Size = Vector3.new(5, 4.4, 4.4), CFrame = top * CFrame.new(-topW / 4, 4.2, topD / 6) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(104, 74, 54), Material = Enum.Material.WoodPlanks, CanCollide = false })
-		wedge(parent, { Size = Vector3.new(4.6, 1.2, 2.3), CFrame = top * CFrame.new(-topW / 4, 7.3, topD / 6 - 1.15), Color = tin, Material = Enum.Material.CorrodedMetal })
-		wedge(parent, { Size = Vector3.new(4.6, 1.2, 2.3), CFrame = top * CFrame.new(-topW / 4, 7.3, topD / 6 + 1.15) * CFrame.Angles(0, math.pi, 0), Color = tin, Material = Enum.Material.CorrodedMetal })
-		for _, o in ipairs({ { -1, -1 }, { 1, 1 } }) do
-			P(parent, { Size = Vector3.new(0.3, 2, 0.3), CFrame = top * CFrame.new(-topW / 4 + o[1] * 1.6, 1, topD / 6 + o[2] * 1.6), Color = IRON, CanCollide = false })
-		end
+		-- upside-down drinking bottle as the water tank (hamster charm)
+		local bt = top * CFrame.new(-topW / 4, 0, topD / 6)
+		P(parent, { Shape = CYL, Size = Vector3.new(6, 3.6, 3.6), CFrame = bt * CFrame.new(0, 4.6, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(170, 210, 225), Material = Enum.Material.Glass, Transparency = 0.35, CanCollide = false })
+		P(parent, { Shape = CYL, Size = Vector3.new(1, 3.8, 3.8), CFrame = bt * CFrame.new(0, 1.3, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, CanCollide = false })
+		P(parent, { Shape = CYL, Size = Vector3.new(2.4, 0.4, 0.4), CFrame = bt * CFrame.new(1.2, 1, 0) * CFrame.Angles(0, 0, math.rad(-30)), Color = Color3.fromRGB(180, 180, 186), Material = Enum.Material.Metal, CanCollide = false })
+		P(parent, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = bt * CFrame.new(2.2, 0.4, 0), Color = Color3.fromRGB(180, 180, 186), Material = Enum.Material.Metal, CanCollide = false })
 	else
-		-- wind vane: a hamster-made propeller on a pole
-		local pole = top * CFrame.new(topW / 4, 0, 0)
-		P(parent, { Size = Vector3.new(0.4, 8, 0.4), CFrame = pole * CFrame.new(0, 4, 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
-		for k = 0, 2 do
-			P(parent, { Size = Vector3.new(0.8, 4.2, 0.2), CFrame = pole * CFrame.new(0, 8, -0.4) * CFrame.Angles(0, 0, k / 3 * math.pi * 2 + rng:NextNumber()) * CFrame.new(0, 2.1, 0), Color = tin, Material = Enum.Material.CorrodedMetal, CanCollide = false })
+		-- a rooftop running wheel (the town's power plant, hamster style)
+		local wc = top * CFrame.new(topW / 5, 4.4, 0)
+		P(parent, { Shape = CYL, Size = Vector3.new(1.6, 7.6, 7.6), CFrame = wc, Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, Transparency = 0, CanCollide = false })
+		P(parent, { Shape = CYL, Size = Vector3.new(1.7, 6.6, 6.6), CFrame = wc, Color = Color3.fromRGB(46, 40, 44), Material = Enum.Material.Metal, CanCollide = false })
+		for k = 0, 1 do
+			P(parent, { Size = Vector3.new(0.3, 6.6, 0.4), CFrame = wc * CFrame.Angles(k * math.pi / 2 + rng:NextNumber(), 0, 0), Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, CanCollide = false })
 		end
+		P(parent, { Size = Vector3.new(0.6, 4.2, 0.6), CFrame = top * CFrame.new(topW / 5, 1.6, 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
 	end
 	if rng:NextNumber() < 0.15 then
 		-- antenna with a dim red tip
@@ -485,14 +510,32 @@ local function tenement(parent, cf, floors, w, d, rng, shop)
 		gear(parent, cf * CFrame.new(rng:NextNumber(-w / 4, w / 4), rng:NextNumber(fh + 3, h - 4), -d / 2 - 0.5), rng:NextNumber(1.6, 2.6), Color3.fromRGB(150, 112, 60))
 	end
 	-- drain pipe with a bend, running down the corner
-	P(parent, { Shape = CYL, Size = Vector3.new(h, 0.8, 0.8), CFrame = cf * CFrame.new(side * (w / 2 + 0.4), h / 2, -d / 2 - 0.4) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(84, 74, 64), Material = Enum.Material.CorrodedMetal, CanCollide = false })
+	P(parent, { Shape = CYL, Size = Vector3.new(h - 1, 0.5, 0.5), CFrame = cf * CFrame.new(side * (w / 2 + 0.3), (h + 1) / 2, -d / 2 - 0.3) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(96, 70, 52), Material = Enum.Material.Metal, CanCollide = false })
+	if not shop then
+		if rng:NextNumber() < 0.35 then
+			-- round hamster door with a brass ring
+			local dx = rng:NextNumber(-w / 4, w / 4)
+			P(parent, { Shape = CYL, Size = Vector3.new(0.4, 6.2, 6.2), CFrame = cf * CFrame.new(dx, 2.9, -d / 2 - 0.1) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, CanCollide = false })
+			P(parent, { Shape = CYL, Size = Vector3.new(0.5, 5.4, 5.4), CFrame = cf * CFrame.new(dx, 2.9, -d / 2 - 0.15) * CFrame.Angles(0, math.rad(90), 0), Color = WOODS[rng:NextInteger(1, #WOODS)], Material = Enum.Material.WoodPlanks, CanCollide = false })
+		end
+		if rng:NextNumber() < 0.4 then
+			-- street-side clutter by the wall: a crate stack or a barrel
+			local px = side * (w / 2 - 2)
+			if rng:NextNumber() < 0.5 then
+				P(parent, { Size = Vector3.new(2.4, 2.4, 2.4), CFrame = cf * CFrame.new(px, 1.2, -d / 2 - 1.6) * CFrame.Angles(0, rng:NextNumber(), 0), Color = Color3.fromRGB(120, 86, 56), Material = Enum.Material.WoodPlanks })
+				P(parent, { Size = Vector3.new(1.8, 1.8, 1.8), CFrame = cf * CFrame.new(px, 3.3, -d / 2 - 1.6) * CFrame.Angles(0, rng:NextNumber(), 0), Color = Color3.fromRGB(140, 104, 66), Material = Enum.Material.WoodPlanks, CanCollide = false })
+			else
+				P(parent, { Shape = CYL, Size = Vector3.new(2.6, 1.9, 1.9), CFrame = cf * CFrame.new(px, 1.3, -d / 2 - 1.4) * CFrame.Angles(0, 0, math.rad(90)), Color = METALS[rng:NextInteger(1, #METALS)], Material = Enum.Material.CorrodedMetal })
+			end
+		end
+	end
 
 	-- ground-floor shopfront: dim lamp-lit glass, a cloth awning and the shop's neon sign
 	if shop then
-		P(parent, { Size = Vector3.new(w - 2, 5.6, 0.3), CFrame = cf * CFrame.new(0, 3.2, -d / 2 - 0.08), Color = WARM, Material = Enum.Material.SmoothPlastic, CanCollide = false })
+		P(parent, { Size = Vector3.new(w - 2, 5.6, 0.3), CFrame = cf * CFrame.new(0, 3.2, -d / 2 - 0.08), Color = Color3.fromRGB(150, 98, 52), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 		P(parent, { Size = Vector3.new(3, 5.8, 0.4), CFrame = cf * CFrame.new(-w / 4, 3, -d / 2 - 0.15), Color = Color3.fromRGB(60, 40, 34), Material = Enum.Material.WoodPlanks, CanCollide = false })
 		wedge(parent, { Size = Vector3.new(w - 1, 1.4, 3), CFrame = cf * CFrame.new(0, 7.4, -d / 2 - 1.5), Color = shop[2]:Lerp(Color3.new(0, 0, 0), 0.55), Material = Enum.Material.Fabric })
-		neonSign(parent, cf * CFrame.new(0, 9.2, -d / 2 - 0.5) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(math.min(w - 2, 14), 2.6), shop[1], shop[2], shop[3])
+		neonSign(parent, cf * CFrame.new(0, 9.2, -d / 2 - 0.5) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(math.min(w - 4, 9), 2.4), shop[1], shop[2], shop[3])
 	end
 	return body, h
 end
@@ -533,7 +576,16 @@ local function alley(parent, a, b, rng)
 		local c = a + dir * len * rng:NextNumber(0.3, 0.7) + Vector3.new(0, 18, 0)
 		P(parent, { Size = Vector3.new(7, 0.4, 2.4), CFrame = CFrame.lookAt(c, c + dir) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(110, 80, 56), Material = Enum.Material.WoodPlanks })
 	end
-	if rng:NextNumber() < 0.5 then
+	if rng:NextNumber() < 0.35 then
+		-- hamster tube bridging the alley between upper floors
+		local c = a + dir * len * rng:NextNumber(0.2, 0.8) + Vector3.new(0, rng:NextNumber(10, 22), 0)
+		local tcol = ({ Color3.fromRGB(230, 190, 70), Color3.fromRGB(90, 180, 170), Color3.fromRGB(210, 110, 150) })[rng:NextInteger(1, 3)]
+		local tc = CFrame.lookAt(c, c + side) * CFrame.Angles(0, math.rad(90), 0)
+		P(parent, { Shape = CYL, Size = Vector3.new(7.5, 3, 3), CFrame = tc, Color = tcol, Material = Enum.Material.Glass, Transparency = 0.5, CanCollide = false })
+		for _, e in ipairs({ -3.4, 3.4 }) do
+			P(parent, { Shape = CYL, Size = Vector3.new(0.5, 3.5, 3.5), CFrame = tc * CFrame.new(e, 0, 0), Color = tcol:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.Metal, CanCollide = false })
+		end
+	elseif rng:NextNumber() < 0.5 then
 		-- copper pipe bundle crossing the alley overhead (the town's plumbing runs between buildings)
 		local c = a + dir * len * rng:NextNumber(0.15, 0.85) + Vector3.new(0, rng:NextNumber(9, 24), 0)
 		for k = 0, rng:NextInteger(1, 2) do
@@ -1028,9 +1080,9 @@ function LobbyCity.build(f)
 	for _, x in ipairs({ -6.2, 6.2 }) do
 		for i = -6, 6, 2 do
 			local y = 3.4 * math.cos(i / 7 * math.pi / 2)
-			P(city, { Size = Vector3.new(0.4, 3, 0.4), Position = Vector3.new(x, y + 2.3, rz + i * 2.5), Color = Color3.fromRGB(200, 70, 60), Material = Enum.Material.Metal, CanCollide = false })
+			P(city, { Size = Vector3.new(0.4, 3, 0.4), Position = Vector3.new(x, y + 2.3, rz + i * 2.5), Color = Color3.fromRGB(140, 62, 48), Material = Enum.Material.Metal, CanCollide = false })
 		end
-		P(city, { Size = Vector3.new(0.4, 0.4, 36), Position = Vector3.new(x, 6.4, rz), Color = Color3.fromRGB(200, 70, 60), Material = Enum.Material.Metal, CanCollide = false })
+		P(city, { Size = Vector3.new(0.4, 0.4, 36), Position = Vector3.new(x, 6.4, rz), Color = Color3.fromRGB(140, 62, 48), Material = Enum.Material.Metal, CanCollide = false })
 	end
 	neonSign(city, CFrame.new(0, 11, rz - 17) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(16, 3.6), "SEED BRIDGE", GOLD, "สะพานเมล็ดทอง")
 	goldenSeed(city, "bridge", Vector3.new(0, 1.2, rz + 1)) -- under the arch
