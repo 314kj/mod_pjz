@@ -380,7 +380,7 @@ screens.Play = function(holder)
 		end)
 	end
 	local dsel = Meta.Difficulties[sel]
-	Kit.text(diffBox, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -26), Text = string.format("ระดับ %d %s · ศัตรูเลือด x%.1f · รางวัล x%.2f · ผ่าน wave %d ปลดระดับถัดไป", sel, dsel.name, dsel.hp, dsel.reward, Meta.CLEAR_WAVE), TextColor3 = dsel.color, Font = Kit.BODY, Stroke = false })
+	Kit.text(diffBox, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -26), Text = string.format("ระดับ %d %s · ศัตรูเลือด x%.1f · รางวัล x%.2f · ผ่าน wave %d ปลดระดับถัดไป · ครบ %d wave = ชนะ", sel, dsel.name, dsel.hp, dsel.reward, Meta.CLEAR_WAVE, dsel.maxWave), TextColor3 = dsel.color, Font = Kit.BODY, Stroke = false })
 
 	-- bottom-right: map + rare pack + public rooms + big start
 	local info = new("Frame", { Size = UDim2.fromOffset(510, 140), Position = UDim2.fromOffset(352, 536), BackgroundColor3 = C.bg, BackgroundTransparency = 0.15, Parent = root })
@@ -1530,9 +1530,9 @@ end
 
 local function renderResults(r)
 	clear(modal)
-	local p = Kit.panel(modal, UDim2.fromOffset(560, 470), UDim2.fromScale(0.5, 0.5), r.early and "สรุปผล (ออกก่อน ได้ 75%)" or "สรุปผล", { sparkles = 12 })
+	local p = Kit.panel(modal, UDim2.fromOffset(560, 470), UDim2.fromScale(0.5, 0.5), r.victory and ("🏆 ชนะ! ครบ " .. r.wave .. " wave (รางวัล x1.5)") or (r.early and "สรุปผล (ออกก่อน ได้ 75%)" or "สรุปผล"), { sparkles = 12 })
 	local lines = {
-		{ "รอดถึง Wave", tostring(r.wave), C.gold },
+		{ "รอดถึง Wave", tostring(r.wave) .. (r.maxWave and (" / " .. r.maxWave) or ""), C.gold },
 		{ "กำจัดหนู", tostring(r.kills), C.text },
 		{ "ดาเมจรวม", Num.short(r.damage), C.text },
 		{ "XP ไอดี (" .. Meta.Modes[r.mode].name .. ")", "+" .. r.xp, C.cyan },
@@ -1876,7 +1876,9 @@ Push.OnClientEvent:Connect(function(topic, data)
 		clear(panelHolder)
 		state.screen = nil
 		if data.map then applyMapLighting(data.map) end
-		local labels = { Starting = "เตรียมตัว!", Wave = "WAVE " .. data.wave, Shop = "พักซื้อของ", Down = "หมดแรง!", Over = "จบรอบ" }
+		local capD = Meta.Difficulties[data.difficulty or 1]
+		local cap = (data.mode ~= "Endless" and capD) and ("/" .. capD.maxWave) or ""
+		local labels = { Starting = "เตรียมตัว!", Wave = "WAVE " .. data.wave .. cap, Shop = "พักซื้อของ", Down = "หมดแรง!", Over = "จบรอบ" }
 		waveText.Text = labels[data.state] or data.state
 		timeText.Text = data.state == "Wave" and (data.timeLeft .. " วิ") or (data.timeLeft and data.timeLeft .. " วิ" or "")
 		afkBtn.Visible = (data.wave or 0) >= (data.afkWave or Meta.AFK_WAVE)

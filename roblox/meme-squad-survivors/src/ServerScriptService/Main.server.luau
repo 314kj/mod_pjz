@@ -460,6 +460,11 @@ handlers.debugPassXP = function(player, n)
 	return true, "[Studio] +Pass XP"
 end
 
+handlers.debugSpawn = function(player, id)
+	if not game:GetService("RunService"):IsStudio() then return false end
+	return RunManager.debugSpawn(player, id)
+end
+
 handlers.debugPets = function(player)
 	if not game:GetService("RunService"):IsStudio() then return false end
 	local d = DataService.get(player)

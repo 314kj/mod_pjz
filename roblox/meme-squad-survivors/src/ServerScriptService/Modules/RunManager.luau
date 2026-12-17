@@ -242,18 +242,19 @@ local function spawnEnemy(run, typeId, opts)
 			if ok then break end
 		end
 	end
-	local model, root = HamsterBuilder.build(def, scale, run.enemyFolder, elite)
+	local model, root = HamsterBuilder.build(Enemies.skinned(def, run.map.id), scale, run.enemyFolder, elite)
 	root.CFrame = CFrame.new(pos)
 	local sc = Enemies.scale(run.wave) * run.modeDef.enemyHP * run.playerScale * ENEMY_HP_MULT
 	local hp = def.hp * sc * (elite and 4 or 1) * (opts.boss and (1 + run.bossCycle * 0.8) or 1)
 	if typeId == "Mini" then hp = def.hp * Enemies.scale(run.wave) end
+	hp *= opts.hpMult or 1
 	local e = {
 		model = model, root = root, def = def, typeId = typeId, hp = hp, maxHp = hp,
 		speed = def.speed * (1 + math.min(run.wave, 40) * 0.008), dmg = def.dmg * Enemies.scale(run.wave) * run.modeDef.enemyDmg * ENEMY_DMG_MULT * (elite and 1.5 or 1),
 		radius = 2 * scale, lastHit = 0, skillAt = clock() + math.random() * 3, elite = elite, boss = opts.boss ~= nil,
 		skills = opts.boss and def.skills or { def.skill }, xp = def.xp * (elite and 5 or 1), seeds = def.seeds * (elite and 5 or 1),
 		bobSeed = math.random() * 10, slowUntil = 0, burnUntil = 0, burnDps = 0, shieldUntil = 0, dashUntil = 0, dashDir = nil,
-		hypeUntil = 0,
+		hypeUntil = 0, revived = opts.revived,
 	}
 	-- skill cooldowns shrink as waves go on ("skills grow with the wave")
 	e.cdMult = math.max(0.55, 1 - run.wave * 0.012)
@@ -467,6 +468,11 @@ killEnemy = function(run, e, ps)
 			for i = 1, 2 do
 				task.defer(spawnEnemy, run, "Mini", { pos = pos + Vector3.new(i * 2 - 3, 0, 0), force = true })
 			end
+		elseif sk == "revive" and not e.revived then
+			fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 4, Color3.fromRGB(140, 255, 120), 0.6)
+			task.delay(1.2, function()
+				if RunManager.runs[run.id] then spawnEnemy(run, e.typeId, { pos = pos, force = true, revived = true, hpMult = 0.4 }) end
+			end)
 		end
 	end
 	if e.boss then
@@ -580,6 +586,33 @@ local function useSkill(run, e, sk, target, dist, now)
 		end
 		fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 14, Color3.fromRGB(255, 140, 60), 0.3)
 		return 4
+	elseif sk == "snipe" and dist < 55 then
+		enemyShot(run, pos + Vector3.new(0, 2, 0), flat(target.root.Position - pos), e.dmg * 1.4, 50, nil, 1.3)
+		return 3.4
+	elseif sk == "volley" then
+		local n = e.boss and 16 or 8
+		for i = 0, n - 1 do
+			local a = i / n * math.pi * 2 + now
+			enemyShot(run, pos + Vector3.new(0, 2.5, 0), Vector3.new(math.cos(a), 0, math.sin(a)), e.dmg * 0.7, 20, nil, 1.2)
+		end
+		return e.boss and 3 or 3.5
+	elseif sk == "kamikaze" and dist < 5 then
+		fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 8, DANGER, 0.3, 0.3)
+		for _, p2 in pairs(run.players) do
+			if p2.alive and p2.root and (flat(p2.root.Position) - flat(pos)).Magnitude < 8 then hurtPlayer(run, p2, e.dmg * 1.6, e) end
+		end
+		task.defer(killEnemy, run, e, nil)
+		return 99
+	elseif sk == "raise" then
+		if run.enemyCount < run.maxEnemies then
+			for i = 1, 3 do spawnEnemy(run, "Zombie", { pos = pos + Vector3.new(math.cos(i * 2.1) * 6, 0, math.sin(i * 2.1) * 6), force = true }) end
+		end
+		return 7
+	elseif sk == "bombs" then
+		if run.enemyCount < run.maxEnemies then
+			for i = 1, 3 do spawnEnemy(run, "Bomber", { pos = pos + Vector3.new(math.cos(i * 2.1) * 5, 0, math.sin(i * 2.1) * 5), force = true }) end
+		end
+		return 6
 	elseif sk == "laser" then
 		local dir = flat(target.root.Position - pos).Unit
 		local a, b = pos + Vector3.new(0, 1, 0), pos + Vector3.new(0, 1, 0) + dir * 80
@@ -1251,7 +1284,7 @@ local function updateRun(run, dt, now)
 			else
 				dir = flat(target.root.Position - pos)
 				-- ranged hamsters keep their distance
-				if e.typeId == "Spitter" and dist < 16 then dir = -dir end
+				if (e.typeId == "Spitter" and dist < 16) or (e.typeId == "Sniper" and dist < 28) then dir = -dir end
 			end
 			local newPos = pos
 			if dir.Magnitude > 0.05 then
@@ -1518,7 +1551,7 @@ local function runWave(run)
 	pushRun(run)
 	for _, ps in pairs(run.players) do pushPlayer(run, ps) end
 	if wave % 10 == 0 then
-		local bossDef = Enemies.Bosses[((wave / 10) - 1) % #Enemies.Bosses + 1]
+		local bossDef = Enemies.bossFor(wave, run.map.id)
 		run.bossCycle = math.floor((wave / 10 - 1) / #Enemies.Bosses)
 		spawnEnemy(run, bossDef.id, { boss = bossDef, force = true, pos = run.endless and EndlessMap.spawnPoint(run, run.rng) or (run.origin + Vector3.new(0, 0, -HALF + 15)) })
 		toast(run, "⚠ บอสมาแล้ว: " .. bossDef.name, Color3.fromRGB(255, 80, 200))
@@ -1620,7 +1653,7 @@ local function rewardPlayer(run, p, ps, reason, mult)
 		local pet = d.petEquipped and d.pets[d.petEquipped]
 		if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
 	end
-	return { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps, early = mult < 1 }
+	return { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps, early = mult < 1, victory = reason == "victory", maxWave = (not run.endless) and Meta.Difficulties[run.difficulty].maxWave or nil }
 end
 RunManager.LEAVE_REWARD = 0.75 -- leaving a run early still pays 75% of what you earned so far
 
@@ -1628,7 +1661,7 @@ local function endRun(run, reason)
 	run.state = "Over"
 	local results = {}
 	for p, ps in pairs(run.players) do
-		results[p] = rewardPlayer(run, p, ps, reason, 1)
+		results[p] = rewardPlayer(run, p, ps, reason, reason == "victory" and Meta.VICTORY_BONUS or 1)
 	end
 	pushRun(run)
 	for p, r in pairs(results) do
@@ -1771,6 +1804,10 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 					endRun(run, "dead")
 					return
 				end
+			elseif not run.endless and run.wave >= (Meta.Difficulties[run.difficulty].maxWave or math.huge) then
+				-- survived the last wave of this difficulty: victory!
+				endRun(run, "victory")
+				return
 			else
 				runShop(run)
 				run.wave += 1
@@ -1810,6 +1847,21 @@ function RunManager.setSpeed(player, value)
 	for _, ps in pairs(run.players) do recompute(run, ps) end
 	pushRun(run)
 	toast(run, player.DisplayName .. " ตั้งความเร็วเกม x" .. value .. " ⏩", Color3.fromRGB(120, 220, 255))
+	return true
+end
+
+-- Studio test hook: spawn an enemy type (or a boss id) next to the player
+function RunManager.debugSpawn(player, id)
+	local run = RunManager.byPlayer[player]
+	sync(run)
+	if not run then return false end
+	local boss = Enemies.BossById[id]
+	if boss then
+		spawnEnemy(run, boss.id, { boss = boss, force = true })
+		return true
+	end
+	if not Enemies.Types[id] then return false end
+	spawnEnemy(run, id, { force = true })
 	return true
 end
 

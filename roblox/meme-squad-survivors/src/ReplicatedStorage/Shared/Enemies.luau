@@ -29,6 +29,14 @@ Enemies.Types = {
 		fur = Color3.fromRGB(255, 140, 60), belly = Color3.fromRGB(255, 220, 170), outfit = { "afro", "shades" }, skill = "hype" },
 	Frost = { name = "Frosty Puff", wave = 28, hp = 46, speed = 8, dmg = 10, size = 1.15, xp = 6, seeds = 4,
 		fur = Color3.fromRGB(210, 235, 255), belly = Color3.fromRGB(255, 255, 255), outfit = { "beanie", "scarf" }, skill = "chill" },
+	Zombie = { name = "Zombie Hammy", wave = 5, hp = 18, speed = 6, dmg = 7, size = 1.0, xp = 2, seeds = 2,
+		fur = Color3.fromRGB(140, 175, 120), belly = Color3.fromRGB(200, 215, 180), outfit = { "bandana" }, skill = "revive" },
+	Bomber = { name = "Boom Hammy", wave = 7, hp = 10, speed = 13, dmg = 14, size = 0.9, xp = 2, seeds = 2,
+		fur = Color3.fromRGB(90, 90, 100), belly = Color3.fromRGB(255, 150, 80), outfit = { "headband" }, skill = "kamikaze" },
+	Sniper = { name = "Sniper Squeak", wave = 9, hp = 14, speed = 6, dmg = 9, size = 0.95, xp = 3, seeds = 3,
+		fur = Color3.fromRGB(120, 130, 90), belly = Color3.fromRGB(220, 215, 180), outfit = { "beanie", "shades" }, skill = "snipe" },
+	Fort = { name = "Hamster Fort", wave = 13, hp = 120, speed = 0.4, dmg = 8, size = 1.7, xp = 8, seeds = 6,
+		fur = Color3.fromRGB(170, 150, 130), belly = Color3.fromRGB(230, 220, 200), outfit = { "helmet", "armor" }, skill = "volley" },
 	Mini = { name = "Mini Hammy", wave = 999, hp = 5, speed = 12, dmg = 3, size = 0.55, xp = 0, seeds = 0,
 		fur = Color3.fromRGB(250, 200, 150), belly = Color3.fromRGB(255, 240, 220), outfit = {}, skill = nil },
 }
@@ -46,6 +54,12 @@ Enemies.Skills = {
 	slam = "กระโดดทับเป็นวง",
 	hype = "เร่งความเร็วเพื่อนรอบตัว",
 	chill = "ตีโดนแล้วผู้เล่นช้าลง",
+	revive = "ตายแล้วลุกขึ้นมาใหม่ 1 ครั้ง",
+	kamikaze = "วิ่งเข้าหาแล้วระเบิดตัวเอง",
+	snipe = "ยิงไกลมาก แรง และถอยหนี",
+	volley = "ป้อมยิงกระสุนรอบทิศ",
+	raise = "ปลุกซอมบี้แฮม",
+	bombs = "ปล่อยแฮมระเบิด",
 }
 
 -- bosses every 10 waves (cycles, getting stronger)
@@ -56,9 +70,59 @@ Enemies.Bosses = {
 		fur = Color3.fromRGB(160, 110, 70), belly = Color3.fromRGB(230, 200, 160), outfit = { "pirate", "eyepatch", "cape" }, skills = { "spitstorm", "dash" } },
 	{ id = "MechaHam", name = "Mecha-Ham 3000", hp = 1800, speed = 6, dmg = 28, size = 3.4, xp = 100, seeds = 100,
 		fur = Color3.fromRGB(190, 200, 215), belly = Color3.fromRGB(120, 230, 255), outfit = { "robot", "antenna" }, skills = { "laser", "shield", "summon" } },
+	{ id = "ZombieKing", name = "Zombie King Nibbles", hp = 2000, speed = 5, dmg = 26, size = 3.2, xp = 110, seeds = 110,
+		fur = Color3.fromRGB(130, 170, 110), belly = Color3.fromRGB(200, 215, 180), outfit = { "crown", "cape", "bandana" }, skills = { "raise", "slam" } },
+	{ id = "FortressHam", name = "Fortress Hamzilla", hp = 2600, speed = 3, dmg = 24, size = 3.8, xp = 120, seeds = 120,
+		fur = Color3.fromRGB(160, 140, 120), belly = Color3.fromRGB(230, 215, 190), outfit = { "helmet", "armor", "cape" }, skills = { "volley", "shield", "spitstorm" } },
+	{ id = "ShadowSqueak", name = "Shadow Master Squeak", hp = 2200, speed = 9, dmg = 30, size = 2.8, xp = 120, seeds = 120,
+		fur = Color3.fromRGB(60, 60, 75), belly = Color3.fromRGB(190, 180, 170), outfit = { "ninjamask", "scarf", "cape" }, skills = { "blink", "snipe", "dash" } },
+	{ id = "BombQueen", name = "Queen Kaboom", hp = 2400, speed = 6, dmg = 28, size = 3.0, xp = 125, seeds = 125,
+		fur = Color3.fromRGB(255, 140, 90), belly = Color3.fromRGB(255, 220, 180), outfit = { "tiara", "cape", "headband" }, skills = { "bombs", "spitstorm" } },
 	{ id = "DivaSqueaks", name = "Diva Squeaks", hp = 2400, speed = 8, dmg = 30, size = 3.0, xp = 130, seeds = 130,
 		fur = Color3.fromRGB(255, 170, 220), belly = Color3.fromRGB(255, 235, 250), outfit = { "tiara", "shades", "cape" }, skills = { "hype", "spitstorm", "blink" } },
 }
+
+Enemies.BossById = {}
+for _, b in ipairs(Enemies.Bosses) do Enemies.BossById[b.id] = b end
+
+-- map skins: every enemy on a map gets tinted towards the map's colour and wears a themed piece
+Enemies.MapSkins = {
+	Stage = { hat = "shades", tint = Color3.fromRGB(255, 120, 220), boss = "DivaSqueaks" },
+	Candy = { hat = "partyhat", tint = Color3.fromRGB(255, 160, 210), boss = "KingChonk" },
+	Arcade = { hat = "antenna", tint = Color3.fromRGB(120, 255, 230), boss = "MechaHam" },
+	Bedroom = { hat = "bowtie", tint = Color3.fromRGB(170, 200, 255), boss = "CaptainCheeks" },
+	Kitchen = { hat = "chefhat", tint = Color3.fromRGB(255, 220, 120), boss = "FortressHam" },
+	Cloud = { hat = "scarf", tint = Color3.fromRGB(220, 240, 255), boss = "ShadowSqueak" },
+	Pumpkin = { hat = "wizardhat", tint = Color3.fromRGB(255, 150, 60), boss = "ZombieKing" },
+	Frost = { hat = "beanie", tint = Color3.fromRGB(170, 225, 255), boss = "ShadowSqueak" },
+	Sushi = { hat = "headband", tint = Color3.fromRGB(255, 110, 70), boss = "BombQueen" },
+	Galaxy = { hat = "antenna", tint = Color3.fromRGB(180, 130, 255), boss = "MechaHam" },
+}
+local skinCache = {}
+-- a copy of an enemy def wearing the map's skin
+function Enemies.skinned(def, mapId)
+	local skin = Enemies.MapSkins[mapId]
+	if not skin then return def end
+	local key = mapId .. "/" .. (def.id or def.name)
+	if skinCache[key] then return skinCache[key] end
+	local c = table.clone(def)
+	c.fur = def.fur:Lerp(skin.tint, 0.35)
+	c.outfit = table.clone(def.outfit or {})
+	local hasHead = false
+	for _, o in ipairs(c.outfit) do
+		if o == "crown" or o == "helmet" or o == "cowboy" or o == "wizardhat" or o == "chefhat" or o == "pirate" or o == "partyhat" or o == "beanie" or o == "nursecap" or o == "tiara" or o == "afro" or o == "topknot" or o == "robot" then hasHead = true end
+	end
+	if not hasHead or skin.hat == "shades" or skin.hat == "scarf" or skin.hat == "bowtie" or skin.hat == "antenna" then table.insert(c.outfit, skin.hat) end
+	skinCache[key] = c
+	return c
+end
+-- boss for a boss wave: odd boss waves use the map's signature boss, the rest cycle through all bosses
+function Enemies.bossFor(wave, mapId)
+	local idx = math.floor(wave / 10)
+	local skin = Enemies.MapSkins[mapId]
+	if skin and idx % 2 == 1 and Enemies.BossById[skin.boss] then return Enemies.BossById[skin.boss] end
+	return Enemies.Bosses[(idx - 1) % #Enemies.Bosses + 1]
+end
 
 -- enemy weight table for a wave
 function Enemies.pool(wave)

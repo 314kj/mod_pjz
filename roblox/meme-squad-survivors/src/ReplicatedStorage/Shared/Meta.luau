@@ -14,10 +14,13 @@ Meta.ModeOrder = { "Solo", "Friends", "Public", "Endless" }
 -- reaching past CLEAR_WAVE on a difficulty "clears" it and unlocks the next one
 Meta.CLEAR_WAVE = 20
 local DIFF_NAMES = { "ชิลๆ", "อุ่นเครื่อง", "เริ่มมันส์", "เหงื่อตก", "ใจสั่น", "โหด", "โหดมาก", "บ้าคลั่ง", "หายนะ", "นรกแฮมสเตอร์" }
+-- surviving this many waves wins the run on that difficulty (Endless has no limit)
+Meta.MAX_WAVES = { 50, 70, 90, 120, 150, 200, 250, 320, 400, 500 }
+Meta.VICTORY_BONUS = 1.5 -- coins/XP multiplier for a won run
 Meta.Difficulties = {}
 for d = 1, 10 do
 	Meta.Difficulties[d] = {
-		level = d, name = DIFF_NAMES[d],
+		level = d, name = DIFF_NAMES[d], maxWave = Meta.MAX_WAVES[d],
 		hp = 0.8 + (d - 1) * 0.36, dmg = 0.8 + (d - 1) * 0.2, spawn = 0.9 + (d - 1) * 0.1, reward = 0.9 + (d - 1) * 0.25,
 		color = Color3.fromRGB(80, 220, 255):Lerp(Color3.fromRGB(255, 40, 90), (d - 1) / 9),
 	}
