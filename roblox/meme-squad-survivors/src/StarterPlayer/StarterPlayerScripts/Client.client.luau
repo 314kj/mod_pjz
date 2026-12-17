@@ -58,7 +58,7 @@ local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
-local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill -- defined further down
+local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill, renderTutorial -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
@@ -136,6 +136,7 @@ local dailyBtn = Kit.button(top, "🎁", "gold", UDim2.fromOffset(44, 44), UDim2
 	if okD and info then renderDaily(info) end
 end)
 FX.bob(dailyBtn, 3)
+Kit.button(top, "❓", "cyan", UDim2.fromOffset(44, 44), UDim2.new(1, -636, 0, 12), function() renderTutorial(1) end)
 
 ---------------------------------------------------------------- lobby: nav + panels
 local nav = new("Frame", { Size = UDim2.fromOffset(150, 640), Position = UDim2.new(0, 16, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
@@ -1893,6 +1894,55 @@ RunServiceC.Heartbeat:Connect(function()
 end)
 
 ---------------------------------------------------------------- daily login reward (7-day calendar)
+
+---------------------------------------------------------------- how to play (shown once, reopen with the ❓ button)
+local TUTORIAL = {
+	{ icon = "🏃", title = "เดินหลบ อาวุธยิงเอง", lines = { "ใช้ WASD (หรือจอยบนมือถือ) เดินหลบแฮมสเตอร์", "อาวุธยิงศัตรูที่ใกล้ที่สุดให้เองอัตโนมัติ", "วงหรือกระสุนสีแดง = อันตราย รีบหลบ!" } },
+	{ icon = "🌻", title = "เก็บเมล็ด เก็บ XP", lines = { "ศัตรูตายจะดรอปเมล็ดสีทอง เดินไปใกล้ ๆ จะดูดเข้าตัว", "เมล็ด = เงินในรอบ ไว้ซื้อของในร้าน", "อัปแม่เหล็กที่หน้า ⭐ อัปไอดี ให้ดูดไกลและไวขึ้น" } },
+	{ icon = "⬆", title = "เลเวลอัป เลือกการ์ด", lines = { "XP เต็มหลอดจะเลเวลอัป เลือกการ์ดอัปสเตตัส 1 ใบ", "ดูสีการ์ด: ยิ่งหายากยิ่งแรง", "สติ (Sanity) สูง = เจอของหายากบ่อยขึ้น" } },
+	{ icon = "🛒", title = "จบ wave = ร้านค้า", lines = { "ซื้ออาวุธใหม่ (สูงสุด 6 ชิ้น) และไอเท็มเสริม", "อาวุธชนิดเดียวกัน 2 ชิ้นรวมเป็นขั้นสูงขึ้น", "กดล็อกของที่ชอบไว้ซื้อรอบหน้าได้ กดพร้อมเมื่อเสร็จ" } },
+	{ icon = "🎮", title = "ปุ่มลัดในรอบ", lines = { "Q / Shift = Dash พุ่งหลบ (อมตะแป๊บนึง)", "1 2 3 = สกิล · R = สกิลออโต้ · G = เต้น", "F = เร่งเวลา x1.5 / x2 · V = มุมกล้องสูง" } },
+	{ icon = "🐾", title = "นอกรอบ: เก่งขึ้นเรื่อย ๆ", lines = { "🐾 สัตว์เลี้ยงช่วยสู้ รวม 3 ตัวเป็นขั้นต่อไป", "🏥 อนุบาล: ผสมพันธุ์ อัปดาว · 📖 สะสมครบ 96 ตัว", "⭐ อัปไอดี: ใส่แต้มถาวร · 🗺 แมพใหม่ · ▶ เล่นกับเพื่อนได้ 3 คน" } },
+}
+local tutorialSeen = false
+function renderTutorial(page)
+	local old = layers.FX:FindFirstChild("TutorialPopup")
+	if old then old:Destroy() end
+	page = math.clamp(page or 1, 1, #TUTORIAL)
+	local t = TUTORIAL[page]
+	local holder = new("Frame", { Name = "TutorialPopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.35, ZIndex = 40, Parent = layers.FX })
+	local p = Kit.panel(holder, UDim2.fromOffset(720, 440), UDim2.fromScale(0.5, 0.5), "วิธีเล่น (" .. page .. "/" .. #TUTORIAL .. ")", { sparkles = 10 })
+	p.ZIndex = 41
+	local function close()
+		holder:Destroy()
+		if not tutorialSeen then
+			tutorialSeen = true
+			task.spawn(req, "tutorialDone")
+			local okD, info = req("dailyInfo")
+			if okD and info and not info.claimed then renderDaily(info) end
+		end
+	end
+	local icon = Kit.text(p, { Size = UDim2.fromOffset(120, 120), Position = UDim2.fromOffset(30, 60), Text = t.icon, ZIndex = 42 })
+	FX.bob(icon, 5)
+	Kit.text(p, { Size = UDim2.new(1, -200, 0, 44), Position = UDim2.fromOffset(170, 60), Text = t.title, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 42 })
+	for i, line in ipairs(t.lines) do
+		Kit.text(p, { Size = UDim2.new(1, -200, 0, 50), Position = UDim2.fromOffset(170, 116 + (i - 1) * 56), Text = "• " .. line, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextScaled = false, TextSize = 28, Font = Kit.BODY, Stroke = false, ZIndex = 42 })
+	end
+	for i = 1, #TUTORIAL do
+		local dot = new("Frame", { Size = UDim2.fromOffset(i == page and 26 or 12, 12), Position = UDim2.new(0.5, (i - (#TUTORIAL + 1) / 2) * 30 - 6, 1, -96), BackgroundColor3 = i == page and C.pink or Color3.fromRGB(90, 70, 130), ZIndex = 42, Parent = p })
+		Kit.corner(dot, 6)
+	end
+	if page > 1 then
+		Kit.button(p, "◀ ก่อนหน้า", "dark", UDim2.fromOffset(170, 50), UDim2.new(0, 30, 1, -70), function() renderTutorial(page - 1) end).ZIndex = 42
+	end
+	Kit.button(p, "ข้าม", "dark", UDim2.fromOffset(110, 50), UDim2.new(0.5, -55, 1, -70), close).ZIndex = 42
+	if page < #TUTORIAL then
+		Kit.button(p, "ถัดไป ▶", "pink", UDim2.fromOffset(170, 50), UDim2.new(1, -200, 1, -70), function() renderTutorial(page + 1) end).ZIndex = 42
+	else
+		Kit.button(p, "เริ่มเล่น! ▶", "gold", UDim2.fromOffset(170, 50), UDim2.new(1, -200, 1, -70), close).ZIndex = 42
+	end
+end
+
 function renderDaily(info)
 	local old = layers.FX:FindFirstChild("DailyPopup")
 	if old then old:Destroy() end
@@ -2240,6 +2290,11 @@ task.spawn(function()
 	end)
 	task.spawn(function()
 		task.wait(2)
+		if state.profile and not state.profile.tutorialDone then
+			renderTutorial(1) -- daily reward pops up after the tutorial is closed
+			return
+		end
+		tutorialSeen = true
 		local okD, info = req("dailyInfo")
 		if okD and info and not info.claimed then renderDaily(info) end
 	end)

@@ -68,6 +68,7 @@ local function profileSnapshot(player)
 		maxDiff = d.stats.maxDiff or 0,
 		magnet = d.magnet or { range = 0, speed = 0 },
 		collection = d.collection or {},
+		tutorialDone = d.tutorialDone == true,
 		autoMagnet = Monetization.ownsPass(player, "AutoMagnet"),
 	}
 end
@@ -238,6 +239,12 @@ end
 
 handlers.afk = function(player, on)
 	return RunManager.setAFK(player, on)
+end
+
+handlers.tutorialDone = function(player)
+	local d = DataService.get(player)
+	if d then d.tutorialDone = true end
+	return true
 end
 
 handlers.speed = function(player, value)
