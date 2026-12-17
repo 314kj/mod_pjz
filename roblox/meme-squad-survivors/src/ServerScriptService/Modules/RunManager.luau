@@ -1654,7 +1654,8 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 	run.enemyFolder = Instance.new("Folder")
 	run.enemyFolder.Name = "Enemies"
 	run.enemyFolder.Parent = run.folder
-	run.playerScale = 1 + (#playerList - 1) * 0.6
+	-- bigger teams get more/tougher hamsters, with diminishing growth so 12-player teams stay playable
+	run.playerScale = 1 + ((#playerList - 1) ^ 0.8) * 0.55
 	RunManager.runs[run.id] = run
 
 	for i, p in ipairs(playerList) do

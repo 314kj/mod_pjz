@@ -4,8 +4,8 @@ local Meta = {}
 ---------------------------------------------------------------- play modes
 Meta.Modes = {
 	Solo = { name = "เล่นคนเดียว", xp = 1.0, enemyHP = 1.0, enemyDmg = 1.0, spawn = 1.0, maxPlayers = 1, color = Color3.fromRGB(80, 220, 255), desc = "XP 100% ศัตรูปกติ" },
-	Friends = { name = "ตั้งทีม", xp = 1.5, enemyHP = 1.35, enemyDmg = 1.2, spawn = 1.25, maxPlayers = 3, color = Color3.fromRGB(255, 120, 220), desc = "XP 150% ศัตรูโหดขึ้น" },
-	Public = { name = "จับคู่สาธารณะ", xp = 2.0, enemyHP = 1.8, enemyDmg = 1.45, spawn = 1.5, maxPlayers = 3, color = Color3.fromRGB(255, 200, 60), desc = "XP 200% ศัตรูโหดสุด" },
+	Friends = { name = "ตั้งทีม", xp = 1.5, enemyHP = 1.35, enemyDmg = 1.2, spawn = 1.25, maxPlayers = 12, color = Color3.fromRGB(255, 120, 220), desc = "XP 150% ศัตรูโหดขึ้น" },
+	Public = { name = "จับคู่สาธารณะ", xp = 2.0, enemyHP = 1.8, enemyDmg = 1.45, spawn = 1.5, maxPlayers = 12, color = Color3.fromRGB(255, 200, 60), desc = "XP 200% ศัตรูโหดสุด" },
 }
 Meta.Modes.Endless = { name = "Endless ไร้ขอบ", xp = 1.0, enemyHP = 1.0, enemyDmg = 1.0, spawn = 1.1, maxPlayers = 1, color = Color3.fromRGB(150, 255, 140), desc = "แมพไร้ขอบ เซฟออกได้" }
 Meta.ModeOrder = { "Solo", "Friends", "Public", "Endless" }

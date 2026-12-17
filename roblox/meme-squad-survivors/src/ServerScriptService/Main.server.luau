@@ -336,10 +336,7 @@ handlers.redeem = function(player, code)
 		table.insert(got, "Hamster Pass พรีเมียม (ซีซั่นนี้)")
 	end
 	if r.eggs then
-		local hatched = 0
-		for _ = 1, r.eggs.n do
-			if PetService.hatch(player, r.eggs.egg .. "Free") then hatched += 1 end
-		end
+		local hatched = PetService.hatchMany(player, r.eggs.egg .. "Free", r.eggs.n)
 		table.insert(got, "ไข่ " .. hatched .. " ฟอง")
 	end
 	return true, "🎟 " .. (def.label or "โค้ด") .. ": " .. table.concat(got, ", "), { got = got }

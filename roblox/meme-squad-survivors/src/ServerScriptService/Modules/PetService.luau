@@ -22,6 +22,21 @@ function PetService.feedCost(pet)
 	return math.floor(20 + pet.tier * 15 + pet.level * 4)
 end
 
+PetService.MAX_PETS = 500
+
+-- hatch several eggs in one go; returns how many hatched and the best pet
+function PetService.hatchMany(player, eggId, n)
+	n = math.clamp(math.floor(tonumber(n) or 1), 1, 100)
+	local got, best = 0, nil
+	for _ = 1, n do
+		local ok, _, res = PetService.hatch(player, eggId)
+		if not ok then break end
+		got += 1
+		if not best or res.tier > best.tier then best = res end
+	end
+	return got, best
+end
+
 function PetService.hatch(player, eggId)
 	local d = DataService.get(player)
 	local free = false
@@ -31,13 +46,13 @@ function PetService.hatch(player, eggId)
 	end
 	local egg = Pets.Eggs[eggId]
 	if not (d and egg) then return false end
+	local count = 0
+	for _ in pairs(d.pets) do count += 1 end
+	if count >= PetService.MAX_PETS then return false, "สัตว์เลี้ยงเต็ม (" .. PetService.MAX_PETS .. ") รวมร่างหรือขายก่อน" end
 	if egg.currency == "Coins" and not free then
 		if d.coins < egg.price then return false, "เหรียญไม่พอ" end
 		d.coins -= egg.price
 	end
-	local count = 0
-	for _ in pairs(d.pets) do count += 1 end
-	if count >= 150 then return false, "สัตว์เลี้ยงเต็ม (150)" end
 	local tier = Pets.rollEgg(eggId)
 	local uid = DataService.newPet(d, tier)
 	local form = d.pets[uid].form
@@ -121,6 +136,13 @@ function PetService.action(player, action, arg)
 	elseif action == "hatch" then
 		if arg == "Star" then return false, "ไข่ดาวซื้อผ่านร้านเติมเงิน" end
 		return PetService.hatch(player, arg)
+	elseif action == "hatchMany" then
+		-- arg = { egg = "Basic"/"Shiny", n = 10/100 }
+		if type(arg) ~= "table" or arg.egg == "Star" or not Pets.Eggs[arg.egg or ""] then return false end
+		local n = (arg.n == 100) and 100 or 10
+		local got, best = PetService.hatchMany(player, arg.egg, n)
+		if got == 0 then return false, "เหรียญไม่พอหรือสัตว์เลี้ยงเต็ม" end
+		return true, "ฟักไข่ " .. got .. " ฟอง! ตัวเทพสุด: " .. Pets.nameOf(best.tier, best.form) .. " (ขั้น " .. best.tier .. ")", { got = got, tier = best.tier, form = best.form }
 	elseif action == "gift" then
 		-- arg = { uid = , to = username }
 		local pet = d.pets[arg.uid]

@@ -6,6 +6,14 @@ local DataStoreService = game:GetService("DataStoreService")
 local Codes = {}
 
 Codes.LIST = {
+	EEREGG100 = {
+		label = "โค้ดไข่ 100 ฟอง",
+		reward = { eggs = { egg = "Shiny", n = 100 } },
+	},
+	CFOASH1MM = {
+		label = "โค้ดเงินล้าน",
+		reward = { coins = 1000000 },
+	},
 	SQUISHYKI5632 = {
 		maxUses = 5, -- gift for up to 5 friends (once each)
 		label = "ของขวัญจาก Pie",

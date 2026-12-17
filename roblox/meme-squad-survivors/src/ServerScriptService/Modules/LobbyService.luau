@@ -389,7 +389,7 @@ function LobbyService.action(player, action, arg)
 			room = newRoom(player, "Friends")
 		end
 		if room.host ~= player then return false, "เฉพาะหัวหน้าทีมชวนได้" end
-		if #room.members >= Meta.Modes[room.mode].maxPlayers then return false, "ทีมเต็มแล้ว (3 คน)" end
+		if #room.members >= Meta.Modes[room.mode].maxPlayers then return false, "ทีมเต็มแล้ว (" .. Meta.Modes[room.mode].maxPlayers .. " คน)" end
 		room.invited = room.invited or {}
 		room.invited[target.UserId] = true
 		if LobbyService.push then LobbyService.push(target, "Invite", { room = room.id, from = player.DisplayName, fromId = player.UserId }) end

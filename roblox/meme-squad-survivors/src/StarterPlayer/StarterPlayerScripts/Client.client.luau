@@ -244,36 +244,37 @@ screens.Play = function(holder)
 	Kit.gradient(team, C.panel2, C.bg, 160)
 	Kit.glowStroke(team, 3)
 	Kit.sparkles(team, 6)
-	Kit.text(team, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 10), Text = "👥 ทีมของฉัน (สูงสุด 3)" })
+	local maxTeam = Meta.Modes.Friends.maxPlayers
 	local mine
 	for _, r in ipairs(state.rooms) do if r.mine then mine = r end end
 	local members = mine and mine.memberIds or { player.UserId }
 	local names = mine and mine.members or { player.DisplayName }
 	local amHost = not mine or mine.hostId == player.UserId
-	for slot = 1, 3 do
-		local y = 52 + (slot - 1) * 102
-		local card = new("Frame", { Size = UDim2.new(1, -24, 0, 92), Position = UDim2.fromOffset(12, y), BackgroundColor3 = members[slot] and C.panel or C.bg, BackgroundTransparency = members[slot] and 0 or 0.4, Parent = team })
-		Kit.corner(card, 16)
+	Kit.text(team, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 10), Text = "👥 ทีมของฉัน " .. #members .. "/" .. maxTeam })
+	-- 12 compact slots in a 3x4 grid
+	for slot = 1, maxTeam do
+		local col, row = (slot - 1) % 3, math.floor((slot - 1) / 3)
+		local card = new("Frame", { Size = UDim2.fromOffset(100, 70), Position = UDim2.fromOffset(12 + col * 106, 50 + row * 76), BackgroundColor3 = members[slot] and C.panel or C.bg, BackgroundTransparency = members[slot] and 0 or 0.45, Parent = team })
+		Kit.corner(card, 12)
 		local uid = members[slot]
 		if uid then
 			Kit.glowStroke(card, 2, slot == 1 and C.gold or C.cyan, C.pink)
-			local ring = new("Frame", { Size = UDim2.fromOffset(76, 76), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), Parent = card })
+			local ring = new("Frame", { Size = UDim2.fromOffset(42, 42), Position = UDim2.new(0.5, -21, 0, 4), BackgroundColor3 = Color3.new(1, 1, 1), Parent = card })
 			Kit.corner(ring, 99)
 			Kit.gradient(ring, C.pink, C.cyan, 45)
-			local img = new("ImageLabel", { Size = UDim2.fromOffset(68, 68), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = C.bg, Parent = ring })
+			local img = new("ImageLabel", { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = C.bg, Parent = ring })
 			setAvatar(img, uid, false)
 			Kit.corner(img, 99)
 			if slot == 1 then
-				local crown = Kit.text(card, { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(60, -6), Text = "👑", Stroke = false, ZIndex = 3 })
-				FX.bob(crown, 3)
+				local crown = Kit.text(card, { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(0.5, 8, 0, -8), Text = "👑", Stroke = false, ZIndex = 3 })
+				FX.bob(crown, 2)
 			end
-			Kit.text(card, { Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(96, 14), Text = names[slot] or "?", TextXAlignment = Enum.TextXAlignment.Left })
-			Kit.text(card, { Size = UDim2.new(1, -110, 0, 22), Position = UDim2.fromOffset(96, 48), Text = slot == 1 and "หัวหน้าทีม" or "สมาชิก", Font = Kit.BODY, TextColor3 = slot == 1 and C.gold or C.dim, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false })
+			Kit.text(card, { Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, 49), Text = names[slot] or "?", Font = Kit.BODY })
 			if amHost and slot > 1 then
-				Kit.button(card, "X", "red", UDim2.fromOffset(34, 34), UDim2.new(1, -42, 0, 8), function() req("room", { action = "kick", value = uid }) end)
+				Kit.button(card, "X", "red", UDim2.fromOffset(22, 22), UDim2.new(1, -24, 0, 2), function() req("room", { action = "kick", value = uid }) end)
 			end
 		else
-			local plus = Kit.button(card, "+ ชวนเพื่อนเข้าทีม", "dark", UDim2.new(1, -16, 1, -16), UDim2.fromOffset(8, 8), function()
+			local plus = Kit.button(card, "+", "dark", UDim2.new(1, -10, 1, -10), UDim2.fromOffset(5, 5), function()
 				lobbySel.inviteOpen = not lobbySel.inviteOpen
 				refreshScreen()
 			end)
@@ -285,7 +286,7 @@ screens.Play = function(holder)
 	if mine then
 		Kit.button(team, "ออกจากทีม", "red", UDim2.new(1, -24, 0, 40), UDim2.new(0, 12, 1, -52), function() req("room", { action = "leave" }) end)
 	else
-		Kit.text(team, { Size = UDim2.new(1, -24, 0, 40), Position = UDim2.new(0, 12, 1, -52), Text = "ชวนคนใน channel มาเล่นด้วยกันได้ XP x1.5", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
+		Kit.text(team, { Size = UDim2.new(1, -24, 0, 40), Position = UDim2.new(0, 12, 1, -52), Text = "ชวนคนใน channel มาเล่นด้วยกันได้ถึง 12 คน XP x1.5", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 	end
 
 	-- invite list popup
@@ -644,8 +645,20 @@ screens.Pets = function(holder)
 		Kit.corner(box, 12)
 		Kit.text(box, { Size = UDim2.new(1, -16, 0, 24), Position = UDim2.fromOffset(8, 4), Text = "🥚 " .. egg.name })
 		Kit.text(box, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 28), Text = "โอกาส: " .. table.concat(odds, ", "), TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
-		local label = egg.currency == "Coins" and ("เปิด " .. egg.price .. " เหรียญ") or ("เปิด R$" .. Meta.Products.StarEgg.robux)
-		local b = Kit.button(box, label, e[2], UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -40), function()
+		local label = egg.currency == "Coins" and ("เปิด " .. egg.price) or ("เปิด R$" .. Meta.Products.StarEgg.robux)
+		if egg.currency == "Coins" then
+			-- multi-hatch x10 / x100
+			for k, n in ipairs({ 10, 100 }) do
+				Kit.button(box, "x" .. n, k == 1 and "cyan" or "gold", UDim2.new(0.26, -6, 0, 34), UDim2.new(0.48 + (k - 1) * 0.26, 0, 1, -40), function()
+					local ok, res = req("pet", { action = "hatchMany", value = { egg = e[1], n = n } })
+					if ok and res then
+						Sounds.play("fuse")
+						task.spawn(revealPet, res.tier, nil, res.form)
+					end
+				end)
+			end
+		end
+		local b = Kit.button(box, label, e[2], egg.currency == "Coins" and UDim2.new(0.48, -8, 0, 34) or UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -40), function()
 			if egg.currency == "Coins" then
 				local ok, res = req("pet", { action = "hatch", value = e[1] })
 				if ok and res then task.spawn(revealPet, res.tier, nil, res.form) end
@@ -1928,7 +1941,12 @@ Push.OnClientEvent:Connect(function(topic, data)
 		toast(data.text, data.color)
 	elseif topic == "Discover" then
 		local fi = Pets.FormInfo[data.form] or Pets.FormInfo.ghost
-		task.delay(2.5, function()
+		-- stagger toasts so a 100-egg hatch doesn't stack dozens on top of each other
+		state.discoverN = (os.clock() - (state.discoverAt or 0) > 6) and 0 or (state.discoverN or 0)
+		state.discoverAt = os.clock()
+		state.discoverN += 1
+		if state.discoverN > 4 then return end
+		task.delay(2.5 + (state.discoverN - 1) * 0.8, function()
 			toast("📖 คอลเลกชั่นใหม่! " .. fi.icon .. " " .. Pets.nameOf(data.tier, data.form) .. "  +" .. data.reward .. " เหรียญ", C.gold)
 			Sounds.play("cash")
 		end)
@@ -2090,7 +2108,7 @@ local TUTORIAL = {
 	{ icon = "⬆", title = "เลเวลอัป เลือกการ์ด", lines = { "XP เต็มหลอดจะเลเวลอัป เลือกการ์ดอัปสเตตัส 1 ใบ", "ดูสีการ์ด: ยิ่งหายากยิ่งแรง", "สติ (Sanity) สูง = เจอของหายากบ่อยขึ้น" } },
 	{ icon = "🛒", title = "จบ wave = ร้านค้า", lines = { "ซื้ออาวุธใหม่ (สูงสุด 6 ชิ้น) และไอเท็มเสริม", "อาวุธชนิดเดียวกัน 2 ชิ้นรวมเป็นขั้นสูงขึ้น", "กดล็อกของที่ชอบไว้ซื้อรอบหน้าได้ กดพร้อมเมื่อเสร็จ" } },
 	{ icon = "🎮", title = "ปุ่มลัดในรอบ", lines = { "Q / Shift = Dash พุ่งหลบ (อมตะแป๊บนึง)", "1 2 3 = สกิล · R = สกิลออโต้ · G = เต้น", "F = เร่งเวลา x1.5 / x2 · V = มุมกล้องสูง" } },
-	{ icon = "🐾", title = "นอกรอบ: เก่งขึ้นเรื่อย ๆ", lines = { "🐾 สัตว์เลี้ยงช่วยสู้ รวม 3 ตัวเป็นขั้นต่อไป", "🏥 อนุบาล: ผสมพันธุ์ อัปดาว · 📖 สะสมครบ 96 ตัว", "⭐ อัปไอดี: ใส่แต้มถาวร · 🗺 แมพใหม่ · ▶ เล่นกับเพื่อนได้ 3 คน" } },
+	{ icon = "🐾", title = "นอกรอบ: เก่งขึ้นเรื่อย ๆ", lines = { "🐾 สัตว์เลี้ยงช่วยสู้ รวม 3 ตัวเป็นขั้นต่อไป", "🏥 อนุบาล: ผสมพันธุ์ อัปดาว · 📖 สะสมครบ 96 ตัว", "⭐ อัปไอดี: ใส่แต้มถาวร · 🗺 แมพใหม่ · ▶ เล่นกับเพื่อนได้ถึง 12 คน" } },
 }
 local tutorialSeen = false
 function renderTutorial(page)
@@ -2387,8 +2405,8 @@ end)
 
 ---------------------------------------------------------------- camera (V): locked survivor view (default in runs) -> high bird's-eye -> free third person
 local camMode = "normal"
-local CAM_LABEL = { lock = "🎥 มุมล็อก (V)", top = "🎥 มุมสูง (V)", normal = "🎥 มุมอิสระ (V)" }
-local CAM_TOAST = { lock = "มุมล็อก: กล้องตามตัวแบบเกมเอาตัวรอด เดินง่าย", top = "มุมสูง: เห็นทั้งสนาม หลบง่าย", normal = "มุมอิสระ: หมุนกล้องได้" }
+local CAM_LABEL = { lock = "🎥 มุมล็อก (V)", top = "🎥 มุมสูง (V)", normal = "🎥 มุมปกติ Roblox (V)" }
+local CAM_TOAST = { lock = "มุมล็อก: กล้องตามตัวแบบเกมเอาตัวรอด เดินง่าย", top = "มุมสูง: เห็นทั้งสนาม หลบง่าย", normal = "มุมปกติ Roblox: หมุน/ซูมกล้องได้อิสระ" }
 local CAM_OFFSET = { lock = Vector3.new(0, 34, 22), top = Vector3.new(0, 58, 26) }
 local camBtn = Kit.button(hud, "🎥 มุมกล้อง (V)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -186, 1, -196), function() toggleCamera() end)
 local function setCamMode(mode, quiet)
