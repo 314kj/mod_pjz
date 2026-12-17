@@ -319,18 +319,25 @@ screens.Play = function(holder)
 	-- modes (center)
 	for i, id in ipairs(Meta.ModeOrder) do
 		local m = Meta.Modes[id]
-		local card = new("Frame", { Size = UDim2.fromOffset(250, 150), Position = UDim2.fromOffset(352 + (i - 1) * 262, 216), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
+		local card = new("Frame", { Size = UDim2.fromOffset(188, 150), Position = UDim2.fromOffset(352 + (i - 1) * 195, 216), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
 		Kit.corner(card, 18)
 		Kit.gradient(card, m.color:Lerp(C.bg, 0.3), C.bg, 140)
 		Kit.glowStroke(card, 2, m.color, Color3.new(1, 1, 1))
 		FX.rays(card, m.color, 320, 1).Position = UDim2.fromScale(0.85, 0.15)
-		local icon = ({ Solo = "🎮", Friends = "👯", Public = "🌍" })[id]
+		local icon = ({ Solo = "🎮", Friends = "👯", Public = "🌍", Endless = "♾" })[id]
 		Kit.text(card, { Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(10, 8), Text = icon, Stroke = false, ZIndex = 2 })
 		Kit.text(card, { Size = UDim2.new(1, -76, 0, 28), Position = UDim2.fromOffset(66, 10), Text = m.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
 		Kit.text(card, { Size = UDim2.new(1, -76, 0, 24), Position = UDim2.fromOffset(66, 38), Text = "XP x" .. m.xp, TextColor3 = m.color, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
 		Kit.text(card, { Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 68), Text = m.desc, TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, ZIndex = 2 })
-		local label = id == "Solo" and "เล่นคนเดียว" or (id == "Friends" and (mine and "เริ่มกับทีม!" or "สร้างทีม") or "หาทีมอัตโนมัติ")
-		local b = Kit.button(card, label, id == "Solo" and "green" or "pink", UDim2.new(1, -20, 0, 42), UDim2.new(0, 10, 1, -52), function()
+		local save = id == "Endless" and prof and prof.endlessSave
+		local label = id == "Solo" and "เล่นคนเดียว" or (id == "Friends" and (mine and "เริ่มกับทีม!" or "สร้างทีม") or (id == "Endless" and (save and ("▶ ต่อ wave " .. save.wave) or "เริ่ม Endless") or "หาทีมอัตโนมัติ"))
+		if save then
+			local x = Kit.button(card, "ใหม่", "dark", UDim2.fromOffset(54, 28), UDim2.new(1, -60, 0, 6), function()
+				req("endlessDiscard")
+			end)
+			x.ZIndex = 4
+		end
+		local b = Kit.button(card, label, (id == "Solo" or id == "Endless") and "green" or "pink", UDim2.new(1, -20, 0, 42), UDim2.new(0, 10, 1, -52), function()
 			if id == "Friends" and mine and amHost then
 				req("room", { action = "start" })
 			else
@@ -1258,7 +1265,11 @@ local afkBtn = Kit.button(hud, "🤖 AFK: ปิด", "dark", UDim2.fromOffset(1
 	if state.me then req("afk", not state.me.afk) end
 end)
 local leaveBtn = Kit.button(hud, "ออกจากรอบ", "red", UDim2.fromOffset(140, 36), UDim2.new(1, -156, 1, -50), function()
-	req("leaveRun")
+	if state.run and state.run.mode == "Endless" then
+		req("endlessSave")
+	else
+		req("leaveRun")
+	end
 	local down = layers.Modal:FindFirstChild("DownPanel")
 	if down then down:Destroy() end
 end)
@@ -1821,6 +1832,7 @@ Push.OnClientEvent:Connect(function(topic, data)
 		timeText.Text = data.state == "Wave" and (data.timeLeft .. " วิ") or (data.timeLeft and data.timeLeft .. " วิ" or "")
 		afkBtn.Visible = (data.wave or 0) >= (data.afkWave or Meta.AFK_WAVE)
 		if renderSpeed then renderSpeed(data) end
+		leaveBtn.Label.Text = data.mode == "Endless" and "💾 เซฟ & ออก" or "ออกจากรอบ"
 		if data.boss ~= nil then
 			if data.boss then
 				bossBar.Visible = true
@@ -2361,35 +2373,46 @@ player.CharacterAdded:Connect(function(char)
 	if hum and cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraSubject = hum end
 end)
 
----------------------------------------------------------------- camera: locked bird's-eye view or normal third person (V)
+---------------------------------------------------------------- camera (V): locked survivor view (default in runs) -> high bird's-eye -> free third person
 local camMode = "normal"
+local CAM_LABEL = { lock = "🎥 มุมล็อก (V)", top = "🎥 มุมสูง (V)", normal = "🎥 มุมอิสระ (V)" }
+local CAM_TOAST = { lock = "มุมล็อก: กล้องตามตัวแบบเกมเอาตัวรอด เดินง่าย", top = "มุมสูง: เห็นทั้งสนาม หลบง่าย", normal = "มุมอิสระ: หมุนกล้องได้" }
+local CAM_OFFSET = { lock = Vector3.new(0, 34, 22), top = Vector3.new(0, 58, 26) }
 local camBtn = Kit.button(hud, "🎥 มุมกล้อง (V)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -186, 1, -196), function() toggleCamera() end)
-function toggleCamera()
-	camMode = camMode == "normal" and "top" or "normal"
-	camBtn.Label.Text = camMode == "top" and "🎥 มุมสูง (V)" or "🎥 มุมปกติ (V)"
+local function setCamMode(mode, quiet)
+	camMode = mode
+	camBtn.Label.Text = CAM_LABEL[mode]
 	local cam = workspace.CurrentCamera
-	if camMode == "normal" then
+	if mode == "normal" then
+		cam.FieldOfView = 70
 		resetCamera()
 	else
 		cam.CameraType = Enum.CameraType.Scriptable
+		cam.FieldOfView = mode == "lock" and 50 or 70
 	end
-	toast(camMode == "top" and "มุมสูงแบบล็อก: เห็นทั้งสนาม หลบง่าย" or "มุมปกติ: หมุนกล้องได้", C.cyan)
+	if not quiet then toast(CAM_TOAST[mode], C.cyan) end
 end
+function toggleCamera()
+	setCamMode(({ lock = "top", top = "normal", normal = "lock" })[camMode])
+end
+local camWasHud = false
 RunServiceC:BindToRenderStep("SparkTopCam", Enum.RenderPriority.Camera.Value + 1, function()
-	if camMode ~= "top" then return end
+	-- entering a run: start in the locked survivor view
+	if hud.Visible and not camWasHud then setCamMode("lock", true) end
+	camWasHud = hud.Visible
+	if camMode == "normal" then return end
 	local cam = workspace.CurrentCamera
 	if not hud.Visible then
 		-- back in the lobby: return to the normal camera
-		camMode = "normal"
+		setCamMode("normal", true)
 		camBtn.Label.Text = "🎥 มุมกล้อง (V)"
-		resetCamera()
 		return
 	end
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 	if cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraType = Enum.CameraType.Scriptable end
 	local focus = hrp.Position
-	local want = CFrame.lookAt(focus + Vector3.new(0, 58, 26), focus)
+	local want = CFrame.lookAt(focus + CAM_OFFSET[camMode], focus)
 	cam.CFrame = cam.CFrame:Lerp(want, 0.25)
 end)
 

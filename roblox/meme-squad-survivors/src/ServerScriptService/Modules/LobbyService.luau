@@ -336,6 +336,15 @@ function LobbyService.action(player, action, arg)
 			local room = newRoom(player, "Solo")
 			startRoom(room)
 			return true
+		elseif mode == "Endless" then
+			local d = DataService.get(player)
+			local room = newRoom(player, "Endless")
+			if d and d.endlessSave then
+				room.map = d.endlessSave.map or room.map
+				room.difficulty = d.endlessSave.difficulty or room.difficulty
+			end
+			startRoom(room)
+			return true
 		elseif mode == "Friends" then
 			newRoom(player, "Friends")
 		elseif mode == "Public" then

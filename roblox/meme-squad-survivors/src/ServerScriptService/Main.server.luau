@@ -14,6 +14,7 @@ local Leaderboard = require(Modules.Leaderboard)
 local ChannelService = require(Modules.ChannelService)
 local PenService = require(Modules.PenService)
 local Codes = require(Modules.Codes)
+local Badges = require(Modules.Badges)
 
 Players.CharacterAutoLoads = false
 
@@ -70,6 +71,7 @@ local function profileSnapshot(player)
 		magnet = d.magnet or { range = 0, speed = 0 },
 		collection = d.collection or {},
 		tutorialDone = d.tutorialDone == true,
+		endlessSave = d.endlessSave and { wave = d.endlessSave.wave, map = d.endlessSave.map, difficulty = d.endlessSave.difficulty } or nil,
 		hpass = (function()
 			local hp = DataService.hpass(d)
 			return { season = hp.season, xp = hp.xp, level = DataService.hpassLevel(hp), premium = hp.premium, free = hp.free, prem = hp.prem, daysLeft = Meta.hpassDaysLeft() }
@@ -83,11 +85,19 @@ local function pushProfile(player)
 	if snap then push(player, "Profile", snap) end
 end
 
+-- badges
+Badges.DataService = DataService
+Badges.onAwarded = function(player, key, def)
+	push(player, "Toast", { text = "🏅 ได้เหรียญตรา: " .. def.th, color = Color3.fromRGB(255, 215, 90) })
+end
+RunManager.onBadgeCheck = Badges.check
+
 -- new pet-collection entry: tell the player (the coins were already added by DataService)
 DataService.onDiscover = function(data, tier, form, reward)
 	for player, d in pairs(DataService.cache) do
 		if d == data then
 			push(player, "Discover", { tier = tier, form = form, reward = reward })
+			task.defer(Badges.check, player)
 			return
 		end
 	end
@@ -339,6 +349,16 @@ handlers.tutorialDone = function(player)
 	return true
 end
 
+handlers.endlessSave = function(player)
+	return RunManager.saveEndless(player)
+end
+
+handlers.endlessDiscard = function(player)
+	local d = DataService.get(player)
+	if d then d.endlessSave = nil end
+	return true, "ลบเซฟ Endless แล้ว"
+end
+
 handlers.speed = function(player, value)
 	return RunManager.setSpeed(player, value)
 end
@@ -553,6 +573,7 @@ local function onJoin(player)
 	end)
 	DataService.claimMail(player)
 	PetService.reconcileListings(player)
+	task.delay(10, Badges.check, player)
 	LobbyService.toLobby(player)
 	local ups, xp, dt = PenService.accrue(player)
 	PenService.refreshWorld(player)

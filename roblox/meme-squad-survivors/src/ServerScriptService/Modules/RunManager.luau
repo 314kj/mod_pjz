@@ -18,6 +18,7 @@ local Build = require(game:GetService("ReplicatedStorage").Shared.Build)
 local HamsterBuilder = require(script.Parent.HamsterBuilder)
 local PetBuilder = require(game:GetService("ReplicatedStorage").Shared.PetBuilder)
 local MapBuilder = require(script.Parent.MapBuilder)
+local EndlessMap = require(script.Parent.EndlessMap)
 local DataService = require(script.Parent.DataService)
 
 local RunManager = {}
@@ -29,6 +30,7 @@ RunManager.onRunEnded = Instance.new("BindableEvent")
 RunManager.isVIP = function() return false end -- set by Monetization
 RunManager.isSub = function() return false end -- set by Monetization
 RunManager.hasAutoMagnet = function() return false end -- set by Monetization
+RunManager.onBadgeCheck = nil -- function(player): set by Main
 
 ---------------------------------------------------------------- run time (fast-forward)
 -- Each run has its own clock so Solo / Friends runs can be sped up (x1.5, x2) without touching other runs.
@@ -57,6 +59,11 @@ local NEON = Enum.Material.Neon
 local HALF = MapBuilder.SIZE / 2
 local ARENA_Z = 3000
 local SLOT_SPACING = 600
+-- keep a point inside the arena (endless runs have no edges)
+local function bound(run, p, margin)
+	if run.endless then return Vector3.new(p.X, run.origin.Y, p.Z) end
+	return Vector3.new(math.clamp(p.X, run.origin.X - HALF + margin, run.origin.X + HALF - margin), run.origin.Y, math.clamp(p.Z, run.origin.Z - HALF + margin, run.origin.Z + HALF - margin))
+end
 local MAX_ENEMIES = 110
 local nextId = 0
 local usedSlots = {}
@@ -219,6 +226,7 @@ local function spawnEnemy(run, typeId, opts)
 	local elite = opts.elite
 	local scale = ((opts.boss and def.size) or def.size * (elite and 1.4 or 1)) * 0.75
 	local pos = opts.pos
+	if not pos and run.endless then pos = EndlessMap.spawnPoint(run, run.rng) end
 	if not pos then
 		for _ = 1, 12 do
 			pos = run.origin + Vector3.new(math.random(-HALF + 6, HALF - 6), 0, math.random(-HALF + 6, HALF - 6))
@@ -444,6 +452,11 @@ killEnemy = function(run, e, ps)
 	if e.boss then
 		run.boss = nil
 		toast(run, "บอส " .. e.def.name .. " ล้มแล้ว!", Color3.fromRGB(255, 220, 80))
+		for p in pairs(run.players) do
+			local dd = DataService.get(p)
+			if dd then dd.stats.bosses = (dd.stats.bosses or 0) + 1 end
+			if RunManager.onBadgeCheck then RunManager.onBadgeCheck(p) end
+		end
 		pushRun(run, { boss = false })
 	end
 	e.model:Destroy()
@@ -529,7 +542,7 @@ local function useSkill(run, e, sk, target, dist, now)
 		fxPop(pos + Vector3.new(0, 2, 0), Color3.fromRGB(80, 80, 100))
 		local a = math.random() * math.pi * 2
 		local np = target.root.Position + Vector3.new(math.cos(a) * 9, 0, math.sin(a) * 9)
-		np = Vector3.new(math.clamp(np.X, run.origin.X - HALF + 3, run.origin.X + HALF - 3), run.origin.Y, math.clamp(np.Z, run.origin.Z - HALF + 3, run.origin.Z + HALF - 3))
+		np = bound(run, np, 3)
 		e.root.CFrame = CFrame.new(np)
 		fxPop(np + Vector3.new(0, 2, 0), Color3.fromRGB(80, 80, 100))
 		return 5
@@ -960,7 +973,7 @@ local function afkMove(run, ps)
 	end
 	if bestOrb and push.Magnitude < 1.2 then push += flat(bestOrb.Position - pos).Unit * 0.8 end
 	local toCenter = flat(run.origin - pos)
-	if toCenter.Magnitude > HALF * 0.55 then push += toCenter.Unit * (toCenter.Magnitude / HALF) end
+	if not run.endless and toCenter.Magnitude > HALF * 0.55 then push += toCenter.Unit * (toCenter.Magnitude / HALF) end
 	if push.Magnitude < 0.05 then
 		push = Vector3.new(math.cos(clock() * 0.7), 0, math.sin(clock() * 0.7)) * 0.4
 	end
@@ -1024,7 +1037,7 @@ local function knockback(run, center, e, dist)
 	local dir = flat(e.root.Position - center)
 	if dir.Magnitude < 0.05 then dir = Vector3.new(1, 0, 0) end
 	local np = e.root.Position + dir.Unit * dist
-	np = Vector3.new(math.clamp(np.X, run.origin.X - HALF + 2, run.origin.X + HALF - 2), run.origin.Y, math.clamp(np.Z, run.origin.Z - HALF + 2, run.origin.Z + HALF - 2))
+	np = bound(run, np, 2)
 	e.root.CFrame = CFrame.new(np) * e.root.CFrame.Rotation
 end
 
@@ -1134,6 +1147,20 @@ end
 
 ---------------------------------------------------------------- per-frame update for one run
 local function updateRun(run, dt, now)
+	-- endless: stream the floor around the players and catch anyone who falls
+	if run.endless and now - (run.lastStream or 0) > 0.3 then
+		run.lastStream = now
+		local list = {}
+		for p in pairs(run.players) do
+			local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			-- only players that are actually in this run's world (not still in the lobby / respawning)
+			if hrp and (Vector3.new(hrp.Position.X, run.origin.Y, hrp.Position.Z) - run.origin).Magnitude < 4000 then
+				table.insert(list, hrp.Position)
+				if hrp.Position.Y < run.origin.Y - 25 then hrp.CFrame = CFrame.new(Vector3.new(hrp.Position.X, run.origin.Y + 6, hrp.Position.Z)) end
+			end
+		end
+		if #list > 0 then EndlessMap.update(run, list) end
+	end
 	-- player roots
 	local alive = {}
 	for p, ps in pairs(run.players) do
@@ -1210,7 +1237,8 @@ local function updateRun(run, dt, now)
 			if dir.Magnitude > 0.05 then
 				newPos = pos + dir.Unit * math.min(speed * dt, math.max(dist - 1, 0.01))
 			end
-			newPos = Vector3.new(math.clamp(newPos.X, run.origin.X - HALF + 2, run.origin.X + HALF - 2), run.origin.Y, math.clamp(newPos.Z, run.origin.Z - HALF + 2, run.origin.Z + HALF - 2))
+			newPos = bound(run, newPos, 2)
+			if run.endless then newPos = EndlessMap.pushOut(run, newPos, e.radius) end
 			local bob = math.abs(math.sin(now * 8 + e.bobSeed)) * 0.4 * e.radius / 2
 			local face = flat(target.root.Position) + Vector3.new(0, newPos.Y, 0)
 			local cf = CFrame.lookAt(newPos, face) * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, math.sin(now * 8 + e.bobSeed) * 0.08)
@@ -1471,7 +1499,7 @@ local function runWave(run)
 	if wave % 10 == 0 then
 		local bossDef = Enemies.Bosses[((wave / 10) - 1) % #Enemies.Bosses + 1]
 		run.bossCycle = math.floor((wave / 10 - 1) / #Enemies.Bosses)
-		spawnEnemy(run, bossDef.id, { boss = bossDef, force = true, pos = run.origin + Vector3.new(0, 0, -HALF + 15) })
+		spawnEnemy(run, bossDef.id, { boss = bossDef, force = true, pos = run.endless and EndlessMap.spawnPoint(run, run.rng) or (run.origin + Vector3.new(0, 0, -HALF + 15)) })
 		toast(run, "⚠ บอสมาแล้ว: " .. bossDef.name, Color3.fromRGB(255, 80, 200))
 	end
 	local pool = Enemies.pool(wave)
@@ -1557,6 +1585,7 @@ local function endRun(run, reason)
 			d.stats.runs += 1
 			d.stats.kills += ps.kills
 			d.stats.bestWave = math.max(d.stats.bestWave, wave)
+			if run.endless then d.stats.bestEndless = math.max(d.stats.bestEndless or 0, wave) end
 			d.stats.totalWaves = (d.stats.totalWaves or 0) + math.max(0, wave - 1)
 			if wave > Meta.CLEAR_WAVE then
 				d.stats.maxDiff = math.max(d.stats.maxDiff or 0, run.difficulty)
@@ -1573,6 +1602,7 @@ local function endRun(run, reason)
 	pushRun(run)
 	for p, r in pairs(results) do
 		if RunManager.push then RunManager.push(p, "Results", r) end
+		if RunManager.onBadgeCheck then RunManager.onBadgeCheck(p) end
 	end
 	runWait(run, 1)
 	RunManager.destroy(run)
@@ -1612,7 +1642,7 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 	local mapDef = Meta.MapById[mapId] or Meta.Maps[1]
 	local run = {
 		id = nextId, slot = slot, mode = mode, modeDef = modeDef, difficulty = difficulty, map = mapDef,
-		origin = Vector3.new((slot - 1) * SLOT_SPACING, 0, ARENA_Z), players = {}, wave = 1, state = "Starting", timeLeft = 0,
+		origin = mode == "Endless" and Vector3.new((slot - 1) * 6000, 0, -12000) or Vector3.new((slot - 1) * SLOT_SPACING, 0, ARENA_Z), players = {}, wave = 1, state = "Starting", timeLeft = 0,
 		enemies = {}, enemyCount = 0, projectiles = {}, hazards = {}, orbs = {}, rng = Random.new(), bossCycle = 0,
 		maxEnemies = MAX_ENEMIES, afkWave = Meta.AFK_WAVE, clock = os.clock(), speed = 1,
 	}
@@ -1620,7 +1650,7 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 	run.folder = Instance.new("Folder")
 	run.folder.Name = "Run_" .. run.id
 	run.folder.Parent = workspace
-	MapBuilder.build(mapDef, run.origin, run.folder)
+	if mode == "Endless" then EndlessMap.start(run) else MapBuilder.build(mapDef, run.origin, run.folder) end
 	run.enemyFolder = Instance.new("Folder")
 	run.enemyFolder.Name = "Enemies"
 	run.enemyFolder.Parent = run.folder
@@ -1641,6 +1671,19 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 		RunManager.byPlayer[p] = run
 		if RunManager.isVIP(p) then run.afkWave = math.min(run.afkWave, 20) end
 		if RunManager.isSub(p) then run.afkWave = math.min(run.afkWave, 15) end
+		-- endless: continue a saved run
+		if mode == "Endless" and d.endlessSave then
+			local sv = d.endlessSave
+			ps.weapons = {}
+			for _, w in ipairs(sv.weapons or {}) do table.insert(ps.weapons, { type = w.type, tier = w.tier, last = 0 }) end
+			if #ps.weapons == 0 then ps.weapons = { { type = "Seed", tier = 1, last = 0 } } end
+			ps.items = sv.items or {}
+			ps.levelStats = sv.levelStats or {}
+			ps.level, ps.xp, ps.seeds, ps.kills = sv.level or 1, sv.xp or 0, sv.seeds or 0, sv.kills or 0
+			run.wave = math.max(1, sv.wave or 1)
+			run.resumed = true
+			d.endlessSave = nil
+		end
 		RunManager.applyMagnet(ps)
 		ps.collectBonus = Pets.completedTiers(d.collection or {}) * Pets.COLLECTION_TIER_BONUS
 		spawnPet(run, ps)
@@ -1698,6 +1741,24 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 		if RunManager.runs[run.id] then RunManager.destroy(run) end
 	end)
 	return run
+end
+
+-- endless: save the player's build and wave, then leave. The wave restarts from its beginning on resume.
+function RunManager.saveEndless(player)
+	local run = RunManager.byPlayer[player]
+	sync(run)
+	if not (run and run.endless) then return false, "เซฟได้เฉพาะโหมด Endless" end
+	local ps = run.players[player]
+	local d = DataService.get(player)
+	if not (ps and d) then return false end
+	local weapons = {}
+	for _, w in ipairs(ps.weapons) do table.insert(weapons, { type = w.type, tier = w.tier }) end
+	d.endlessSave = {
+		wave = run.wave, map = run.map.id, difficulty = run.difficulty, weapons = weapons, items = ps.items,
+		levelStats = ps.levelStats, level = ps.level, xp = ps.xp, seeds = ps.seeds, kills = ps.kills, t = os.time(),
+	}
+	RunManager.leave(player)
+	return true, "เซฟแล้ว! กลับมาเล่นต่อที่ wave " .. run.wave .. " ได้จากหน้าเล่น 💾"
 end
 
 -- fast-forward: Solo and Friends (team) runs only; anyone in the run can change it

@@ -7,7 +7,7 @@ local Codes = {}
 
 Codes.LIST = {
 	SQUISHYKI5632 = {
-		maxUses = 1, -- gift for one friend
+		maxUses = 5, -- gift for up to 5 friends (once each)
 		label = "ของขวัญจาก Pie",
 		reward = { hpass = true, allMaps = true, coins = 10000, eggs = { egg = "Shiny", n = 10 } },
 	},
