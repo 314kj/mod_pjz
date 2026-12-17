@@ -7,6 +7,7 @@ local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage.Shared
 local Stats = require(Shared.Stats)
+local Num = require(Shared.Num)
 local Rarity = require(Shared.Rarity)
 local Items = require(Shared.Items)
 local Weapons = require(Shared.Weapons)
@@ -302,7 +303,7 @@ local function hurtPlayer(run, ps, dmg, source)
 	end
 	if dmg <= 0 then return end
 	ps.hum:TakeDamage(dmg)
-	damageText(ps.root.Position, tostring(math.floor(dmg)), Color3.fromRGB(255, 80, 80))
+	damageText(ps.root.Position, Num.short(dmg), Color3.fromRGB(255, 80, 80))
 	-- thief hamsters steal a stat for the rest of this run (capped per stat)
 	local steal = source and source.def and source.def.steal
 	if steal then
@@ -382,7 +383,7 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs, element)
 	e.hp -= dmg
 	e.bar.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
 	if crit or dmg > 30 then
-		damageText(e.root.Position + Vector3.new(0, e.radius, 0), tostring(math.floor(dmg)) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 220, 60) or Color3.new(1, 1, 1))
+		damageText(e.root.Position + Vector3.new(0, e.radius, 0), Num.short(dmg) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 220, 60) or Color3.new(1, 1, 1))
 	end
 	if ps then
 		ps.damageDealt += dmg
@@ -1503,6 +1504,7 @@ end
 
 local function runWave(run)
 	run.state = "Wave"
+	for _, ps in pairs(run.players) do recompute(run, ps) end -- fast-forward walk speed applies from the start of the wave
 	local wave = run.wave
 	local dur = Meta.waveDuration(wave)
 	run.timeLeft = dur
@@ -1559,6 +1561,7 @@ end
 
 local function runShop(run)
 	run.state = "Shop"
+	for _, ps in pairs(run.players) do recompute(run, ps) end -- back to normal walk speed in the shop
 	for _, ps in pairs(run.players) do
 		ps.ready = false
 		ps.rerollCost = math.max(1, math.floor(run.wave * 0.6) + 1)

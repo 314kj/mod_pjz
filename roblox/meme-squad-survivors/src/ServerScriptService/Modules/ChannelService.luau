@@ -71,17 +71,25 @@ function ChannelService.list(force)
 	return cache.list
 end
 
+-- reserve code for channel ch (created once, then shared by every server).
+-- ReserveServer yields, so it must run OUTSIDE the UpdateAsync callback (callbacks may not yield).
+local codeCache = {}
 local function codeFor(ch)
+	if codeCache[ch] then return codeCache[ch] end
 	if not codes then return nil end
-	local code
-	local ok = pcall(function()
+	local ok, existing = pcall(function() return codes:GetAsync("ch" .. ch) end)
+	if ok and existing then codeCache[ch] = existing return existing end
+	local okR, fresh = pcall(function() return TeleportService:ReserveServer(game.PlaceId) end)
+	if not okR or not fresh then warn("[Channel] ReserveServer failed:", fresh) return nil end
+	local final = fresh
+	pcall(function()
 		codes:UpdateAsync("ch" .. ch, function(old)
-			if old then code = old return nil end
-			code = TeleportService:ReserveServer(game.PlaceId)
-			return code
+			if old then final = old return nil end -- another server won the race: use its code
+			return fresh
 		end)
 	end)
-	return ok and code or nil
+	codeCache[ch] = final
+	return final
 end
 
 -- move a group (a player and their party) to channel ch

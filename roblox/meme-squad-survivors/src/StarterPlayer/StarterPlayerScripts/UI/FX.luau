@@ -1,4 +1,5 @@
 -- Juicy UI feedback: bursts, flying icons, punchy counters, big banners, screen flashes.
+local Num = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Num"))
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
@@ -99,11 +100,11 @@ function FX.countTo(label, from, to, prefix)
 		while os.clock() - start < dur do
 			if counting[label] ~= id then return end
 			local t = (os.clock() - start) / dur
-			label.Text = prefix .. tostring(math.floor(from + (to - from) * (1 - (1 - t) ^ 3)))
+			label.Text = prefix .. Num.short(math.floor(from + (to - from) * (1 - (1 - t) ^ 3)))
 			RunService.RenderStepped:Wait()
 		end
 		if counting[label] == id then
-			label.Text = prefix .. tostring(to)
+			label.Text = prefix .. Num.short(to)
 			tween(label, 0.4, { TextColor3 = baseColor })
 		end
 	end)

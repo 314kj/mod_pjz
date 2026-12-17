@@ -13,6 +13,7 @@ local Weapons = require(Shared.Weapons)
 local Pets = require(Shared.Pets)
 local Meta = require(Shared.Meta)
 local PetBuilder = require(Shared.PetBuilder)
+local Num = require(Shared.Num)
 local UI = script.Parent:WaitForChild("UI")
 local Kit = require(UI:WaitForChild("Kit"))
 local FX = require(UI:WaitForChild("FX"))
@@ -179,7 +180,10 @@ end
 local function closeBtn() return function() clear(panelHolder) state.screen = nil end end
 
 for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Collection", "📖 คอลเลกชั่น", "gold" }, { "HamsterPass", "🐹 แฮมพาส", "pink" }, { "Nursery", "🏥 อนุบาล", "pink" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Card", "🎴 การ์ดฉัน", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
-	Kit.button(nav, n[2], n[3], UDim2.fromOffset(150, 56), nil, function() openScreen(n[1]) end)
+	Kit.button(nav, n[2], n[3], UDim2.fromOffset(150, 56), nil, function()
+		if n[1] == "Pets" then state.resetPets = true end -- open on the overview (auto-fuse buttons), not the last selected pet
+		openScreen(n[1])
+	end)
 end
 
 -- PLAY (grand lobby): hero banner, channel strip, team card with avatars, modes, difficulty, big start
@@ -384,7 +388,13 @@ screens.Play = function(holder)
 	local map = prof and Meta.MapById[prof.mapSelected]
 	local mp = new("Frame", { Size = UDim2.fromOffset(120, 120), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = map and map.floor or C.panel, Parent = info })
 	Kit.corner(mp, 14)
-	if map then Kit.gradient(mp, map.sky, map.floor, 90) new("UIStroke", { Color = map.accent, Thickness = 3, Parent = mp }) Kit.sparkles(mp, 3, map.accent) end
+	if map then
+		-- bright accent gradient + a big icon, so dark maps (Galaxy, Pumpkin) don't show as a black box
+		Kit.gradient(mp, map.accent:Lerp(Color3.new(1, 1, 1), 0.15), map.floor:Lerp(map.accent, 0.35), 135)
+		new("UIStroke", { Color = map.accent, Thickness = 3, Parent = mp })
+		Kit.sparkles(mp, 3, Color3.new(1, 1, 1))
+		Kit.text(mp, { Size = UDim2.fromOffset(64, 64), Position = UDim2.new(0.5, -32, 0, 8), Text = map.icon or "🗺", Stroke = false })
+	end
 	Kit.text(mp, { Size = UDim2.new(1, -8, 0, 40), Position = UDim2.new(0, 4, 1, -44), Text = map and map.name or "-", TextWrapped = true })
 	Kit.button(info, "🗺 เปลี่ยนแมพ", "cyan", UDim2.fromOffset(170, 40), UDim2.fromOffset(142, 12), function() openScreen("Maps") end)
 	local pack = prof and prof.pendingRareItems or 0
@@ -634,6 +644,12 @@ local petSel = { uid = nil, fuse = {} }
 screens.Pets = function(holder)
 	local prof = state.profile
 	if not prof then return end
+	if state.resetPets then
+		state.resetPets = false
+		petSel.uid = nil
+		petSel.fuseMode = false
+		petSel.fuse = {}
+	end
 	local p = Kit.panel(holder, UDim2.fromOffset(900, 620), UDim2.fromScale(0.55, 0.53), "สัตว์เลี้ยง", { close = closeBtn() })
 	-- eggs
 	local eggs = { { "Basic", "cyan" }, { "Shiny", "pink" }, { "Star", "gold" } }
@@ -811,7 +827,13 @@ screens.Pets = function(holder)
 	row(inPen and "🏠 เอาออกจากคอก" or ("🏠 ปล่อยเข้าคอก (" .. #penInfo.pets .. "/" .. penInfo.slots .. ")"), inPen and "dark" or "gold", function()
 		if req("pen", { action = inPen and "remove" or "add", value = sel.uid }) then Sounds.play("buy") end
 	end)
-	row("โหมดรวมร่าง (3→1)", "pink", function() petSel.fuseMode = true petSel.fuse = { sel.uid } refreshScreen() end)
+	row("✨ รวมร่างอัตโนมัติ", "gold", function()
+		local ok, res = req("pet", { action = "fuseAll" })
+		if ok and res and res.best then
+			Sounds.play("fuse")
+			task.spawn(revealPet, res.best)
+		end
+	end)
 	local nameBox = new("TextBox", { Size = UDim2.new(0.6, -12, 0, 32), Position = UDim2.fromOffset(8, y), PlaceholderText = "ชื่อผู้เล่น", Text = "", Font = Kit.BODY, TextScaled = true, BackgroundColor3 = C.panel, TextColor3 = C.text, Parent = det })
 	Kit.corner(nameBox, 8)
 	Kit.button(det, "ส่งให้ 🎁", "gold", UDim2.new(0.4, -8, 0, 32), UDim2.new(0.6, 0, 0, y), function() req("pet", { action = "gift", value = { uid = sel.uid, to = nameBox.Text } }) end)
@@ -941,7 +963,7 @@ local function hpassRewardView(cell, r)
 		return Pets.nameOf(r.pet.tier, r.pet.form) .. ((r.pet.stars or 0) > 0 and (" " .. string.rep("★", r.pet.stars)) or "")
 	end
 	local icon, label
-	if r.coins then icon, label = "💰", r.coins .. " เหรียญ"
+	if r.coins then icon, label = "💰", Num.short(r.coins) .. " เหรียญ"
 	elseif r.egg then icon, label = "🥚", (Pets.Eggs[r.egg] and Pets.Eggs[r.egg].name or r.egg)
 	elseif r.map then icon, label = "🗺", "แมพ " .. ((Meta.MapById[r.map] and Meta.MapById[r.map].th) or r.map) end
 	Kit.text(cell, { Size = UDim2.new(1, 0, 0, 64), Position = UDim2.fromOffset(0, 12), Text = icon or "?", Stroke = false })
@@ -1046,6 +1068,8 @@ screens.Maps = function(holder)
 		Kit.corner(ring, 99)
 		new("UIStroke", { Color = m.accent, Thickness = 4, Parent = ring })
 		Kit.sparkles(prev, 3, m.accent)
+		Kit.gradient(prev, m.accent:Lerp(Color3.new(1, 1, 1), 0.2), m.floor:Lerp(m.accent, 0.35), 135)
+		Kit.text(prev, { Size = UDim2.fromOffset(46, 46), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Text = m.icon or "🗺", Stroke = false, ZIndex = 3 })
 		Kit.text(card, { Size = UDim2.new(1, -16, 0, 24), Position = UDim2.fromOffset(8, 84), Text = m.name })
 		Kit.text(card, { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 108), Text = m.th, Font = Kit.BODY, TextColor3 = C.text })
 		if owned then
@@ -1338,7 +1362,7 @@ local function renderMe()
 	local me = state.me
 	if not me then return end
 	lvText.Text = "Lv " .. me.level
-	seedText.Text = tostring(me.seeds)
+	seedText.Text = Num.short(me.seeds)
 	xpFill.Size = UDim2.fromScale(math.clamp(me.xp / me.xpNeed, 0, 1), 1)
 	killText.Text = "กำจัด " .. me.kills .. " ตัว · สติ " .. math.floor(me.stats.Sanity or 0)
 	renderTraits(me.traits)
@@ -1510,9 +1534,9 @@ local function renderResults(r)
 	local lines = {
 		{ "รอดถึง Wave", tostring(r.wave), C.gold },
 		{ "กำจัดหนู", tostring(r.kills), C.text },
-		{ "ดาเมจรวม", tostring(r.damage), C.text },
+		{ "ดาเมจรวม", Num.short(r.damage), C.text },
 		{ "XP ไอดี (" .. Meta.Modes[r.mode].name .. ")", "+" .. r.xp, C.cyan },
-		{ "เหรียญ", "+" .. r.coins, C.gold },
+		{ "เหรียญ", "+" .. Num.short(r.coins), C.gold },
 		{ "🐹 Hamster Pass XP", "+" .. (r.passXP or 0) .. ((r.passUps or 0) > 0 and ("  (ขั้น +" .. r.passUps .. ")") or ""), C.pink },
 	}
 	for i, l in ipairs(lines) do
@@ -1798,12 +1822,12 @@ Push.OnClientEvent:Connect(function(topic, data)
 					FX.flyTo(from + UDim2.fromOffset(math.random(-120, 120), math.random(-60, 60)), coinBox, "$", C.gold, function() Sounds.play("coin", 1 + i * 0.04) end)
 				end)
 			end
-			FX.floatText(FX.centreOf(coinBox) + UDim2.fromOffset(0, 40), "+" .. (data.coins - oldCoins), C.gold)
+			FX.floatText(FX.centreOf(coinBox) + UDim2.fromOffset(0, 40), "+" .. Num.short(data.coins - oldCoins), C.gold)
 		elseif oldCoins and data.coins < oldCoins then
 			FX.countTo(coinText, oldCoins, data.coins)
 			FX.punch(coinBox, -0.1)
 		else
-			coinText.Text = tostring(data.coins)
+			coinText.Text = Num.short(data.coins)
 		end
 		local cur = data.profiles[data.active]
 		profText.Text = string.format("%s · Lv.%d%s", cur.name, cur.level, data.vip and " 👑" or "")
@@ -2550,7 +2574,7 @@ task.spawn(function()
 	local ok, _, snap = Request:InvokeServer("getProfile")
 	if ok and snap then
 		state.profile = snap
-		coinText.Text = tostring(snap.coins)
+		coinText.Text = Num.short(snap.coins)
 	end
 	applyMapLighting(nil)
 	Sounds.music("musicLobby")
