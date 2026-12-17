@@ -24,7 +24,7 @@ for d = 1, 10 do
 end
 
 Meta.AFK_WAVE = 30 -- auto-play unlocks from this wave
-Meta.SHOP_TIME = 25
+Meta.SHOP_TIME = 60
 Meta.LOBBY_COUNTDOWN = 8
 
 function Meta.waveDuration(wave)

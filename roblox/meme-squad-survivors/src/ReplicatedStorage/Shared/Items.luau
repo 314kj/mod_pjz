@@ -82,6 +82,7 @@ Items.Prefixes = {
 	{ key = "Chaos", icon = "🎲", tier = 4, stats = { Damage = 18, AttackSpeed = 12, Sanity = -10, Armor = -3 } },
 }
 
+Items.BONUS_SCALE = 0.65
 Items.List = {}
 Items.ById = {}
 Items.ByTier = { {}, {}, {}, {} }
@@ -103,6 +104,10 @@ for fi, fam in ipairs(Items.Families) do
 			for k, v in pairs(fam.stats) do
 				stats[k] = math.floor(v * 1.5 + 0.5)
 			end
+		end
+		-- shop items were too strong: bonuses are scaled down, drawbacks stay as they are
+		for k, v in pairs(stats) do
+			if v > 0 then stats[k] = math.max(1, math.floor(v * Items.BONUS_SCALE + 0.5)) end
 		end
 		local id = pre.key .. fam.key
 		local item = {

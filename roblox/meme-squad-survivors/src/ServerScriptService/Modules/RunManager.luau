@@ -68,12 +68,16 @@ local MAX_ENEMIES = 110
 local nextId = 0
 local usedSlots = {}
 
+-- level-up card values per rarity (toned down ~45% on 2026-12-17: builds were snowballing too fast)
 local LEVEL_UPS = {
-	MaxHP = { 3, 6, 9, 12 }, Regen = { 2, 3, 4, 5 }, LifeSteal = { 1, 2, 3, 4 }, Damage = { 5, 8, 12, 16 },
-	AttackSpeed = { 5, 10, 15, 20 }, Crit = { 3, 5, 7, 9 }, Range = { 2, 4, 6, 8 }, Armor = { 1, 2, 3, 4 },
-	Dodge = { 3, 6, 9, 12 }, Speed = { 3, 6, 9, 12 }, Sanity = { 5, 10, 15, 20 }, Harvest = { 5, 8, 10, 12 },
-	Pickup = { 3, 6, 9, 12 }, PetPower = { 5, 10, 15, 20 },
+	MaxHP = { 2, 4, 6, 8 }, Regen = { 1, 1, 2, 3 }, LifeSteal = { 1, 1, 2, 2 }, Damage = { 3, 5, 7, 9 },
+	AttackSpeed = { 3, 5, 8, 10 }, Crit = { 2, 3, 4, 5 }, Range = { 1, 2, 3, 4 }, Armor = { 1, 1, 2, 2 },
+	Dodge = { 2, 3, 4, 6 }, Speed = { 2, 3, 5, 6 }, Sanity = { 3, 5, 8, 10 }, Harvest = { 3, 5, 6, 8 },
+	Pickup = { 2, 4, 6, 8 }, PetPower = { 3, 5, 8, 10 },
 }
+-- enemy toughness on top of the wave/mode/difficulty scaling
+local ENEMY_HP_MULT = 1.4
+local ENEMY_DMG_MULT = 1.35
 local LEVEL_UP_KEYS = {}
 for k in pairs(LEVEL_UPS) do table.insert(LEVEL_UP_KEYS, k) end
 table.sort(LEVEL_UP_KEYS)
@@ -239,12 +243,12 @@ local function spawnEnemy(run, typeId, opts)
 	end
 	local model, root = HamsterBuilder.build(def, scale, run.enemyFolder, elite)
 	root.CFrame = CFrame.new(pos)
-	local sc = Enemies.scale(run.wave) * run.modeDef.enemyHP * run.playerScale
+	local sc = Enemies.scale(run.wave) * run.modeDef.enemyHP * run.playerScale * ENEMY_HP_MULT
 	local hp = def.hp * sc * (elite and 4 or 1) * (opts.boss and (1 + run.bossCycle * 0.8) or 1)
 	if typeId == "Mini" then hp = def.hp * Enemies.scale(run.wave) end
 	local e = {
 		model = model, root = root, def = def, typeId = typeId, hp = hp, maxHp = hp,
-		speed = def.speed * (1 + math.min(run.wave, 40) * 0.008), dmg = def.dmg * Enemies.scale(run.wave) * run.modeDef.enemyDmg * (elite and 1.5 or 1),
+		speed = def.speed * (1 + math.min(run.wave, 40) * 0.008), dmg = def.dmg * Enemies.scale(run.wave) * run.modeDef.enemyDmg * ENEMY_DMG_MULT * (elite and 1.5 or 1),
 		radius = 2 * scale, lastHit = 0, skillAt = clock() + math.random() * 3, elite = elite, boss = opts.boss ~= nil,
 		skills = opts.boss and def.skills or { def.skill }, xp = def.xp * (elite and 5 or 1), seeds = def.seeds * (elite and 5 or 1),
 		bobSeed = math.random() * 10, slowUntil = 0, burnUntil = 0, burnDps = 0, shieldUntil = 0, dashUntil = 0, dashDir = nil,
