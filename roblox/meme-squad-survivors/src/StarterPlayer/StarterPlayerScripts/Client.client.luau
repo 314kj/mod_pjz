@@ -58,7 +58,7 @@ local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
-local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed -- defined further down
+local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
@@ -1980,6 +1980,10 @@ local function useSkill(i)
 	if not (ok and res) then return end
 	local sk = Weapons.Skills[s.type]
 	local col = sk.element and Weapons.Elements[sk.element].color or Weapons.ClassInfo[sk.class].color
+	-- fast-forward: the server runs this wave faster, so real-time cast/cooldown shrink too
+	local sp = (state.run and state.run.state == "Wave" and state.run.speed) or 1
+	res = { cast = res.cast / sp, cd = res.cd / sp }
+	skillState.castingUntil = os.clock() + res.cast
 	skillState.readyAt[s.type] = os.clock() + res.cast + res.cd
 	skillState.cdTotal = skillState.cdTotal or {}
 	skillState.cdTotal[s.type] = res.cast + res.cd
@@ -2002,6 +2006,41 @@ local function useSkill(i)
 	local b = skillState.buttons[i]
 	if b then FX.punch(b, 0.25) FX.burst(FX.centreOf(b), { col, Color3.new(1, 1, 1) }, 12, 90) end
 end
+
+-- auto skills (R): cast every skill as soon as it is ready; heals only when HP is under 80%
+local autoSkill = false
+local offColor
+local autoBtn = Kit.button(hud, "🤖 สกิลออโต้: ปิด (R)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -366, 1, -196), function() toggleAutoSkill() end)
+function toggleAutoSkill()
+	autoSkill = not autoSkill
+	autoBtn.Label.Text = autoSkill and "🤖 สกิลออโต้: เปิด (R)" or "🤖 สกิลออโต้: ปิด (R)"
+	local g = autoBtn:FindFirstChildOfClass("UIGradient")
+	if g then
+		offColor = offColor or g.Color
+		g.Color = autoSkill and ColorSequence.new(C.green, Color3.fromRGB(30, 160, 120)) or offColor
+	end
+	toast(autoSkill and "เปิดสกิลออโต้: ร่ายเองเมื่อคูลดาวน์หมด" or "ปิดสกิลออโต้", C.cyan)
+end
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local r = state.run
+		if autoSkill and hud.Visible and r and r.state == "Wave" and os.clock() >= (skillState.castingUntil or 0) then
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				for i, sl in ipairs(skillState.slots or {}) do
+					local sk = Weapons.Skills[sl.type]
+					local wantHeal = sk and sk.class == "heal"
+					local hurt = hum.Health < hum.MaxHealth * 0.8
+					if sk and (skillState.readyAt[sl.type] or 0) <= os.clock() and (not wantHeal or hurt) then
+						useSkill(i)
+						break
+					end
+				end
+			end
+		end
+	end
+end)
 
 function renderSkills(slots)
 	slots = slots or {}
@@ -2064,7 +2103,8 @@ UIS.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.Two then useSkill(2)
 	elseif input.KeyCode == Enum.KeyCode.Three then useSkill(3)
 	elseif input.KeyCode == Enum.KeyCode.V then toggleCamera()
-	elseif input.KeyCode == Enum.KeyCode.F then cycleSpeed() end
+	elseif input.KeyCode == Enum.KeyCode.F then cycleSpeed()
+	elseif input.KeyCode == Enum.KeyCode.R then toggleAutoSkill() end
 end)
 
 ---------------------------------------------------------------- fast-forward (Solo / team runs): x1 -> x1.5 -> x2 (F)
