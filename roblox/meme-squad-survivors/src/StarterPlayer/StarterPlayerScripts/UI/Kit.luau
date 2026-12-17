@@ -1,4 +1,5 @@
--- UI kit: "underground punk city" look (dark brick/steel panels, rivets, tape, neon tubes) to match the lobby city.
+-- UI kit: "inventor's workshop x smoky glass" look: dark frosted-glass cards with brass borders, copper title
+-- plates with rivets and a cream paper label, small gear accents and a soft amber glow (matches the dim lobby city).
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,23 +12,23 @@ local Kit = {}
 -- names are kept from the old neon kit so every screen re-themes at once:
 -- pink = berry red, cyan = leaf teal, gold = honey, bg/panel = parchment shades, text = ink
 Kit.C = {
-	bg = Color3.fromRGB(34, 26, 42),
-	panel = Color3.fromRGB(48, 36, 58),
-	panel2 = Color3.fromRGB(66, 48, 80),
-	pink = Color3.fromRGB(255, 76, 176),
-	cyan = Color3.fromRGB(64, 214, 236),
-	gold = Color3.fromRGB(255, 196, 72),
-	text = Color3.fromRGB(250, 240, 228),
-	dim = Color3.fromRGB(186, 166, 196),
-	green = Color3.fromRGB(110, 230, 140),
-	red = Color3.fromRGB(255, 84, 96),
-	wood = Color3.fromRGB(96, 98, 112), -- now: steel frame
+	bg = Color3.fromRGB(26, 24, 30), -- smoky glass
+	panel = Color3.fromRGB(36, 33, 40),
+	panel2 = Color3.fromRGB(54, 48, 56),
+	pink = Color3.fromRGB(232, 128, 84), -- copper
+	cyan = Color3.fromRGB(104, 200, 190), -- teal patina
+	gold = Color3.fromRGB(255, 190, 96), -- amber brass
+	text = Color3.fromRGB(246, 236, 218),
+	dim = Color3.fromRGB(178, 164, 150),
+	green = Color3.fromRGB(130, 210, 120),
+	red = Color3.fromRGB(230, 90, 80),
+	wood = Color3.fromRGB(190, 146, 82), -- brass frame
 	rust = Color3.fromRGB(150, 84, 52),
-	neonPink = Color3.fromRGB(255, 70, 180),
-	neonCyan = Color3.fromRGB(60, 220, 240),
-	woodDark = Color3.fromRGB(20, 14, 26),
-	cream = Color3.fromRGB(255, 246, 232),
-	ink = Color3.fromRGB(30, 20, 36),
+	neonPink = Color3.fromRGB(255, 170, 90), -- warm amber glow
+	neonCyan = Color3.fromRGB(110, 200, 196),
+	woodDark = Color3.fromRGB(24, 18, 14),
+	cream = Color3.fromRGB(250, 240, 222),
+	ink = Color3.fromRGB(40, 28, 20),
 }
 Kit.FONT = Enum.Font.FredokaOne
 Kit.BODY = Enum.Font.GothamMedium
@@ -65,7 +66,7 @@ end
 RunService.RenderStepped:Connect(function(dt)
 	for i = #spinning, 1, -1 do
 		local g = spinning[i]
-		if g.Parent then g.Rotation = (g.Rotation + dt * 18) % 360 else table.remove(spinning, i) end
+		if g.Parent then g.Rotation = (g.Rotation + dt * 6) % 360 else table.remove(spinning, i) end
 	end
 end)
 
@@ -130,58 +131,52 @@ end
 
 function Kit.panel(parent, size, pos, title, opts)
 	opts = opts or {}
-	-- wooden frame behind the parchment
-	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Kit.C.panel, Parent = parent })
-	Kit.corner(f, 16)
-	Kit.gradient(f, Color3.fromRGB(58, 44, 68), Color3.fromRGB(36, 28, 46), 120)
-	-- faint brick courses
-	for row = 1, 9 do
-		new("Frame", { Size = UDim2.new(1, -12, 0, 1), Position = UDim2.new(0, 6, row / 10, 0), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.82, BorderSizePixel = 0, Parent = f })
+	-- dark smoky-glass card
+	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Kit.C.panel, BackgroundTransparency = 0.04, Parent = parent })
+	Kit.corner(f, 14)
+	Kit.gradient(f, Color3.fromRGB(50, 46, 52), Color3.fromRGB(22, 20, 26), 115)
+	-- brass border + a thin copper inner line
+	new("UIStroke", { Color = Kit.C.wood, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
+	local inner = new("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, Parent = f })
+	Kit.corner(inner, 10)
+	new("UIStroke", { Color = Kit.C.pink, Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
+	-- soft glass sheen across the top
+	local sheen = new("Frame", { Size = UDim2.new(1, -8, 0.22, 0), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.94, BorderSizePixel = 0, Parent = f })
+	Kit.corner(sheen, 12)
+	new("UIGradient", { Transparency = NumberSequence.new(0, 1), Rotation = 90, Parent = sheen })
+	-- brass rivets in the corners and small gears on the lower corners
+	for _, c in ipairs({ UDim2.new(0, 12, 0, 12), UDim2.new(1, -12, 0, 12), UDim2.new(0, 12, 1, -12), UDim2.new(1, -12, 1, -12) }) do
+		local rivet = new("Frame", { Size = UDim2.fromOffset(9, 9), Position = c, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = f })
+		Kit.corner(rivet, 99)
+		Kit.gradient(rivet, Color3.fromRGB(250, 214, 140), Color3.fromRGB(150, 100, 44), 45)
+		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1, Transparency = 0.3, Parent = rivet })
 	end
-	new("UIStroke", { Color = Kit.C.wood, Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
-	-- thin neon edge just outside the frame
-	local edge = new("Frame", { Size = UDim2.new(1, 10, 1, 10), Position = UDim2.fromOffset(-5, -5), BackgroundTransparency = 1, ZIndex = 0, Parent = f })
-	Kit.corner(edge, 20)
-	Kit.glowStroke(edge, 1.5, Kit.C.neonPink, Kit.C.neonCyan).Transparency = 0.35
-	local inner = new("Frame", { Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), BackgroundTransparency = 1, Parent = f })
-	Kit.corner(inner, 12)
-	new("UIStroke", { Color = Kit.C.dim, Thickness = 1.5, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
-	-- paper specks + brass nails in the corners
-	for i = 1, 16 do
-		new("Frame", { Size = UDim2.fromOffset(3 + i % 3, 3 + i % 2), Position = UDim2.fromScale(((i * 37) % 100) / 100, ((i * 53) % 100) / 100), BackgroundColor3 = i % 2 == 0 and Kit.C.pink or Kit.C.cyan, BackgroundTransparency = 0.85, BorderSizePixel = 0, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	for _, g in ipairs({ { UDim2.new(0, -6, 1, 6), -15 }, { UDim2.new(1, 6, 1, 6), 15 } }) do
+		local cog = new("TextLabel", { Size = UDim2.fromOffset(34, 34), Position = g[1], AnchorPoint = Vector2.new(0.5, 0.5), Rotation = g[2], BackgroundTransparency = 1, Font = Kit.FONT, TextScaled = true, Text = "⚙", TextColor3 = Kit.C.wood, TextTransparency = 0.15, ZIndex = 4, Parent = f })
+		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1.5, Transparency = 0.3, Parent = cog })
 	end
-	for _, c in ipairs({ UDim2.new(0, 10, 0, 10), UDim2.new(1, -10, 0, 10), UDim2.new(0, 10, 1, -10), UDim2.new(1, -10, 1, -10) }) do
-		local nail = new("Frame", { Size = UDim2.fromOffset(10, 10), Position = c, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(150, 150, 160), ZIndex = 3, Parent = f }) -- steel rivet
-		Kit.corner(nail, 99)
-		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1, Parent = nail })
-	end
-	-- underground-punk touches: masking tape on the corners and a sprayed tag, like a flyer stuck on a city wall
-	for _, t in ipairs({ { UDim2.new(0, 34, 0, 8), -32 }, { UDim2.new(1, -34, 0, 8), 32 } }) do
-		local tape = new("Frame", { Size = UDim2.fromOffset(64, 18), Position = t[1], AnchorPoint = Vector2.new(0.5, 0.5), Rotation = t[2], BackgroundColor3 = Color3.fromRGB(236, 226, 200), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 4, Parent = f })
-		new("UIStroke", { Color = Kit.C.dim, Thickness = 1, Transparency = 0.7, Parent = tape })
-	end
-	local TAGS = { "SQUEAK!", "HAMS RULE", "NO CATS", "★ SPARK ★", "WHEEL 4 LIFE" }
-	local tag = new("TextLabel", { Size = UDim2.fromOffset(150, 34), Position = UDim2.new(1, -24, 1, -22), AnchorPoint = Vector2.new(1, 1), Rotation = -8, BackgroundTransparency = 1, Font = Enum.Font.Bangers, TextScaled = true, Text = TAGS[math.random(1, #TAGS)], TextColor3 = math.random() < 0.5 and Kit.C.neonPink or Kit.C.neonCyan, TextTransparency = 0.55, ZIndex = 1, Parent = f })
-	new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1.5, Transparency = 0.7, Parent = tag })
-	if (opts.sparkles or 0) > 0 then Kit.sparkles(f, math.min(4, opts.sparkles)) end
+	if (opts.sparkles or 0) > 0 then Kit.sparkles(f, math.min(3, opts.sparkles), Kit.C.gold) end
 	if title then
-		-- wooden sign hanging over the top edge
-		local rib = new("Frame", { Size = UDim2.new(0.5, 0, 0, 46), Position = UDim2.new(0.5, 0, 0, -20), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.wood, Parent = f, ZIndex = 3 })
-		Kit.corner(rib, 10)
-		Kit.gradient(rib, Color3.fromRGB(84, 86, 100), Color3.fromRGB(44, 44, 56), 90)
-		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 3, Parent = rib })
-		for k = 1, 2 do
-			new("Frame", { Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, k / 3, 0), BackgroundColor3 = Kit.C.woodDark, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 3, Parent = rib })
-		end
-		-- neon tube under the sign (the city's punk glow)
-		local tube = new("Frame", { Size = UDim2.new(0.8, 0, 0, 4), Position = UDim2.new(0.5, 0, 1, 3), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.neonPink, BorderSizePixel = 0, ZIndex = 4, Parent = rib })
-		Kit.corner(tube, 2)
-		new("UIStroke", { Color = Kit.C.neonPink, Thickness = 2, Transparency = 0.6, Parent = tube })
-		Kit.text(rib, { Size = UDim2.new(1, -24, 1, -10), Position = UDim2.fromOffset(12, 5), Text = title, TextColor3 = Kit.C.cream, ZIndex = 4 })
+		-- riveted copper plate over the top edge with a cream paper label
+		local rib = new("Frame", { Size = UDim2.new(0.5, 0, 0, 48), Position = UDim2.new(0.5, 0, 0, -22), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), Parent = f, ZIndex = 3 })
+		Kit.corner(rib, 8)
+		Kit.gradient(rib, Color3.fromRGB(190, 116, 70), Color3.fromRGB(112, 60, 36), 90)
+		new("UIStroke", { Color = Kit.C.wood, Thickness = 2.5, Parent = rib })
 		for _, x in ipairs({ 0, 1 }) do
-			local leaf = Kit.text(rib, { Size = UDim2.fromOffset(26, 26), Position = UDim2.new(x, x == 0 and -14 or 14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "⚙", TextColor3 = Kit.C.gold, Stroke = false, ZIndex = 5 })
-			leaf.Rotation = x == 0 and -20 or 20
+			for _, y in ipairs({ 0, 1 }) do
+				local r = new("Frame", { Size = UDim2.fromOffset(6, 6), Position = UDim2.new(x, x == 0 and 7 or -7, y, y == 0 and 7 or -7), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(240, 200, 130), ZIndex = 5, Parent = rib })
+				Kit.corner(r, 99)
+			end
 		end
+		local label = new("Frame", { Size = UDim2.new(1, -30, 1, -14), Position = UDim2.fromOffset(15, 7), BackgroundColor3 = Kit.C.cream, ZIndex = 4, Parent = rib })
+		Kit.corner(label, 4)
+		Kit.gradient(label, Color3.fromRGB(252, 244, 226), Color3.fromRGB(230, 214, 186), 90)
+		new("UIStroke", { Color = Color3.fromRGB(120, 80, 50), Thickness = 1, Transparency = 0.4, Parent = label })
+		Kit.text(label, { Size = UDim2.new(1, -14, 1, -6), Position = UDim2.fromOffset(7, 3), Text = title, TextColor3 = Kit.C.ink, Stroke = false, ZIndex = 5 })
+		-- amber bulb glow under the plate
+		local glow = new("Frame", { Size = UDim2.new(0.7, 0, 0, 3), Position = UDim2.new(0.5, 0, 1, 4), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.gold, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 4, Parent = rib })
+		Kit.corner(glow, 2)
+		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
 	end
 	if opts.close then
 		local x = Kit.button(f, "X", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
@@ -192,12 +187,12 @@ function Kit.panel(parent, size, pos, title, opts)
 end
 
 local STYLES = {
-	pink = { Color3.fromRGB(255, 96, 190), Color3.fromRGB(190, 40, 140) }, -- neon pink
-	cyan = { Color3.fromRGB(80, 224, 244), Color3.fromRGB(30, 140, 190) }, -- neon cyan
-	gold = { Color3.fromRGB(255, 206, 90), Color3.fromRGB(214, 130, 30) }, -- sodium lamp
-	green = { Color3.fromRGB(130, 236, 150), Color3.fromRGB(40, 160, 100) }, -- toxic green
-	red = { Color3.fromRGB(255, 96, 100), Color3.fromRGB(176, 36, 56) }, -- warning red
-	dark = { Color3.fromRGB(92, 94, 110), Color3.fromRGB(52, 52, 66) }, -- steel
+	pink = { Color3.fromRGB(214, 128, 80), Color3.fromRGB(130, 66, 40) }, -- copper
+	cyan = { Color3.fromRGB(96, 184, 176), Color3.fromRGB(38, 102, 100) }, -- teal patina
+	gold = { Color3.fromRGB(246, 196, 104), Color3.fromRGB(170, 112, 44) }, -- brass
+	green = { Color3.fromRGB(130, 196, 110), Color3.fromRGB(56, 112, 56) }, -- oxidised green
+	red = { Color3.fromRGB(206, 86, 72), Color3.fromRGB(124, 40, 36) }, -- warning red
+	dark = { Color3.fromRGB(76, 70, 78), Color3.fromRGB(40, 36, 44) }, -- smoky glass
 }
 
 function Kit.button(parent, text, style, size, pos, onClick)
@@ -205,13 +200,13 @@ function Kit.button(parent, text, style, size, pos, onClick)
 	local b = new("TextButton", { Size = size, Position = pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Text = "", Parent = parent })
 	Kit.corner(b, 12)
 	local g = Kit.gradient(b, st[1], st[2], 90)
-	new("UIStroke", { Color = Kit.C.woodDark, Thickness = 2.5, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
-	local shine = new("Frame", { Size = UDim2.new(1, -10, 0.36, 0), Position = UDim2.fromOffset(5, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, BorderSizePixel = 0, Parent = b })
+	new("UIStroke", { Color = Color3.fromRGB(70, 48, 26), Thickness = 2, Transparency = 0.05, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	local shine = new("Frame", { Size = UDim2.new(1, -10, 0.34, 0), Position = UDim2.fromOffset(5, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, BorderSizePixel = 0, Parent = b })
 	Kit.corner(shine, 10)
-	-- stitched edge, like a cloth label
-	local stitch = new("Frame", { Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1, Parent = b })
-	Kit.corner(stitch, 9)
-	new("UIStroke", { Color = Kit.C.cream, Thickness = 1, Transparency = 0.55, Parent = stitch })
+	-- thin brass inner bevel, like a pressed metal plate
+	local bevel = new("Frame", { Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3), BackgroundTransparency = 1, Parent = b })
+	Kit.corner(bevel, 10)
+	new("UIStroke", { Color = Color3.fromRGB(255, 226, 170), Thickness = 1, Transparency = 0.7, Parent = bevel })
 	local l = Kit.text(b, { Size = UDim2.new(1, -12, 1, -10), Position = UDim2.fromOffset(6, 5), Text = text, Name = "Label", TextColor3 = Kit.C.cream })
 	local scale = new("UIScale", { Parent = b })
 	b.MouseEnter:Connect(function()

@@ -196,22 +196,25 @@ screens.Play = function(holder)
 	local hero = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
 	Kit.corner(hero, 22)
 	-- storybook title board: warm wood with a parchment centre
-	Kit.gradient(hero, Color3.fromRGB(84, 86, 100), Color3.fromRGB(40, 40, 52), 90)
-	new("UIStroke", { Color = C.woodDark, Thickness = 5, Parent = hero })
+	Kit.gradient(hero, Color3.fromRGB(176, 106, 64), Color3.fromRGB(96, 52, 32), 90) -- riveted copper board
+	new("UIStroke", { Color = C.wood, Thickness = 4, Parent = hero })
 	local paper = new("Frame", { Size = UDim2.new(1, -240, 1, -22), Position = UDim2.fromOffset(120, 11), BackgroundColor3 = C.panel, ZIndex = 2, Parent = hero })
 	Kit.corner(paper, 14)
-	Kit.gradient(paper, Color3.fromRGB(46, 32, 58), Color3.fromRGB(26, 18, 36), 90)
-	Kit.glowStroke(paper, 2, C.neonPink, C.neonCyan)
-	Kit.sparkles(hero, 6, C.cream)
+	Kit.gradient(paper, Color3.fromRGB(252, 244, 226), Color3.fromRGB(226, 208, 178), 90) -- cream paper label
+	new("UIStroke", { Color = Color3.fromRGB(110, 70, 40), Thickness = 2, Parent = paper })
+	for _, x in ipairs({ 0, 1 }) do for _, y in ipairs({ 0, 1 }) do
+		local r = new("Frame", { Size = UDim2.fromOffset(10, 10), Position = UDim2.new(x, x == 0 and 60 or -60, y, y == 0 and 14 or -14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(240, 200, 130), ZIndex = 3, Parent = hero })
+		Kit.corner(r, 99)
+	end end
 	for i, em in ipairs({ "🐹", "⭐", "🐹" }) do
 		local m = Kit.text(hero, { Size = UDim2.fromOffset(90, 90), Position = UDim2.new(i == 1 and 0 or 1, i == 1 and 20 or -110, 0, 15), Text = em, Stroke = false, ZIndex = 3, Visible = i ~= 2 })
 		FX.bob(m, 6 + i)
 	end
 	local logo = Kit.text(hero, { Size = UDim2.new(1, -260, 0, 64), Position = UDim2.fromOffset(130, 10), Text = "HAMSTER SURVIVAL", ZIndex = 4 })
-	logo.TextColor3 = C.neonPink
+	logo.TextColor3 = C.ink
 	local ls = logo:FindFirstChildOfClass("UIStroke")
-	if ls then ls.Thickness = 3 ls.Color = C.woodDark ls.Transparency = 0 end
-	Kit.text(hero, { Size = UDim2.new(1, -260, 0, 28), Position = UDim2.fromOffset(130, 76), Text = "🌻 การผจญภัยของหนูแฮม  ·  ผู้เล่นใน channel นี้ " .. (state.channels and state.channels.here or 1) .. " คน", TextColor3 = C.dim, Font = Kit.BODY, ZIndex = 4 })
+	if ls then ls.Thickness = 2 ls.Color = Color3.fromRGB(255, 220, 160) ls.Transparency = 0.2 end
+	Kit.text(hero, { Size = UDim2.new(1, -260, 0, 28), Position = UDim2.fromOffset(130, 76), Text = "🌻 การผจญภัยของหนูแฮม  ·  ผู้เล่นใน channel นี้ " .. (state.channels and state.channels.here or 1) .. " คน", TextColor3 = Color3.fromRGB(110, 76, 50), Stroke = false, Font = Kit.BODY, ZIndex = 4 })
 
 	-- channel strip
 	local ch = state.channels
