@@ -86,6 +86,13 @@ local function pushProfile(player)
 	if snap then push(player, "Profile", snap) end
 end
 
+-- hamster city (lobby): golden seeds, parkour chest
+LobbyService.City.DataService = DataService
+LobbyService.City.onReward = function(player, text)
+	push(player, "Toast", { text = text, color = Color3.fromRGB(255, 215, 90) })
+	pushProfile(player)
+end
+
 -- badges
 Badges.DataService = DataService
 Badges.onAwarded = function(player, key, def)

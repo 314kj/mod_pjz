@@ -9,8 +9,10 @@ local Build = require(game:GetService("ReplicatedStorage").Shared.Build)
 local PetBuilder = require(game:GetService("ReplicatedStorage").Shared.PetBuilder)
 local DataService = require(script.Parent.DataService)
 local RunManager = require(script.Parent.RunManager)
+local LobbyCity = require(script.Parent.LobbyCity)
 
 local LobbyService = {}
+LobbyService.City = LobbyCity
 LobbyService.rooms = {} -- [id] = room
 LobbyService.roomOf = {} -- [player] = room
 LobbyService.push = nil
@@ -45,7 +47,9 @@ function LobbyService.buildLobby()
 	disc(0.1, 34, Color3.fromRGB(130, 85, 180))
 	-- wind wall: an invisible collision ring around the stage so nobody falls off,
 	-- shown as a soft shimmering wind curtain with streaks drifting upward
-	local WALL_R, WALL_H, SEGS = 63, 36, 48
+	-- the hamster city around the stage, then the wind wall at the city edge
+	LobbyCity.build(f)
+	local WALL_R, WALL_H, SEGS = LobbyCity.RADIUS, 40, 96
 	local wind = Instance.new("Folder")
 	wind.Name = "WindWall"
 	wind.Parent = f
