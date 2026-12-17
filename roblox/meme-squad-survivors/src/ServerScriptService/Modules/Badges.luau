@@ -5,11 +5,11 @@ local BadgeService = game:GetService("BadgeService")
 local Badges = {}
 
 Badges.LIST = {
-	Welcome = { id = 0, name = "Welcome, Hamster Hunter!", th = "ยินดีต้อนรับนักล่าแฮม" },
-	FirstRun = { id = 0, name = "First Run", th = "จบรอบแรก" },
-	Wave10 = { id = 0, name = "Wave 10 Survivor", th = "รอดถึง wave 10" },
-	Wave20 = { id = 0, name = "Wave 20 Champion", th = "รอดถึง wave 20" },
-	BossSlayer = { id = 0, name = "Boss Slayer", th = "ล้มบอสตัวแรก" },
+	Welcome = { id = 2852795021353495, name = "Welcome, Hamster Hunter!", th = "ยินดีต้อนรับนักล่าแฮม" },
+	FirstRun = { id = 1193251377135820, name = "First Run", th = "จบรอบแรก" },
+	Wave10 = { id = 956433617026459, name = "Wave 10 Survivor", th = "รอดถึง wave 10" },
+	Wave20 = { id = 500199801666417, name = "Wave 20 Champion", th = "รอดถึง wave 20" },
+	BossSlayer = { id = 4208134483087847, name = "Boss Slayer", th = "ล้มบอสตัวแรก" },
 	Diff5 = { id = 0, name = "Hard Mode Hero", th = "ผ่านความโหดระดับ 5" },
 	Diff10 = { id = 0, name = "Hamster Nightmare", th = "ผ่านความโหดระดับ 10" },
 	Collector10 = { id = 0, name = "Pet Collector", th = "สะสมสัตว์เลี้ยง 10 แบบ" },
