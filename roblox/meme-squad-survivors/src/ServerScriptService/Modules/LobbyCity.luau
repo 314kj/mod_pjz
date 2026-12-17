@@ -293,6 +293,15 @@ local function prop(parent, key, pos, height, yaw)
 		if d:IsA("BasePart") then d.Anchored = true d.CanCollide = height > 3 end
 		if d:IsA("Script") or d:IsA("LocalScript") then d:Destroy() end
 	end
+	-- street lamps actually light the street (warm sodium glow)
+	if key == "City_05" or key == "Hero_12" then
+		local top = c:GetBoundingBox()
+		local bulb = Instance.new("Part")
+		bulb.Anchored, bulb.CanCollide, bulb.Transparency, bulb.Size = true, false, 1, Vector3.new(0.5, 0.5, 0.5)
+		bulb.Position = pos + Vector3.new(0, height * 0.92, 0)
+		bulb.Parent = c
+		Build.light(bulb, Color3.fromRGB(255, 180, 100), 34, 1.6)
+	end
 	c.Parent = parent
 	return c
 end
@@ -323,7 +332,7 @@ end
 
 -- one building kit for the whole town: brick tenements with shopfronts, fire escapes, rooftop clutter
 local BRICKS = { Color3.fromRGB(110, 62, 62), Color3.fromRGB(86, 64, 92), Color3.fromRGB(70, 82, 90), Color3.fromRGB(122, 84, 60) }
-local WINDOW_LIT = { Color3.fromRGB(255, 200, 120), Color3.fromRGB(255, 150, 200), Color3.fromRGB(140, 230, 255) }
+local WINDOW_LIT = { Color3.fromRGB(255, 176, 90), Color3.fromRGB(255, 176, 90), Color3.fromRGB(240, 150, 70), Color3.fromRGB(120, 210, 240) }
 local function tenement(parent, cf, floors, w, d, rng, shop)
 	local fh = 9
 	local h = floors * fh
@@ -337,7 +346,7 @@ local function tenement(parent, cf, floors, w, d, rng, shop)
 			local n = math.max(1, math.floor(w / 6))
 			for k = 1, n do
 				local x = -w / 2 + (k - 0.5) * (w / n)
-				local lit = rng:NextNumber() < 0.55
+				local lit = rng:NextNumber() < 0.35
 				P(parent, { Size = Vector3.new(2.6, 3.6, 0.3), CFrame = cf * CFrame.new(x, y + 4.6, -d / 2 - 0.05), Color = lit and WINDOW_LIT[rng:NextInteger(1, #WINDOW_LIT)] or Color3.fromRGB(30, 26, 40), Material = lit and NEON or Enum.Material.Glass, Transparency = lit and 0.25 or 0.1, CanCollide = false })
 				P(parent, { Size = Vector3.new(3.2, 0.35, 0.8), CFrame = cf * CFrame.new(x, y + 2.6, -d / 2 - 0.3), Color = Color3.fromRGB(60, 50, 50), Material = Enum.Material.Concrete, CanCollide = false })
 				if lit and rng:NextNumber() < 0.25 then
@@ -565,6 +574,80 @@ function LobbyCity.ratLair(city, manholePos)
 	prompt(hole, "ลงท่อ (รังหนูชั่วร้าย)", "ฝาท่อเรืองแสง", 0.5).Triggered:Connect(function(player) teleport(player, entry) end)
 	sign(city, manholePos + Vector3.new(0, 7, 0), "⚠ ฝาท่อเรืองแสง… ได้ยินเสียงหนูชั่วร้ายข้างล่าง", TOXIC)
 	return lair
+end
+
+
+---------------------------------------------------------------- spawn apartment: players wake up in a tiny flat
+LobbyCity.SPAWN = CFrame.new(-104, 3.5, -82) -- set by apartment()
+function LobbyCity.apartment(city)
+	local a = Instance.new("Folder")
+	a.Name = "SpawnApartment"
+	a.Parent = city
+	-- room centre; door faces the plaza (towards +X/+Z, i.e. the city centre)
+	local base = CFrame.lookAt(Vector3.new(-110, 0, -88), Vector3.new(0, 0, 0))
+	local W, D, H = 20, 16, 10
+	local brick = Color3.fromRGB(96, 58, 60)
+	local function at(x, y, z) return base * CFrame.new(x, y, z) end
+	-- floor (old wooden planks) + rug
+	P(a, { Size = Vector3.new(W, 1, D), CFrame = at(0, -0.4, 0), Color = Color3.fromRGB(96, 66, 46), Material = Enum.Material.WoodPlanks })
+	P(a, { Size = Vector3.new(8, 0.08, 6), CFrame = at(0, 0.12, 1), Color = Color3.fromRGB(120, 40, 80), Material = Enum.Material.Fabric, CanCollide = false })
+	-- walls: back, sides, and the front wall with a door gap + window
+	P(a, { Size = Vector3.new(W, H, 1), CFrame = at(0, H / 2, D / 2), Color = brick, Material = Enum.Material.Brick })
+	for _, x in ipairs({ -W / 2, W / 2 }) do
+		P(a, { Size = Vector3.new(1, H, D), CFrame = at(x, H / 2, 0), Color = brick, Material = Enum.Material.Brick })
+	end
+	P(a, { Size = Vector3.new(7, H, 1), CFrame = at(-6.5, H / 2, -D / 2), Color = brick, Material = Enum.Material.Brick })
+	P(a, { Size = Vector3.new(7, H, 1), CFrame = at(6.5, H / 2, -D / 2), Color = brick, Material = Enum.Material.Brick })
+	P(a, { Size = Vector3.new(6, 2.4, 1), CFrame = at(0, H - 1.2, -D / 2), Color = brick, Material = Enum.Material.Brick }) -- above the door
+	-- window in the right part of the front wall (glass + light leaking in)
+	P(a, { Size = Vector3.new(4, 3, 1.1), CFrame = at(6.5, 5.5, -D / 2), Color = Color3.fromRGB(150, 200, 230), Material = Enum.Material.Glass, Transparency = 0.55 })
+	-- inside paint (peeling dark teal) on the back wall
+	P(a, { Size = Vector3.new(W - 1.2, H - 0.6, 0.1), CFrame = at(0, H / 2, D / 2 - 0.55), Color = Color3.fromRGB(40, 70, 76), Material = Enum.Material.Plaster, CanCollide = false })
+	-- ceiling with a bare bulb
+	P(a, { Size = Vector3.new(W, 1, D), CFrame = at(0, H + 0.5, 0), Color = Color3.fromRGB(70, 60, 66), Material = Enum.Material.Concrete })
+	local bulb = P(a, { Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), CFrame = at(0, H - 1.4, 1), Color = Color3.fromRGB(255, 190, 110), Material = NEON, CanCollide = false })
+	P(a, { Size = Vector3.new(0.08, 1, 0.08), CFrame = at(0, H - 0.6, 1), Color = Color3.fromRGB(20, 20, 20), CanCollide = false })
+	Build.light(bulb, Color3.fromRGB(255, 180, 100), 22, 1.2)
+	-- bed (frame, mattress, blanket, pillow)
+	P(a, { Size = Vector3.new(5, 1.2, 8), CFrame = at(-6.5, 0.8, 3.5), Color = Color3.fromRGB(60, 40, 30), Material = Enum.Material.Wood })
+	P(a, { Size = Vector3.new(4.6, 0.8, 7.6), CFrame = at(-6.5, 1.8, 3.5), Color = Color3.fromRGB(220, 214, 200), Material = Enum.Material.Fabric })
+	P(a, { Size = Vector3.new(4.8, 0.3, 4.6), CFrame = at(-6.5, 2.3, 2.2), Color = Color3.fromRGB(60, 90, 150), Material = Enum.Material.Fabric, CanCollide = false })
+	P(a, { Size = Vector3.new(3, 0.7, 1.4), CFrame = at(-6.5, 2.4, 6.6), Color = Color3.fromRGB(240, 236, 226), Material = Enum.Material.Fabric, CanCollide = false })
+	-- desk + chair + lamp + old monitor
+	P(a, { Size = Vector3.new(6, 0.4, 3), CFrame = at(5.5, 3, 5.8), Color = Color3.fromRGB(110, 76, 50), Material = Enum.Material.Wood })
+	for _, o in ipairs({ { -2.7, -1.2 }, { 2.7, -1.2 }, { -2.7, 1.2 }, { 2.7, 1.2 } }) do
+		P(a, { Size = Vector3.new(0.3, 3, 0.3), CFrame = at(5.5 + o[1], 1.5, 5.8 + o[2]), Color = Color3.fromRGB(60, 44, 30), CanCollide = false })
+	end
+	P(a, { Size = Vector3.new(2.6, 2, 1.8), CFrame = at(4.6, 4.2, 6.4), Color = Color3.fromRGB(50, 50, 56), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	P(a, { Size = Vector3.new(2.2, 1.5, 0.1), CFrame = at(4.6, 4.25, 5.48), Color = Color3.fromRGB(80, 220, 255), Material = NEON, Transparency = 0.2, CanCollide = false })
+	local lamp = P(a, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.9, 0.9), CFrame = at(7.4, 4.3, 6.4), Color = Color3.fromRGB(255, 120, 200), Material = NEON, CanCollide = false })
+	Build.light(lamp, Color3.fromRGB(255, 120, 200), 10, 0.8)
+	P(a, { Size = Vector3.new(2, 0.3, 2), CFrame = at(5.5, 1.8, 3.6), Color = Color3.fromRGB(80, 56, 40), Material = Enum.Material.Wood })
+	-- shelf with books + seed jars, a plant, posters
+	P(a, { Size = Vector3.new(5, 0.3, 1.2), CFrame = at(-1, 6.2, 7.4), Color = Color3.fromRGB(90, 62, 42), Material = Enum.Material.Wood, CanCollide = false })
+	for k = 0, 5 do
+		P(a, { Size = Vector3.new(0.5, 1.2, 0.9), CFrame = at(-3 + k * 0.6, 6.95, 7.4), Color = Color3.fromHSV(k / 6, 0.5, 0.8), CanCollide = false })
+	end
+	for k = 0, 1 do
+		P(a, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.9, 0.9), CFrame = at(1 + k * 1.1, 6.95, 7.4) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(240, 200, 90), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
+	end
+	P(a, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 1.6, 1.6), CFrame = at(8.4, 0.7, -6.2) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 90, 60), Material = Enum.Material.Slate })
+	P(a, { Shape = Enum.PartType.Ball, Size = Vector3.new(2.4, 2.8, 2.4), CFrame = at(8.4, 2.6, -6.2), Color = Color3.fromRGB(70, 140, 80), Material = Enum.Material.Grass, CanCollide = false })
+	neonSign(a, at(0, 6, D / 2 - 0.8), Vector2.new(6, 2.4), "SPARK SQUAD", PINK, "ห้องของฉัน")
+	graffiti(a, at(-W / 2 + 0.6, 4.5, -2) * CFrame.Angles(0, math.rad(-90), 0), Vector2.new(6, 3), "HOME", { CYAN, Color3.new(0, 0, 0) })
+	-- the flat sits in a small 3-storey brick block (upper floors closed)
+	P(a, { Size = Vector3.new(W + 2, 18, D + 2), CFrame = at(0, H + 1 + 9, 0), Color = brick, Material = Enum.Material.Brick })
+	for f = 0, 1 do
+		for k = -1, 1 do
+			P(a, { Size = Vector3.new(2.6, 3.4, 0.3), CFrame = at(k * 6, H + 5 + f * 9, -D / 2 - 1.05), Color = (f + k) % 2 == 0 and Color3.fromRGB(255, 176, 90) or Color3.fromRGB(30, 26, 40), Material = (f + k) % 2 == 0 and NEON or Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
+		end
+	end
+	neonSign(a, at(0, H + 1.4, -D / 2 - 1.4) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(10, 2), "ROOM 3B", CYAN, "อพาร์ตเมนต์หนูแฮม")
+	-- door frame + a doormat outside
+	P(a, { Size = Vector3.new(6.4, 0.5, 1.4), CFrame = at(0, H - 2.5, -D / 2), Color = Color3.fromRGB(60, 44, 34), Material = Enum.Material.Wood, CanCollide = false })
+	P(a, { Size = Vector3.new(4, 0.1, 2.4), CFrame = at(0, 0.06, -D / 2 - 2), Color = Color3.fromRGB(150, 120, 70), Material = Enum.Material.Fabric, CanCollide = false })
+	LobbyCity.SPAWN = at(0, 3.5, 2) * CFrame.Angles(0, math.rad(180), 0) -- stand on the rug, facing the door
+	return a
 end
 
 ---------------------------------------------------------------- build
@@ -835,6 +918,33 @@ function LobbyCity.build(f)
 		prop(city, "Hero_12", Vector3.new(xx - 18, 0, 10), 10, 180)
 	end
 	for xx = -300, 300, 50 do prop(city, "Hero_12", Vector3.new(xx, 0, 250), 10, 0) end
+	LobbyCity.apartment(city)
+	---------------------------------------------------------------- dense blocks filling the quadrants between the avenues
+	local function blocked(x, z)
+		local r = math.sqrt(x * x + z * z)
+		if r < 112 or r > 392 then return true end
+		if math.abs(x) < 36 or math.abs(z) < 36 then return true end -- avenues
+		if math.abs(x) < 95 and z < -250 then return true end -- factory yard
+		if (Vector3.new(x, 0, z) - Vector3.new(320, 0, 0)).Magnitude < 70 then return true end -- scaffold tower
+		if z > 205 and z < 300 then return true end -- river + riverside row
+		if x < -80 and math.abs(z) < 44 then return true end -- seed street
+		if (Vector3.new(x, 0, z) - Vector3.new(-110, 0, -88)).Magnitude < 34 then return true end -- spawn apartment
+		if (Vector3.new(x, 0, z) - Vector3.new(-60, 0, 60)).Magnitude < 20 then return true end -- manhole
+		return false
+	end
+	local brng = Random.new(99)
+	for gx = -380, 380, 46 do
+		for gz = -380, 380, 46 do
+			local x, z = gx + brng:NextNumber(-4, 4), gz + brng:NextNumber(-4, 4)
+			if not blocked(x, z) then
+				-- two buildings back to back, facing the alleys on either side
+				local yaw = (brng:NextNumber() < 0.5) and 0 or 90
+				local base = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
+				tenement(city, base * CFrame.new(0, 0, -9), brng:NextInteger(2, 7), brng:NextInteger(14, 20), 14, brng, brng:NextNumber() < 0.2 and { ({ "LAUNDRY", "NOODLES", "PAWN", "REPAIR", "24/7" })[brng:NextInteger(1, 5)], ({ PINK, CYAN, GOLD })[brng:NextInteger(1, 3)] } or nil)
+				tenement(city, base * CFrame.new(0, 0, 9) * CFrame.Angles(0, math.rad(180), 0), brng:NextInteger(2, 6), brng:NextInteger(14, 20), 14, brng)
+			end
+		end
+	end
 	LobbyCity.punk(city)
 	LobbyCity.ratLair(city, Vector3.new(-60, 0, 60)) -- manhole in the alley between Seed Street and the river
 	return city

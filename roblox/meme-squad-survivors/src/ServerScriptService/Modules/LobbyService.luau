@@ -81,7 +81,7 @@ function LobbyService.buildLobby()
 	spawn.Name = "LobbySpawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.CFrame = CFrame.new(LOBBY + Vector3.new(0, 0.2, 30))
+	spawn.CFrame = LobbyCity.SPAWN * CFrame.new(0, -3.2, 0) -- inside the spawn apartment
 	spawn.Transparency = 1
 	spawn.CanCollide = false
 	spawn.Duration = 0
@@ -182,23 +182,25 @@ function LobbyService.buildLobby()
 	if not ok then warn("[Lobby] statue failed:", err) end
 	-- lighting for the whole place (client tints per map)
 	local L = game:GetService("Lighting")
-	L.Ambient = Color3.fromRGB(120, 100, 160)
-	L.OutdoorAmbient = Color3.fromRGB(150, 130, 185)
-	L.ClockTime = 17.6
-	L.Brightness = 2
-	L.ExposureCompensation = -0.1
+	L.Ambient = Color3.fromRGB(92, 84, 118)
+	L.OutdoorAmbient = Color3.fromRGB(104, 96, 132)
+	L.ClockTime = 20.5 -- night: the cave is lit by neon and lamps, not the sky
+	L.Brightness = 1.6
+	L.ExposureCompensation = -0.15
 	if not L:FindFirstChild("SparkSky") then
 		local atm = Instance.new("Atmosphere")
 		atm.Name = "SparkSky"
-		atm.Density = 0.12
-		atm.Color = Color3.fromRGB(255, 190, 240)
-		atm.Decay = Color3.fromRGB(150, 110, 255)
+		atm.Density = 0.24
+		atm.Color = Color3.fromRGB(90, 70, 120)
+		atm.Decay = Color3.fromRGB(30, 18, 50)
 		atm.Glare = 0
-		atm.Haze = 0.4
+		atm.Haze = 1.6
 		atm.Parent = L
 	end
 	local oldBloom = L:FindFirstChild("SparkBloom")
-	if oldBloom then oldBloom.Intensity = 0.2 oldBloom.Size = 20 oldBloom.Threshold = 1.4 end
+	local sky = L:FindFirstChild("SparkSky")
+	if sky then sky.Density = 0.24 sky.Color = Color3.fromRGB(90, 70, 120) sky.Decay = Color3.fromRGB(30, 18, 50) sky.Haze = 1.2 end
+	if oldBloom then oldBloom.Intensity = 0.35 oldBloom.Size = 24 oldBloom.Threshold = 1.2 end
 	if not L:FindFirstChild("SparkBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "SparkBloom"
@@ -215,7 +217,7 @@ function LobbyService.toLobby(player)
 	local char = player.Character
 	if char then
 		local hrp = char:WaitForChild("HumanoidRootPart", 5)
-		if hrp then hrp.CFrame = CFrame.new(LOBBY + Vector3.new(math.random(-8, 8), 4, 30 + math.random(-4, 4))) end
+		if hrp then hrp.CFrame = LobbyCity.SPAWN * CFrame.new(math.random(-3, 3), 0, math.random(-2, 2)) end
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hum then hum.WalkSpeed = 24 end
 	end

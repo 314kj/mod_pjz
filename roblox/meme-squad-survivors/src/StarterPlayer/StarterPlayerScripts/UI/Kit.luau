@@ -1,4 +1,4 @@
--- UI kit: "cozy storybook" look (parchment panels, wooden frames, ink text, warm autumn palette).
+-- UI kit: "underground punk city" look (dark brick/steel panels, rivets, tape, neon tubes) to match the lobby city.
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,21 +11,23 @@ local Kit = {}
 -- names are kept from the old neon kit so every screen re-themes at once:
 -- pink = berry red, cyan = leaf teal, gold = honey, bg/panel = parchment shades, text = ink
 Kit.C = {
-	bg = Color3.fromRGB(222, 200, 158),
-	panel = Color3.fromRGB(244, 231, 203),
-	panel2 = Color3.fromRGB(232, 212, 170),
-	pink = Color3.fromRGB(196, 72, 78),
-	cyan = Color3.fromRGB(58, 138, 116),
-	gold = Color3.fromRGB(204, 132, 30),
-	text = Color3.fromRGB(64, 40, 22),
-	dim = Color3.fromRGB(128, 98, 66),
-	green = Color3.fromRGB(86, 150, 64),
-	red = Color3.fromRGB(196, 62, 50),
-	wood = Color3.fromRGB(112, 70, 42),
+	bg = Color3.fromRGB(34, 26, 42),
+	panel = Color3.fromRGB(48, 36, 58),
+	panel2 = Color3.fromRGB(66, 48, 80),
+	pink = Color3.fromRGB(255, 76, 176),
+	cyan = Color3.fromRGB(64, 214, 236),
+	gold = Color3.fromRGB(255, 196, 72),
+	text = Color3.fromRGB(250, 240, 228),
+	dim = Color3.fromRGB(186, 166, 196),
+	green = Color3.fromRGB(110, 230, 140),
+	red = Color3.fromRGB(255, 84, 96),
+	wood = Color3.fromRGB(96, 98, 112), -- now: steel frame
+	rust = Color3.fromRGB(150, 84, 52),
 	neonPink = Color3.fromRGB(255, 70, 180),
 	neonCyan = Color3.fromRGB(60, 220, 240),
-	woodDark = Color3.fromRGB(84, 52, 28),
-	cream = Color3.fromRGB(255, 249, 232),
+	woodDark = Color3.fromRGB(20, 14, 26),
+	cream = Color3.fromRGB(255, 246, 232),
+	ink = Color3.fromRGB(30, 20, 36),
 }
 Kit.FONT = Enum.Font.FredokaOne
 Kit.BODY = Enum.Font.GothamMedium
@@ -131,7 +133,11 @@ function Kit.panel(parent, size, pos, title, opts)
 	-- wooden frame behind the parchment
 	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Kit.C.panel, Parent = parent })
 	Kit.corner(f, 16)
-	Kit.gradient(f, Color3.fromRGB(250, 240, 215), Color3.fromRGB(232, 210, 168), 120)
+	Kit.gradient(f, Color3.fromRGB(58, 44, 68), Color3.fromRGB(36, 28, 46), 120)
+	-- faint brick courses
+	for row = 1, 9 do
+		new("Frame", { Size = UDim2.new(1, -12, 0, 1), Position = UDim2.new(0, 6, row / 10, 0), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.82, BorderSizePixel = 0, Parent = f })
+	end
 	new("UIStroke", { Color = Kit.C.wood, Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
 	-- thin neon edge just outside the frame
 	local edge = new("Frame", { Size = UDim2.new(1, 10, 1, 10), Position = UDim2.fromOffset(-5, -5), BackgroundTransparency = 1, ZIndex = 0, Parent = f })
@@ -142,7 +148,7 @@ function Kit.panel(parent, size, pos, title, opts)
 	new("UIStroke", { Color = Kit.C.dim, Thickness = 1.5, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
 	-- paper specks + brass nails in the corners
 	for i = 1, 16 do
-		new("Frame", { Size = UDim2.fromOffset(3 + i % 3, 3 + i % 2), Position = UDim2.fromScale(((i * 37) % 100) / 100, ((i * 53) % 100) / 100), BackgroundColor3 = Kit.C.wood, BackgroundTransparency = 0.88, BorderSizePixel = 0, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+		new("Frame", { Size = UDim2.fromOffset(3 + i % 3, 3 + i % 2), Position = UDim2.fromScale(((i * 37) % 100) / 100, ((i * 53) % 100) / 100), BackgroundColor3 = i % 2 == 0 and Kit.C.pink or Kit.C.cyan, BackgroundTransparency = 0.85, BorderSizePixel = 0, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	end
 	for _, c in ipairs({ UDim2.new(0, 10, 0, 10), UDim2.new(1, -10, 0, 10), UDim2.new(0, 10, 1, -10), UDim2.new(1, -10, 1, -10) }) do
 		local nail = new("Frame", { Size = UDim2.fromOffset(10, 10), Position = c, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(150, 150, 160), ZIndex = 3, Parent = f }) -- steel rivet
@@ -162,7 +168,7 @@ function Kit.panel(parent, size, pos, title, opts)
 		-- wooden sign hanging over the top edge
 		local rib = new("Frame", { Size = UDim2.new(0.5, 0, 0, 46), Position = UDim2.new(0.5, 0, 0, -20), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.wood, Parent = f, ZIndex = 3 })
 		Kit.corner(rib, 10)
-		Kit.gradient(rib, Color3.fromRGB(170, 112, 62), Color3.fromRGB(116, 72, 38), 90)
+		Kit.gradient(rib, Color3.fromRGB(84, 86, 100), Color3.fromRGB(44, 44, 56), 90)
 		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 3, Parent = rib })
 		for k = 1, 2 do
 			new("Frame", { Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, k / 3, 0), BackgroundColor3 = Kit.C.woodDark, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 3, Parent = rib })
@@ -173,7 +179,7 @@ function Kit.panel(parent, size, pos, title, opts)
 		new("UIStroke", { Color = Kit.C.neonPink, Thickness = 2, Transparency = 0.6, Parent = tube })
 		Kit.text(rib, { Size = UDim2.new(1, -24, 1, -10), Position = UDim2.fromOffset(12, 5), Text = title, TextColor3 = Kit.C.cream, ZIndex = 4 })
 		for _, x in ipairs({ 0, 1 }) do
-			local leaf = Kit.text(rib, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(x, x == 0 and -14 or 14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "🍂", Stroke = false, ZIndex = 5 })
+			local leaf = Kit.text(rib, { Size = UDim2.fromOffset(26, 26), Position = UDim2.new(x, x == 0 and -14 or 14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "⚙", TextColor3 = Kit.C.gold, Stroke = false, ZIndex = 5 })
 			leaf.Rotation = x == 0 and -20 or 20
 		end
 	end
@@ -186,12 +192,12 @@ function Kit.panel(parent, size, pos, title, opts)
 end
 
 local STYLES = {
-	pink = { Color3.fromRGB(222, 104, 100), Color3.fromRGB(168, 56, 62) }, -- berry
-	cyan = { Color3.fromRGB(104, 178, 146), Color3.fromRGB(52, 120, 96) }, -- leaf
-	gold = { Color3.fromRGB(248, 194, 86), Color3.fromRGB(206, 134, 40) }, -- honey
-	green = { Color3.fromRGB(140, 192, 96), Color3.fromRGB(82, 140, 60) }, -- moss
-	red = { Color3.fromRGB(214, 86, 70), Color3.fromRGB(156, 44, 38) }, -- brick
-	dark = { Color3.fromRGB(160, 112, 72), Color3.fromRGB(112, 72, 44) }, -- wood
+	pink = { Color3.fromRGB(255, 96, 190), Color3.fromRGB(190, 40, 140) }, -- neon pink
+	cyan = { Color3.fromRGB(80, 224, 244), Color3.fromRGB(30, 140, 190) }, -- neon cyan
+	gold = { Color3.fromRGB(255, 206, 90), Color3.fromRGB(214, 130, 30) }, -- sodium lamp
+	green = { Color3.fromRGB(130, 236, 150), Color3.fromRGB(40, 160, 100) }, -- toxic green
+	red = { Color3.fromRGB(255, 96, 100), Color3.fromRGB(176, 36, 56) }, -- warning red
+	dark = { Color3.fromRGB(92, 94, 110), Color3.fromRGB(52, 52, 66) }, -- steel
 }
 
 function Kit.button(parent, text, style, size, pos, onClick)

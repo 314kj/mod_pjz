@@ -196,19 +196,19 @@ screens.Play = function(holder)
 	local hero = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
 	Kit.corner(hero, 22)
 	-- storybook title board: warm wood with a parchment centre
-	Kit.gradient(hero, Color3.fromRGB(176, 118, 66), Color3.fromRGB(120, 76, 40), 90)
+	Kit.gradient(hero, Color3.fromRGB(84, 86, 100), Color3.fromRGB(40, 40, 52), 90)
 	new("UIStroke", { Color = C.woodDark, Thickness = 5, Parent = hero })
 	local paper = new("Frame", { Size = UDim2.new(1, -240, 1, -22), Position = UDim2.fromOffset(120, 11), BackgroundColor3 = C.panel, ZIndex = 2, Parent = hero })
 	Kit.corner(paper, 14)
-	Kit.gradient(paper, Color3.fromRGB(252, 242, 218), Color3.fromRGB(234, 212, 170), 90)
-	new("UIStroke", { Color = C.wood, Thickness = 2, Parent = paper })
+	Kit.gradient(paper, Color3.fromRGB(46, 32, 58), Color3.fromRGB(26, 18, 36), 90)
+	Kit.glowStroke(paper, 2, C.neonPink, C.neonCyan)
 	Kit.sparkles(hero, 6, C.cream)
 	for i, em in ipairs({ "🐹", "⭐", "🐹" }) do
 		local m = Kit.text(hero, { Size = UDim2.fromOffset(90, 90), Position = UDim2.new(i == 1 and 0 or 1, i == 1 and 20 or -110, 0, 15), Text = em, Stroke = false, ZIndex = 3, Visible = i ~= 2 })
 		FX.bob(m, 6 + i)
 	end
 	local logo = Kit.text(hero, { Size = UDim2.new(1, -260, 0, 64), Position = UDim2.fromOffset(130, 10), Text = "HAMSTER SURVIVAL", ZIndex = 4 })
-	logo.TextColor3 = Color3.fromRGB(196, 92, 52)
+	logo.TextColor3 = C.neonPink
 	local ls = logo:FindFirstChildOfClass("UIStroke")
 	if ls then ls.Thickness = 3 ls.Color = C.woodDark ls.Transparency = 0 end
 	Kit.text(hero, { Size = UDim2.new(1, -260, 0, 28), Position = UDim2.fromOffset(130, 76), Text = "🌻 การผจญภัยของหนูแฮม  ·  ผู้เล่นใน channel นี้ " .. (state.channels and state.channels.here or 1) .. " คน", TextColor3 = C.dim, Font = Kit.BODY, ZIndex = 4 })
@@ -221,7 +221,7 @@ screens.Play = function(holder)
 	local cur = ch and ch.current or 0
 	local badge = new("Frame", { Size = UDim2.fromOffset(150, 58), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), Parent = strip })
 	Kit.corner(badge, 14)
-	Kit.gradient(badge, Color3.fromRGB(104, 178, 146), Color3.fromRGB(52, 120, 96), 90)
+	Kit.gradient(badge, Color3.fromRGB(80, 224, 244), Color3.fromRGB(30, 140, 190), 90)
 	new("UIStroke", { Color = C.woodDark, Thickness = 2, Parent = badge })
 	Kit.text(badge, { Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 3), Text = cur == 0 and "CH หลัก" or ("CH " .. cur) })
 	Kit.text(badge, { Size = UDim2.new(1, -10, 0, 20), Position = UDim2.fromOffset(5, 34), Text = (ch and ch.here or 1) .. " / 24 คน", TextColor3 = C.cream })
@@ -232,7 +232,7 @@ screens.Play = function(holder)
 		Kit.corner(tile, 12)
 		local fill = c.count / 24
 		local col = full and C.red or (fill > 0.6 and C.gold or C.green)
-		Kit.gradient(tile, i == cur and Color3.fromRGB(248, 194, 86) or C.panel, i == cur and Color3.fromRGB(206, 134, 40) or C.panel2, 90)
+		Kit.gradient(tile, i == cur and Color3.fromRGB(255, 96, 190) or C.panel2, i == cur and Color3.fromRGB(190, 40, 140) or C.panel, 90)
 		if i == cur then Kit.glowStroke(tile, 3, C.gold, Color3.new(1, 1, 1)) else new("UIStroke", { Color = col, Thickness = 1.5, Parent = tile }) end
 		Kit.text(tile, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 4), Text = "CH " .. i })
 		local barBg = new("Frame", { Size = UDim2.new(1, -14, 0, 6), Position = UDim2.new(0, 7, 0, 33), BackgroundColor3 = Color3.fromRGB(40, 25, 70), Parent = tile })
@@ -1123,8 +1123,8 @@ screens.Store = function(holder)
 	-- hero banner
 	local hero = new("Frame", { Size = UDim2.new(1, -24, 0, 120), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = p })
 	Kit.corner(hero, 16)
-	Kit.gradient(hero, Color3.fromRGB(176, 118, 66), Color3.fromRGB(120, 76, 40), 90)
-	new("UIStroke", { Color = C.woodDark, Thickness = 4, Parent = hero })
+	Kit.gradient(hero, Color3.fromRGB(70, 46, 84), Color3.fromRGB(34, 24, 46), 90)
+	Kit.glowStroke(hero, 2, C.neonPink, C.neonCyan)
 	Kit.sparkles(hero, 5, C.cream)
 	Kit.text(hero, { Size = UDim2.fromOffset(560, 56), Position = UDim2.fromOffset(24, 12), Text = "✨ SPARK SHOP ✨", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 	Kit.text(hero, { Size = UDim2.fromOffset(560, 30), Position = UDim2.fromOffset(24, 70), Text = "ของช่วยผจญภัย สำหรับคนที่อยากสนับสนุนเกม 🌻", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 220, 150), ZIndex = 3 })
@@ -1206,7 +1206,7 @@ screens.Store = function(holder)
 		Kit.text(card, { Size = UDim2.new(1, -140, 0, 22), Position = UDim2.fromOffset(20, 60), Text = "สมัครรายเดือน ได้ของทุกวัน ยกเลิกได้ตลอด", TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY, TextColor3 = Color3.fromRGB(255, 245, 255), Stroke = false, ZIndex = 3 })
 		for i, perk in ipairs(sub.perks) do
 			local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-			local pb = new("Frame", { Size = UDim2.fromOffset(255, 44), Position = UDim2.fromOffset(20 + col * 265, 96 + row * 52), BackgroundColor3 = C.cream, BackgroundTransparency = 0.2, ZIndex = 3, Parent = card })
+			local pb = new("Frame", { Size = UDim2.fromOffset(255, 44), Position = UDim2.fromOffset(20 + col * 265, 96 + row * 52), BackgroundColor3 = C.ink, BackgroundTransparency = 0.35, ZIndex = 3, Parent = card })
 			Kit.corner(pb, 12)
 			Kit.text(pb, { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(4, 4), Text = perk.icon, Stroke = false, ZIndex = 4 })
 			Kit.text(pb, { Size = UDim2.new(1, -50, 1, -10), Position = UDim2.fromOffset(44, 5), Text = perk.text, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 4 })
@@ -1564,12 +1564,13 @@ local function applyMapLighting(mapId)
 		Lighting.Ambient = m.sky:Lerp(Color3.new(1, 1, 1), 0.3)
 		Lighting.OutdoorAmbient = m.sky:Lerp(Color3.new(1, 1, 1), 0.4)
 	else
-		cc.TintColor = Color3.fromRGB(255, 245, 255)
-		cc.Saturation = 0.2
-		cc.Brightness = 0
-		cc.Contrast = 0.08
-		Lighting.Ambient = Color3.fromRGB(120, 100, 160)
-		Lighting.OutdoorAmbient = Color3.fromRGB(150, 130, 185)
+		-- lobby city: moody, high-contrast underground night
+		cc.TintColor = Color3.fromRGB(225, 220, 245)
+		cc.Saturation = -0.05
+		cc.Brightness = 0.02
+		cc.Contrast = 0.22
+		Lighting.Ambient = Color3.fromRGB(92, 84, 118)
+		Lighting.OutdoorAmbient = Color3.fromRGB(104, 96, 132)
 	end
 end
 
