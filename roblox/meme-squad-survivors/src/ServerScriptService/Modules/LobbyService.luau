@@ -199,7 +199,7 @@ function LobbyService.refreshPet(player)
 	local d = DataService.get(player)
 	local pet = d and d.petEquipped and d.pets[d.petEquipped]
 	if not pet then return end
-	local spec = Pets.Tiers[pet.tier]
+	local spec = Pets.spec(pet.tier, Pets.formOf(pet))
 	local folder = workspace:FindFirstChild("LobbyPets") or Instance.new("Folder")
 	folder.Name = "LobbyPets"
 	folder.Parent = workspace

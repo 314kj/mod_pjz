@@ -108,7 +108,8 @@ function Extra.spout(m) for i = 0, 2 do Build.piece(m, "ball", Vector3.new(0.3, 
 function Extra.pearl(m) local p = Build.piece(m, "ball", Vector3.new(0.45, 0.45, 0.45), C(0, 0.7, -1.0), Color3.fromRGB(240, 240, 255), { material = NEON }); Build.light(p, Color3.fromRGB(200, 200, 255), 5, 1) end
 function Extra.halo(m) Build.piece(m, "cyl", Vector3.new(1.2, 0.08, 1.2), C(0, 2.9, 0), GOLD, { material = NEON, transparency = 0.2 }) end
 
--- Mesh pets (generated from the Gemini concept art) live in ReplicatedStorage.PetModels as Pet_01..Pet_32.
+-- Mesh pets (generated from the Gemini concept art) live in ReplicatedStorage.PetModels:
+-- Pet_NN = candy ghost, Ham_NN = spirit hamster, Ani_NN = classic animal (see Pets.spec).
 -- When one exists it is used; otherwise the pet is built from parts below.
 local PET_HEIGHT = 2.6
 
@@ -147,7 +148,7 @@ end
 
 function PetBuilder.build(spec, parent, scale)
 	local lib = game:GetService("ReplicatedStorage"):FindFirstChild("PetModels")
-	local src = lib and lib:FindFirstChild(string.format("Pet_%02d", spec.tier))
+	local src = lib and lib:FindFirstChild(spec.model or string.format("Pet_%02d", spec.tier))
 	if src then
 		return buildFromMesh(spec, parent, src)
 	end

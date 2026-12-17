@@ -30,6 +30,29 @@ RunManager.isVIP = function() return false end -- set by Monetization
 RunManager.isSub = function() return false end -- set by Monetization
 RunManager.hasAutoMagnet = function() return false end -- set by Monetization
 
+---------------------------------------------------------------- run time (fast-forward)
+-- Each run has its own clock so Solo / Friends runs can be sped up (x1.5, x2) without touching other runs.
+-- clock() returns the clock of the run currently being processed; every entry point sets CUR first.
+RunManager.SPEEDS = { 1, 1.5, 2 }
+local CUR = os.clock()
+local function clock() return CUR end
+local function speedOf(run)
+	return (run.state == "Wave" and run.speed) or 1 -- shop / level-up time always runs at normal speed
+end
+local function sync(run)
+	if run then CUR = run.clock or os.clock() end
+end
+local function runDelay(run, t, fn, ...)
+	return task.delay((t or 0) / speedOf(run), function(...)
+		sync(run)
+		fn(...)
+	end, ...)
+end
+local function runWait(run, t) -- wait in real time, then continue on this run's clock
+	task.wait(t)
+	sync(run)
+end
+
 local NEON = Enum.Material.Neon
 local HALF = MapBuilder.SIZE / 2
 local ARENA_Z = 3000
@@ -114,6 +137,7 @@ local function recompute(run, ps)
 	local traitBonus, active = Weapons.traitBonuses(ps.weapons)
 	Stats.add(s, traitBonus)
 	if ps.petBuff then s.Damage += ps.petBuff end
+	s.PetPower += ps.collectBonus or 0 -- pet collection: completed tiers
 	ps.stats = s
 	ps.traits = active
 	ps.d = Stats.derive(s)
@@ -130,7 +154,7 @@ local function recompute(run, ps)
 		local ratio = hum.MaxHealth > 0 and hum.Health / hum.MaxHealth or 1
 		hum.MaxHealth = ps.d.maxHP
 		if hum.Health > 0 then hum.Health = math.clamp(ratio * ps.d.maxHP, 1, ps.d.maxHP) end
-		hum.WalkSpeed = ps.d.walkSpeed * (ps.slowUntil and os.clock() < ps.slowUntil and 0.6 or 1)
+		hum.WalkSpeed = ps.d.walkSpeed * speedOf(run) * (ps.slowUntil and clock() < ps.slowUntil and 0.6 or 1)
 	end
 end
 
@@ -160,7 +184,7 @@ local function pushRun(run, extra)
 	for p, ps in pairs(run.players) do
 		table.insert(plist, { name = p.DisplayName, alive = ps.alive, level = ps.level, kills = ps.kills })
 	end
-	local msg = { id = run.id, state = run.state, wave = run.wave, timeLeft = math.ceil(run.timeLeft), mode = run.mode, map = run.map.id, difficulty = run.difficulty, players = plist, origin = run.origin, afkWave = run.afkWave }
+	local msg = { id = run.id, state = run.state, wave = run.wave, timeLeft = math.ceil(run.timeLeft), mode = run.mode, map = run.map.id, difficulty = run.difficulty, players = plist, origin = run.origin, afkWave = run.afkWave, speed = run.speed or 1, canSpeed = run.mode ~= "Public" }
 	if extra then for k, v in pairs(extra) do msg[k] = v end end
 	for p in pairs(run.players) do
 		if RunManager.push then RunManager.push(p, "Run", msg) end
@@ -178,7 +202,7 @@ local function spawnPet(run, ps)
 	local d = DataService.get(ps.player)
 	local pet = d and d.petEquipped and d.pets[d.petEquipped]
 	if not pet then return end
-	local spec = Pets.Tiers[pet.tier]
+	local spec = Pets.spec(pet.tier, Pets.formOf(pet))
 	local model, root = PetBuilder.build(spec, run.folder)
 	ps.pet = { model = model, root = root, spec = spec, power = Pets.power(pet.tier, pet.level, pet.stars), last = {}, angle = 0 }
 	local has = {}
@@ -213,7 +237,7 @@ local function spawnEnemy(run, typeId, opts)
 	local e = {
 		model = model, root = root, def = def, typeId = typeId, hp = hp, maxHp = hp,
 		speed = def.speed * (1 + math.min(run.wave, 40) * 0.008), dmg = def.dmg * Enemies.scale(run.wave) * run.modeDef.enemyDmg * (elite and 1.5 or 1),
-		radius = 2 * scale, lastHit = 0, skillAt = os.clock() + math.random() * 3, elite = elite, boss = opts.boss ~= nil,
+		radius = 2 * scale, lastHit = 0, skillAt = clock() + math.random() * 3, elite = elite, boss = opts.boss ~= nil,
 		skills = opts.boss and def.skills or { def.skill }, xp = def.xp * (elite and 5 or 1), seeds = def.seeds * (elite and 5 or 1),
 		bobSeed = math.random() * 10, slowUntil = 0, burnUntil = 0, burnDps = 0, shieldUntil = 0, dashUntil = 0, dashDir = nil,
 		hypeUntil = 0,
@@ -253,7 +277,7 @@ local killEnemy
 
 local function hurtPlayer(run, ps, dmg, source)
 	if not ps.alive or not ps.hum then return end
-	if ps.invulnUntil and os.clock() < ps.invulnUntil then return end -- dash i-frames
+	if ps.invulnUntil and clock() < ps.invulnUntil then return end -- dash i-frames
 	if math.random() < ps.d.dodge then
 		damageText(ps.root.Position, "MISS", Color3.fromRGB(140, 255, 255))
 		return
@@ -286,7 +310,7 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs, element)
 	if not run.enemies[e.root] then return end
 	element = element or curElement
 	if element and not inReaction then
-		local now = os.clock()
+		local now = clock()
 		local mark = e.mark
 		local react = mark and now < mark.untilT and Weapons.reaction(mark.el, element)
 		if react then
@@ -326,8 +350,8 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs, element)
 		crit = true
 		if ps.fx.lucky_crit and ps.hum then ps.hum.Health = math.min(ps.hum.MaxHealth, ps.hum.Health + 2 * ps.fx.lucky_crit) end
 	end
-	if os.clock() < e.shieldUntil then dmg *= 0.3 end
-	if ps and ps.tempDmgUntil and os.clock() < ps.tempDmgUntil then dmg *= 1 + ps.tempDmg end
+	if clock() < e.shieldUntil then dmg *= 0.3 end
+	if ps and ps.tempDmgUntil and clock() < ps.tempDmgUntil then dmg *= 1 + ps.tempDmg end
 	e.hp -= dmg
 	e.bar.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
 	if crit or dmg > 30 then
@@ -341,11 +365,11 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs, element)
 		if procs then
 			local fx = ps.fx
 			if fx.burn and math.random() < 1 - 0.85 ^ fx.burn then
-				e.burnUntil = os.clock() + 3
+				e.burnUntil = clock() + 3
 				e.burnDps = math.max(e.burnDps, 3 + fx.burn * 2 + run.wave * 0.3)
 			end
 			if fx.freeze and math.random() < 1 - 0.9 ^ fx.freeze then
-				e.slowUntil = os.clock() + 2
+				e.slowUntil = clock() + 2
 			end
 			if fx.chain and math.random() < 1 - 0.88 ^ fx.chain then
 				RunManager.chain(run, ps, e.root.Position, 3, dmg * 0.5, Color3.fromRGB(120, 220, 255), e)
@@ -454,7 +478,7 @@ local function telegraph(run, pos, radius, delay, dmg, color)
 	local fill = fxRing(ground + Vector3.new(0, 0.05, 0), radius, DANGER, delay + 0.1, 0.55)
 	local grow = fxRing(ground + Vector3.new(0, 0.1, 0), 0.5, DANGER, delay + 0.1, 0.15)
 	game:GetService("TweenService"):Create(grow, TweenInfo.new(delay, Enum.EasingStyle.Linear), { Size = Vector3.new(0.25, radius * 2, radius * 2) }):Play()
-	table.insert(run.hazards, { kind = "slam", pos = pos, radius = radius, at = os.clock() + delay, dmg = dmg, part = fill })
+	table.insert(run.hazards, { kind = "slam", pos = pos, radius = radius, at = clock() + delay, dmg = dmg, part = fill })
 end
 
 local function nearestPlayer(run, pos)
@@ -606,7 +630,7 @@ fireWeaponInner = function(run, ps, w)
 		fxBeam(origin, c + Vector3.new(0, 1, 0), def.color, 0.5, 0.1)
 		aoe(run, c, def.radius[tier], dmg, ps, def.color)
 		if def.kind == "mortar" then
-			table.insert(run.hazards, { kind = "fire", pos = c, radius = def.radius[tier] * 0.8, until_ = os.clock() + 2.5, dps = dmg * 0.25, ps = ps, part = fxRing(Vector3.new(c.X, run.origin.Y + 0.25, c.Z), def.radius[tier] * 0.8, Color3.fromRGB(255, 120, 60), 2.5, 0.5) })
+			table.insert(run.hazards, { kind = "fire", pos = c, radius = def.radius[tier] * 0.8, until_ = clock() + 2.5, dps = dmg * 0.25, ps = ps, part = fxRing(Vector3.new(c.X, run.origin.Y + 0.25, c.Z), def.radius[tier] * 0.8, Color3.fromRGB(255, 120, 60), 2.5, 0.5) })
 		end
 	elseif def.kind == "chain" then
 		fxBeam(origin, target.root.Position + Vector3.new(0, 2, 0), def.color, 0.35, 0.12)
@@ -635,7 +659,7 @@ local function skillEffect(run, ps, sk, typeId, tier)
 	local origin = ps.root.Position
 	local el = sk.element
 	local col = el and Weapons.Elements[el].color or Color3.fromRGB(255, 200, 150)
-	local now = os.clock()
+	local now = clock()
 	curElement = el
 	if sk.kind == "radial" then
 		for i = 1, sk.n do
@@ -644,7 +668,7 @@ local function skillEffect(run, ps, sk, typeId, tier)
 		end
 	elseif sk.kind == "whirl" then
 		for h = 1, sk.hits do
-			task.delay((h - 1) * 0.22, function()
+			runDelay(run, (h - 1) * 0.22, function()
 				if not ps.root then return end
 				local c = ps.root.Position
 				fxRing(c - Vector3.new(0, 2.6, 0), sk.r, col, 0.15, 0.3)
@@ -675,7 +699,7 @@ local function skillEffect(run, ps, sk, typeId, tier)
 		for i = 1, sk.n do
 			local target = near[math.min(i, #near)]
 			local c = target and target.e.root.Position or origin + Vector3.new(math.random(-10, 10), 0, math.random(-10, 10))
-			task.delay((i - 1) * 0.2, function()
+			runDelay(run, (i - 1) * 0.2, function()
 				curElement = el
 				fxBeam(origin + Vector3.new(0, 4, 0), c + Vector3.new(0, 1, 0), col, 0.8, 0.12)
 				aoe(run, c, sk.r, dmg, ps, col)
@@ -688,7 +712,7 @@ local function skillEffect(run, ps, sk, typeId, tier)
 		local near = enemiesNear(run, origin, 50)
 		local c = near[1] and near[1].e.root.Position or origin
 		local warn = fxRing(Vector3.new(c.X, run.origin.Y + 0.3, c.Z), sk.r, col, 0.4, 0.5)
-		task.delay(0.35, function()
+		runDelay(run, 0.35, function()
 			curElement = el
 			fxBeam(c + Vector3.new(0, 40, 0), c, col, 3, 0.25)
 			aoe(run, c, sk.r, dmg, ps, col)
@@ -699,7 +723,7 @@ local function skillEffect(run, ps, sk, typeId, tier)
 		RunManager.chain(run, ps, origin, sk.n, dmg, col)
 	elseif sk.kind == "sweep" then
 		for step = 0, 11 do
-			task.delay(step * 0.08, function()
+			runDelay(run, step * 0.08, function()
 				if not ps.root then return end
 				curElement = el
 				local o = ps.root.Position
@@ -738,6 +762,7 @@ end
 
 function RunManager.castSkill(player, slot)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	if not run or run.state ~= "Wave" then return false, "ใช้สกิลได้ตอนสู้เท่านั้น" end
 	local ps = run.players[player]
 	if not (ps and ps.alive) then return false end
@@ -746,11 +771,11 @@ function RunManager.castSkill(player, slot)
 	if not s then return false, "ช่องนี้ยังไม่มีสกิล (ซื้ออาวุธชนิดใหม่เพื่อปลดล็อก)" end
 	local sk = Weapons.Skills[s.type]
 	ps.skillReady = ps.skillReady or {}
-	local now = os.clock()
+	local now = clock()
 	if (ps.skillReady[s.type] or 0) > now + 0.15 then return false end
 	local cd = sk.cd * (1 - 0.08 * (s.tier - 1)) / math.sqrt(ps.d.atkSpeedMult)
 	ps.skillReady[s.type] = now + cd + (sk.cast or 0)
-	task.delay(sk.cast or 0, function()
+	runDelay(run, sk.cast or 0, function()
 		if RunManager.byPlayer[player] == run then
 			local ok, err = pcall(skillEffect, run, ps, sk, s.type, s.tier)
 			if not ok then warn("[Skill]", err) end
@@ -809,6 +834,7 @@ end
 
 function RunManager.shopAction(player, action, arg)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	if not run then return false, "ไม่ได้อยู่ในรอบเล่น" end
 	local ps = run.players[player]
 	if run.state ~= "Shop" then return false, "ร้านเปิดเฉพาะช่วงพัก" end
@@ -892,6 +918,7 @@ end
 
 function RunManager.pickLevelUp(player, index)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	if not run then return false end
 	local ps = run.players[player]
 	local c = ps.levelChoices and ps.levelChoices[tonumber(index) or 0]
@@ -935,7 +962,7 @@ local function afkMove(run, ps)
 	local toCenter = flat(run.origin - pos)
 	if toCenter.Magnitude > HALF * 0.55 then push += toCenter.Unit * (toCenter.Magnitude / HALF) end
 	if push.Magnitude < 0.05 then
-		push = Vector3.new(math.cos(os.clock() * 0.7), 0, math.sin(os.clock() * 0.7)) * 0.4
+		push = Vector3.new(math.cos(clock() * 0.7), 0, math.sin(clock() * 0.7)) * 0.4
 	end
 	ps.hum:Move(push.Unit, false)
 end
@@ -975,6 +1002,7 @@ end
 
 function RunManager.setAFK(player, on)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	if not run then return false, "ไม่ได้อยู่ในรอบเล่น" end
 	if run.wave < run.afkWave and on then return false, "AFK ปลดล็อกที่ wave " .. run.afkWave end
 	local ps = run.players[player]
@@ -1011,7 +1039,7 @@ petSkill = function(run, ps, pet, sk, pw, now)
 	if kind == "shot" then
 		for i = 1, sk.n do
 			local t = near[math.min(i, #near)].e
-			task.delay((i - 1) * 0.12, function()
+			runDelay(run, (i - 1) * 0.12, function()
 				if run.enemies[t.root] then
 					fxBeam(pet.root.Position, t.root.Position + Vector3.new(0, 1.5, 0), col, 0.4, 0.1)
 					RunManager.damageEnemy(run, t, pw, ps, true, false)
@@ -1036,7 +1064,7 @@ petSkill = function(run, ps, pet, sk, pw, now)
 		for i = 1, sk.n do
 			local t = near[run.rng:NextInteger(1, math.min(#near, 6))].e
 			local c = t.root.Position
-			task.delay((i - 1) * 0.18, function()
+			runDelay(run, (i - 1) * 0.18, function()
 				fxBeam(pet.root.Position, c + Vector3.new(0, 1, 0), col, 0.5, 0.1)
 				aoe(run, c, sk.r, pw * 1.3, ps, col)
 			end)
@@ -1371,9 +1399,11 @@ local function updateRun(run, dt, now)
 end
 
 RunService.Heartbeat:Connect(function(dt)
-	local now = os.clock()
 	for _, run in pairs(RunManager.runs) do
-		local ok, err = pcall(updateRun, run, dt, now)
+		local sdt = dt * speedOf(run)
+		run.clock = (run.clock or os.clock()) + sdt
+		sync(run)
+		local ok, err = pcall(updateRun, run, sdt, run.clock)
 		if not ok then warn("[Run] update error:", err) end
 	end
 end)
@@ -1447,16 +1477,16 @@ local function runWave(run)
 	local pool = Enemies.pool(wave)
 	local total = 0
 	for _, e in ipairs(pool) do total += e[2] end
-	local endAt = os.clock() + dur
+	local endAt = clock() + dur
 	local nextSpawn = 0
 	local spawnRate = (1.2 + wave * 0.18) * run.modeDef.spawn * run.playerScale -- enemies per second
-	while os.clock() < endAt do
+	while clock() < endAt do
 		local anyAlive = false
 		for _, ps in pairs(run.players) do if ps.alive then anyAlive = true end end
 		if not anyAlive then return false end
 		if next(run.players) == nil then return false end
-		if os.clock() >= nextSpawn then
-			nextSpawn = os.clock() + 1
+		if clock() >= nextSpawn then
+			nextSpawn = clock() + 1
 			local n = math.floor(spawnRate + run.rng:NextNumber())
 			for _ = 1, n do
 				local r = run.rng:NextNumber() * total
@@ -1469,12 +1499,12 @@ local function runWave(run)
 				end
 			end
 		end
-		run.timeLeft = endAt - os.clock()
+		run.timeLeft = endAt - clock()
 		if math.floor(run.timeLeft * 2) ~= run.lastPushT then
 			run.lastPushT = math.floor(run.timeLeft * 2)
 			pushRun(run)
 		end
-		task.wait(0.1)
+		runWait(run, 0.1)
 	end
 	clearWave(run)
 	return true
@@ -1491,14 +1521,14 @@ local function runShop(run)
 		pushShop(run, ps)
 		if ps.afk then task.spawn(afkShop, run, ps) end
 	end
-	local endAt = os.clock() + Meta.SHOP_TIME
-	while os.clock() < endAt do
+	local endAt = clock() + Meta.SHOP_TIME
+	while clock() < endAt do
 		local allReady = true
 		for _, ps in pairs(run.players) do if not ps.ready then allReady = false end end
 		if allReady or next(run.players) == nil then break end
-		run.timeLeft = endAt - os.clock()
+		run.timeLeft = endAt - clock()
 		pushRun(run)
-		task.wait(0.25)
+		runWait(run, 0.25)
 	end
 	-- unpicked level ups are picked at random
 	for _, ps in pairs(run.players) do
@@ -1542,7 +1572,7 @@ local function endRun(run, reason)
 	for p, r in pairs(results) do
 		if RunManager.push then RunManager.push(p, "Results", r) end
 	end
-	task.wait(1)
+	runWait(run, 1)
 	RunManager.destroy(run)
 end
 
@@ -1559,6 +1589,7 @@ end
 
 function RunManager.leave(player)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	if not run then return end
 	local ps = run.players[player]
 	if ps and ps.pet then ps.pet.model:Destroy() end
@@ -1581,8 +1612,9 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 		id = nextId, slot = slot, mode = mode, modeDef = modeDef, difficulty = difficulty, map = mapDef,
 		origin = Vector3.new((slot - 1) * SLOT_SPACING, 0, ARENA_Z), players = {}, wave = 1, state = "Starting", timeLeft = 0,
 		enemies = {}, enemyCount = 0, projectiles = {}, hazards = {}, orbs = {}, rng = Random.new(), bossCycle = 0,
-		maxEnemies = MAX_ENEMIES, afkWave = Meta.AFK_WAVE,
+		maxEnemies = MAX_ENEMIES, afkWave = Meta.AFK_WAVE, clock = os.clock(), speed = 1,
 	}
+	sync(run)
 	run.folder = Instance.new("Folder")
 	run.folder.Name = "Run_" .. run.id
 	run.folder.Parent = workspace
@@ -1608,6 +1640,7 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 		if RunManager.isVIP(p) then run.afkWave = math.min(run.afkWave, 20) end
 		if RunManager.isSub(p) then run.afkWave = math.min(run.afkWave, 15) end
 		RunManager.applyMagnet(ps)
+		ps.collectBonus = Pets.completedTiers(d.collection or {}) * Pets.COLLECTION_TIER_BONUS
 		spawnPet(run, ps)
 		recompute(run, ps)
 		-- rare item pack bought before the run
@@ -1631,7 +1664,7 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 		for t = 5, 1, -1 do
 			run.timeLeft = t
 			pushRun(run)
-			task.wait(1)
+			runWait(run, 1)
 		end
 		while next(run.players) do
 			local survived = runWave(run)
@@ -1639,11 +1672,11 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 				if next(run.players) == nil then break end
 				-- everyone is down: short window to revive (Robux) before the run ends
 				run.state = "Down"
-				run.reviveWindow = os.clock() + 10
+				run.reviveWindow = clock() + 10
 				for t = 10, 1, -1 do
 					run.timeLeft = t
 					pushRun(run)
-					task.wait(1)
+					runWait(run, 1)
 					if run.revived then break end
 				end
 				if run.revived then
@@ -1665,12 +1698,27 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 	return run
 end
 
+-- fast-forward: Solo and Friends (team) runs only; anyone in the run can change it
+function RunManager.setSpeed(player, value)
+	local run = RunManager.byPlayer[player]
+	if not run then return false end
+	if run.mode == "Public" then return false, "โหมดสาธารณะเร่งเวลาไม่ได้" end
+	value = tonumber(value)
+	if not table.find(RunManager.SPEEDS, value) then return false end
+	run.speed = value
+	for _, ps in pairs(run.players) do recompute(run, ps) end
+	pushRun(run)
+	toast(run, player.DisplayName .. " ตั้งความเร็วเกม x" .. value .. " ⏩", Color3.fromRGB(120, 220, 255))
+	return true
+end
+
 RunManager.DASH_CD = 2.2
 function RunManager.dash(player)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	if not run then return false end
 	local ps = run.players[player]
-	local now = os.clock()
+	local now = clock()
 	if not ps or (ps.lastDash and now - ps.lastDash < RunManager.DASH_CD - 0.2) then return false end
 	ps.lastDash = now
 	ps.invulnUntil = now + 0.35
@@ -1679,6 +1727,7 @@ end
 
 function RunManager.addSeeds(player, n)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	local ps = run and run.players[player]
 	if not ps then return false end
 	ps.seeds += n
@@ -1689,6 +1738,7 @@ end
 
 function RunManager.revive(player)
 	local run = RunManager.byPlayer[player]
+	sync(run)
 	if run and run.state == "Down" then
 		run.revived = true
 		toast(run, player.DisplayName .. " ซื้อฟื้นทั้งทีม! ลุยต่อ!", Color3.fromRGB(120, 255, 160))

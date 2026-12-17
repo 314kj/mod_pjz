@@ -61,6 +61,10 @@ local SPIRITS = {
 	{ "Aurora Scarf", 160, 205, 240 }, { "Phoenix Boo", 250, 140, 60 }, { "Moon Priestess", 250, 225, 140 }, { "Galaxy Cape", 110, 70, 170 },
 	{ "Frost Queen", 140, 220, 240 }, { "Coral Crown", 110, 200, 140 }, { "Thunder King", 70, 80, 170 }, { "Rainbow King", 250, 165, 200 },
 }
+-- keep the original animal look as its own family
+for _, spec in ipairs(P) do
+	spec.animal = { name = spec.name, body = spec.body, belly = spec.belly }
+end
 for i, s in ipairs(SPIRITS) do
 	if P[i] then
 		P[i].name = s[1]
@@ -71,6 +75,64 @@ end
 
 Pets.Tiers = P
 Pets.COUNT = #P
+
+---------------------------------------------------------------- families (forms)
+-- Every tier comes in 3 families with the same power: candy ghost, spirit hamster and the classic animal.
+-- Hatching/fusing rolls a family, so players collect 32 x 3 = 96 pets (see the collection screen).
+Pets.FORMS = { "ghost", "hamster", "animal" }
+Pets.FormInfo = {
+	ghost = { label = "ภูตผี", icon = "👻", prefix = "Pet", color = Color3.fromRGB(190, 150, 255) },
+	hamster = { label = "ภูตแฮมสเตอร์", icon = "🐹", prefix = "Ham", color = Color3.fromRGB(255, 190, 120) },
+	animal = { label = "สัตว์ป่า", icon = "🐾", prefix = "Ani", color = Color3.fromRGB(130, 220, 150) },
+}
+local HAMSTERS = {
+	{ "Sprout Mochi", 150, 225, 190 }, { "Leafy Peach", 250, 170, 140 }, { "Bell Lilac", 200, 170, 235 }, { "Cloud Puff", 120, 185, 245 },
+	{ "Moon Fairy", 250, 230, 120 }, { "Sakura Cape", 250, 160, 200 }, { "Dandelion Hat", 245, 235, 215 }, { "Shell Coral", 240, 120, 110 },
+	{ "Tide Crown", 90, 200, 200 }, { "Ember Tail", 250, 150, 70 }, { "Lantern Wisp", 170, 175, 190 }, { "Snow Beanie Ham", 240, 245, 255 },
+	{ "Mushroom Ham", 160, 170, 100 }, { "Dream Pillow", 190, 160, 230 }, { "Honey Pack", 240, 190, 80 }, { "Owl Mask", 70, 80, 140 },
+	{ "Heart Charm", 220, 70, 100 }, { "Bubble Rider", 120, 220, 240 }, { "Jade Fan", 90, 180, 130 }, { "Sunflower Crown", 240, 170, 60 },
+	{ "Crystal Orbit", 200, 205, 225 }, { "Thunder Hood", 90, 80, 180 }, { "Butterfly Wing", 240, 170, 170 }, { "Twig Antler", 80, 140, 80 },
+	{ "Aurora Ham", 200, 170, 240 }, { "Phoenix Wing", 250, 120, 50 }, { "Moon Sage Ham", 215, 220, 235 }, { "Star Robe", 60, 80, 180 },
+	{ "Spirit Dragon", 90, 170, 110 }, { "Ocean Ham", 120, 220, 210 }, { "Galaxy Ham", 90, 60, 150 }, { "Sun King", 250, 210, 80 },
+}
+local specCache = {}
+-- spec for one tier in one family: same skill/abilities, own name, colours and 3D model
+function Pets.spec(tier, form)
+	form = Pets.FormInfo[form] and form or "ghost"
+	local key = tier .. "_" .. form
+	if specCache[key] then return specCache[key] end
+	local base = P[tier]
+	if not base then return nil end
+	local o = { form = form, model = string.format("%s_%02d", Pets.FormInfo[form].prefix, tier) }
+	if form == "hamster" then
+		local h = HAMSTERS[tier]
+		o.name = h[1]
+		o.body = Color3.fromRGB(h[2], h[3], h[4])
+		o.belly = o.body:Lerp(Color3.new(1, 1, 1), 0.55)
+	elseif form == "animal" then
+		o.name, o.body, o.belly = base.animal.name, base.animal.body, base.animal.belly
+	end
+	local spec = setmetatable(o, { __index = base })
+	specCache[key] = spec
+	return spec
+end
+function Pets.formOf(pet) return (pet and Pets.FormInfo[pet.form or ""] and pet.form) or "ghost" end
+function Pets.nameOf(tier, form) local sp = Pets.spec(tier, form) return sp and sp.name or "?" end
+function Pets.rollForm(rng) return Pets.FORMS[(rng or Random.new()):NextInteger(1, #Pets.FORMS)] end
+-- collection: one entry per tier+family; every complete tier (all 3 families) gives +1% pet power
+Pets.COLLECTION_SIZE = #P * #Pets.FORMS
+Pets.COLLECTION_TIER_BONUS = 1 -- PetPower % per completed tier
+function Pets.collectKey(tier, form) return tier .. "_" .. form end
+function Pets.collectionReward(tier) return 30 + tier * 20 end -- coins for discovering a new entry
+function Pets.completedTiers(collection)
+	local n = 0
+	for t = 1, #P do
+		local all = true
+		for _, f in ipairs(Pets.FORMS) do if not collection[t .. "_" .. f] then all = false end end
+		if all then n += 1 end
+	end
+	return n
+end
 
 -- Every pet has its own signature skill (on top of a small basic attack all pets share).
 -- kind is the behaviour in server RunManager; numbers scale with the pet's power.

@@ -20,9 +20,26 @@ local ok = pcall(function()
 end)
 DataService.online = ok
 
-local function newPet(data, tier)
+DataService.onDiscover = nil -- function(data, tier, form, reward): set by Main to tell the player
+-- mark a tier+family as collected; first time pays a coin reward
+local function collect(data, tier, form)
+	data.collection = data.collection or {}
+	local key = Pets.collectKey(tier, form)
+	if data.collection[key] then return false end
+	data.collection[key] = os.time()
+	local reward = Pets.collectionReward(tier)
+	data.coins = (data.coins or 0) + reward
+	if DataService.onDiscover then task.defer(DataService.onDiscover, data, tier, form, reward) end
+	return true
+end
+DataService.collect = collect
+
+-- form: family ("ghost" / "hamster" / "animal"); rolled at random when not given
+local function newPet(data, tier, form)
 	local uid = HttpService:GenerateGUID(false):sub(1, 8)
-	data.pets[uid] = { tier = tier, level = 1, xp = 0, got = os.time() }
+	form = Pets.FormInfo[form or ""] and form or Pets.rollForm()
+	data.pets[uid] = { tier = tier, level = 1, xp = 0, got = os.time(), form = form }
+	collect(data, tier, form)
 	return uid
 end
 DataService.newPet = newPet
@@ -48,7 +65,8 @@ local function defaultData()
 		receipts = {},
 		magnet = { range = 0, speed = 0 },
 	}
-	d.petEquipped = newPet(d, 1) -- everyone starts with a chick
+	d.collection = { ["1_ghost"] = os.time() }
+	d.petEquipped = newPet(d, 1, "ghost") -- everyone starts with a tier-1 pet
 	return d
 end
 
@@ -59,6 +77,11 @@ local function reconcile(d)
 	end
 	if #d.profiles == 0 then d.profiles = { newProfile("โปรไฟล์ 1") } end
 	d.active = math.clamp(d.active or 1, 1, #d.profiles)
+	d.collection = d.collection or {}
+	for _, pet in pairs(d.pets) do
+		pet.form = Pets.FormInfo[pet.form or ""] and pet.form or "ghost"
+		d.collection[Pets.collectKey(pet.tier, pet.form)] = d.collection[Pets.collectKey(pet.tier, pet.form)] or os.time()
+	end
 	return d
 end
 
@@ -168,8 +191,9 @@ function DataService.claimMail(player)
 	if not d then return {} end
 	for _, mail in ipairs(taken) do
 		if mail.kind == "pet" then
-			local uid = newPet(d, mail.tier)
+			local uid = newPet(d, mail.tier, mail.form or "ghost")
 			d.pets[uid].level = mail.level or 1
+			d.pets[uid].stars = mail.stars
 		elseif mail.kind == "invite" then
 			d.invites = d.invites or { count = 0, claimed = {} }
 			d.invites.count += 1

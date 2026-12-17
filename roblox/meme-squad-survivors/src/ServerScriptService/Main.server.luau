@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = script.Parent:WaitForChild("Modules")
 local Meta = require(ReplicatedStorage.Shared.Meta)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local DataService = require(Modules.DataService)
 local RunManager = require(Modules.RunManager)
 local LobbyService = require(Modules.LobbyService)
@@ -43,7 +44,7 @@ local function profileSnapshot(player)
 	end
 	local pets = {}
 	for uid, pet in pairs(d.pets) do
-		table.insert(pets, { uid = uid, tier = pet.tier, level = pet.level, xp = pet.xp, stars = pet.stars or 0, feedCost = PetService.feedCost(pet) })
+		table.insert(pets, { uid = uid, tier = pet.tier, form = Pets.formOf(pet), level = pet.level, xp = pet.xp, stars = pet.stars or 0, feedCost = PetService.feedCost(pet) })
 	end
 	table.sort(pets, function(a, b)
 		if a.tier ~= b.tier then return a.tier > b.tier end
@@ -51,7 +52,7 @@ local function profileSnapshot(player)
 		return a.level > b.level
 	end)
 	local listings = {}
-	for id, l in pairs(d.listings) do table.insert(listings, { id = id, tier = l.tier, level = l.level, price = l.price }) end
+	for id, l in pairs(d.listings) do table.insert(listings, { id = id, tier = l.tier, form = l.form or "ghost", level = l.level, price = l.price }) end
 	return {
 		coins = d.coins, profiles = profiles, active = d.active, pets = pets, petEquipped = d.petEquipped,
 		maps = d.maps, mapSelected = d.mapSelected, pendingRareItems = d.pendingRareItems, stats = d.stats, listings = listings,
@@ -66,6 +67,7 @@ local function profileSnapshot(player)
 		nursery = PenService.nurseryInfo(player),
 		maxDiff = d.stats.maxDiff or 0,
 		magnet = d.magnet or { range = 0, speed = 0 },
+		collection = d.collection or {},
 		autoMagnet = Monetization.ownsPass(player, "AutoMagnet"),
 	}
 end
@@ -73,6 +75,16 @@ end
 local function pushProfile(player)
 	local snap = profileSnapshot(player)
 	if snap then push(player, "Profile", snap) end
+end
+
+-- new pet-collection entry: tell the player (the coins were already added by DataService)
+DataService.onDiscover = function(data, tier, form, reward)
+	for player, d in pairs(DataService.cache) do
+		if d == data then
+			push(player, "Discover", { tier = tier, form = form, reward = reward })
+			return
+		end
+	end
 end
 
 PetService.onChanged = function(player, text)
@@ -228,6 +240,10 @@ handlers.afk = function(player, on)
 	return RunManager.setAFK(player, on)
 end
 
+handlers.speed = function(player, value)
+	return RunManager.setSpeed(player, value)
+end
+
 handlers.leaveRun = function(player)
 	if not RunManager.byPlayer[player] then return false end
 	RunManager.leave(player)
@@ -344,7 +360,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" and kind ~= "skill" and kind ~= "inviteInfo" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" and kind ~= "skill" and kind ~= "inviteInfo" and kind ~= "speed" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end

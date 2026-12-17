@@ -79,7 +79,7 @@ local function spawnPenPet(owner, uid)
 	local d = DataService.get(owner)
 	local pet = d and d.pets[uid]
 	if not pet then return end
-	local spec = Pets.Tiers[pet.tier]
+	local spec = Pets.spec(pet.tier, Pets.formOf(pet))
 	local model, root = PetBuilder.build(spec, folder)
 	local a = math.random() * math.pi * 2
 	local start = PenService.CENTER + Vector3.new(math.cos(a) * 6, 0.3, math.sin(a) * 6)
@@ -285,11 +285,13 @@ function PenService.nurseryAction(player, action, arg)
 		local tier, stars, level = rollBaby(pa, pb)
 		-- parents come back home
 		d.pets[n.a], d.pets[n.b] = pa, pb
-		local uid = DataService.newPet(d, tier)
+		-- baby takes a parent's family (small chance of a surprise family)
+		local form = math.random() < 0.2 and Pets.rollForm() or Pets.formOf(math.random() < 0.5 and pa or pb)
+		local uid = DataService.newPet(d, tier, form)
 		d.pets[uid].stars = stars
 		d.pets[uid].level = level
 		d.nursery = {}
-		return true, "ลูกเกิดแล้ว! " .. Pets.Tiers[tier].name .. (stars > 0 and (" " .. string.rep("★", stars)) or ""), { tier = tier, stars = stars, level = level, uid = uid }
+		return true, "ลูกเกิดแล้ว! " .. Pets.nameOf(tier, form) .. (stars > 0 and (" " .. string.rep("★", stars)) or ""), { tier = tier, stars = stars, level = level, uid = uid, form = form }
 	elseif action == "starUp" then
 		local pet = d.pets[arg or ""]
 		if not pet then return false end
@@ -300,14 +302,14 @@ function PenService.nurseryAction(player, action, arg)
 		for uid, o in pairs(d.pets) do
 			if uid ~= arg and o.tier == pet.tier and (o.stars or 0) == stars and o.level >= Pets.MAX_LEVEL and uid ~= d.petEquipped then partner = uid break end
 		end
-		if not partner then return false, "ต้องมี " .. Pets.Tiers[pet.tier].name .. " " .. stars .. "★ เลเวลเต็มอีก 1 ตัว" end
+		if not partner then return false, "ต้องมีขั้น " .. pet.tier .. " (" .. Pets.nameOf(pet.tier, Pets.formOf(pet)) .. " หรือสายอื่นก็ได้) " .. stars .. "★ เลเวลเต็มอีก 1 ตัว" end
 		d.pets[partner] = nil
 		if d.pen then local i = table.find(d.pen.pets, partner) if i then table.remove(d.pen.pets, i) end end
 		pet.stars = stars + 1
 		pet.level = 1
 		pet.xp = 0
 		PenService.refreshWorld(player)
-		return true, Pets.Tiers[pet.tier].name .. " ขึ้นเป็น " .. string.rep("★", pet.stars) .. "!", { tier = pet.tier, stars = pet.stars }
+		return true, Pets.nameOf(pet.tier, Pets.formOf(pet)) .. " ขึ้นเป็น " .. string.rep("★", pet.stars) .. "!", { tier = pet.tier, stars = pet.stars, form = Pets.formOf(pet) }
 	end
 	return false
 end

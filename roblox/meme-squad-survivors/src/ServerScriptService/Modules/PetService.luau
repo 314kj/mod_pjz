@@ -40,7 +40,8 @@ function PetService.hatch(player, eggId)
 	if count >= 150 then return false, "สัตว์เลี้ยงเต็ม (150)" end
 	local tier = Pets.rollEgg(eggId)
 	local uid = DataService.newPet(d, tier)
-	return true, "ได้ " .. Pets.Tiers[tier].name .. "!", { uid = uid, tier = tier }
+	local form = d.pets[uid].form
+	return true, "ได้ " .. Pets.nameOf(tier, form) .. "!", { uid = uid, tier = tier, form = form }
 end
 
 function PetService.action(player, action, arg)
@@ -86,7 +87,7 @@ function PetService.action(player, action, arg)
 		local uid = DataService.newPet(d, tier + 1)
 		d.pets[uid].level = math.max(1, math.floor(bestLevel / 2))
 		if not d.petEquipped then d.petEquipped = uid end
-		return true, "รวมร่างได้ " .. Pets.Tiers[tier + 1].name .. "!", { uid = uid }
+		return true, "รวมร่างได้ " .. Pets.nameOf(tier + 1, d.pets[uid].form) .. "!", { uid = uid, tier = tier + 1, form = d.pets[uid].form }
 	elseif action == "fuseAll" then
 		-- fuse every full set of 3 same-tier pets, lowest tiers first, repeating as new pets appear.
 		-- The equipped pet is never used as fuel.
@@ -111,7 +112,7 @@ function PetService.action(player, action, arg)
 			end
 		end
 		if fused == 0 then return false, "ยังไม่มีชุด 3 ตัวขั้นเดียวกัน" end
-		return true, "รวมร่างไป " .. fused .. " ครั้ง! ได้สูงสุด " .. Pets.Tiers[best].name, { best = best, fused = fused }
+		return true, "รวมร่างไป " .. fused .. " ครั้ง! ได้สูงสุดขั้น " .. best, { best = best, fused = fused }
 	elseif action == "hatch" then
 		if arg == "Star" then return false, "ไข่ดาวซื้อผ่านร้านเติมเงิน" end
 		return PetService.hatch(player, arg)
@@ -131,16 +132,17 @@ function PetService.action(player, action, arg)
 			local td = DataService.get(target)
 			d.pets[arg.uid] = nil
 			if d.petEquipped == arg.uid then d.petEquipped = nil end
-			local nu = DataService.newPet(td, pet.tier)
+			local nu = DataService.newPet(td, pet.tier, Pets.formOf(pet))
 			td.pets[nu].level = pet.level
-			if PetService.onChanged then PetService.onChanged(target, player.DisplayName .. " ส่ง " .. Pets.Tiers[pet.tier].name .. " ให้คุณ! 🎁") end
+			td.pets[nu].stars = pet.stars
+			if PetService.onChanged then PetService.onChanged(target, player.DisplayName .. " ส่ง " .. Pets.nameOf(pet.tier, Pets.formOf(pet)) .. " ให้คุณ! 🎁") end
 			return true, "ส่งให้ " .. target.DisplayName .. " แล้ว"
 		end
 		local ok, userId = pcall(function() return Players:GetUserIdFromNameAsync(targetName) end)
 		if not ok or not userId then return false, "ไม่พบผู้เล่นชื่อนี้" end
 		d.pets[arg.uid] = nil
 		if d.petEquipped == arg.uid then d.petEquipped = nil end
-		local sent, err = DataService.sendMail(userId, { kind = "pet", tier = pet.tier, level = pet.level, from = player.DisplayName })
+		local sent, err = DataService.sendMail(userId, { kind = "pet", tier = pet.tier, level = pet.level, form = Pets.formOf(pet), stars = pet.stars, from = player.DisplayName })
 		if not sent then
 			d.pets[arg.uid] = pet -- give it back
 			return false, tostring(err)
@@ -156,12 +158,12 @@ function PetService.action(player, action, arg)
 		for _ in pairs(d.listings) do n += 1 end
 		if n >= MAX_LISTINGS then return false, "ลงขายได้สูงสุด " .. MAX_LISTINGS .. " ตัว" end
 		local id = HttpService:GenerateGUID(false):sub(1, 12)
-		local listing = { seller = player.UserId, sellerName = player.DisplayName, tier = pet.tier, level = pet.level, price = price, t = os.time() }
+		local listing = { seller = player.UserId, sellerName = player.DisplayName, tier = pet.tier, level = pet.level, form = Pets.formOf(pet), price = price, t = os.time() }
 		local ok, err = pcall(function() market:SetAsync(id, listing, LISTING_TTL, price) end)
 		if not ok then return false, "ลงขายไม่สำเร็จ: " .. tostring(err) end
 		d.pets[arg.uid] = nil
 		if d.petEquipped == arg.uid then d.petEquipped = nil end
-		d.listings[id] = { tier = pet.tier, level = pet.level, price = price, t = os.time() }
+		d.listings[id] = { tier = pet.tier, level = pet.level, form = Pets.formOf(pet), price = price, t = os.time() }
 		return true, "ลงขายแล้ว"
 	elseif action == "marketCancel" then
 		local mine = d.listings[arg]
@@ -180,7 +182,7 @@ function PetService.action(player, action, arg)
 		if ok and got then
 			pcall(function() market:RemoveAsync(arg) end)
 			d.listings[arg] = nil
-			local uid = DataService.newPet(d, got.tier)
+			local uid = DataService.newPet(d, got.tier, got.form or "ghost")
 			d.pets[uid].level = got.level
 			return true, "ยกเลิกการขายแล้ว"
 		end
@@ -193,7 +195,7 @@ function PetService.action(player, action, arg)
 			for _, entry in ipairs(res) do
 				local v = entry.value
 				if not v.sold then
-					table.insert(items, { id = entry.key, tier = v.tier, level = v.level, price = v.price, seller = v.sellerName, mine = v.seller == player.UserId })
+					table.insert(items, { id = entry.key, tier = v.tier, level = v.level, form = v.form or "ghost", price = v.price, seller = v.sellerName, mine = v.seller == player.UserId })
 				end
 			end
 		end
@@ -214,7 +216,7 @@ function PetService.action(player, action, arg)
 		if not (ok and listing) then return false, "ซื้อไม่ได้ (ขายไปแล้ว หรือเหรียญไม่พอ)" end
 		d.coins -= listing.price
 		pcall(function() market:RemoveAsync(arg) end)
-		local uid = DataService.newPet(d, listing.tier)
+		local uid = DataService.newPet(d, listing.tier, listing.form or "ghost")
 		d.pets[uid].level = listing.level
 		-- pay the seller (5% market fee)
 		local payout = math.floor(listing.price * 0.95)
@@ -223,11 +225,11 @@ function PetService.action(player, action, arg)
 			local sd = DataService.get(seller)
 			sd.coins += payout
 			sd.listings[arg] = nil
-			if PetService.onChanged then PetService.onChanged(seller, "ขาย " .. Pets.Tiers[listing.tier].name .. " ได้ " .. payout .. " เหรียญ!") end
+			if PetService.onChanged then PetService.onChanged(seller, "ขาย " .. Pets.nameOf(listing.tier, listing.form) .. " ได้ " .. payout .. " เหรียญ!") end
 		else
 			DataService.sendMail(listing.seller, { kind = "coins", amount = payout, listing = arg })
 		end
-		return true, "ซื้อ " .. Pets.Tiers[listing.tier].name .. " แล้ว!"
+		return true, "ซื้อ " .. Pets.nameOf(listing.tier, listing.form) .. " แล้ว!"
 	end
 	return false
 end

@@ -58,7 +58,7 @@ local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
-local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar -- defined further down
+local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
@@ -157,7 +157,7 @@ local function refreshScreen()
 end
 local function closeBtn() return function() clear(panelHolder) state.screen = nil end end
 
-for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Nursery", "🏥 อนุบาล", "pink" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Card", "🎴 การ์ดฉัน", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
+for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Collection", "📖 คอลเลกชั่น", "gold" }, { "Nursery", "🏥 อนุบาล", "pink" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Card", "🎴 การ์ดฉัน", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
 	Kit.button(nav, n[2], n[3], UDim2.fromOffset(150, 56), nil, function() openScreen(n[1]) end)
 end
 
@@ -439,7 +439,7 @@ screens.Nursery = function(holder)
 			if done then
 				actionBtn = Kit.button(left, "🐣 ฟักไข่!", "gold", UDim2.fromOffset(240, 50), UDim2.new(0.5, -120, 1, -62), function()
 					local ok, res = req("nursery", { action = "hatch" })
-					if ok and res then task.spawn(revealPet, res.tier, res.stars) end
+					if ok and res then task.spawn(revealPet, res.tier, res.stars, res.form) end
 				end)
 				FX.bob(actionBtn)
 				FX.shine(actionBtn, 1.5)
@@ -468,8 +468,8 @@ screens.Nursery = function(holder)
 			if nurSel.pick == key then Kit.glowStroke(slot, 3, C.gold, Color3.new(1, 1, 1)) else new("UIStroke", { Color = C.pink, Thickness = 2, Parent = slot }) end
 			local pet = byUid[nurSel[key] or ""]
 			if pet then
-				Kit.viewport(slot, PetBuilder.build(Pets.Tiers[pet.tier], nil), UDim2.new(1, 0, 0, 130), UDim2.fromOffset(0, 6), true)
-				Kit.text(slot, { Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 138), Text = Pets.Tiers[pet.tier].name })
+				Kit.viewport(slot, PetBuilder.build(Pets.spec(pet.tier, pet.form), nil), UDim2.new(1, 0, 0, 130), UDim2.fromOffset(0, 6), true)
+				Kit.text(slot, { Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 138), Text = Pets.nameOf(pet.tier, pet.form) })
 				Kit.text(slot, { Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 164), Text = "ขั้น " .. pet.tier .. " · Lv." .. pet.level .. " " .. starText(pet.stars), TextColor3 = C.gold, Font = Kit.BODY })
 			else
 				Kit.text(slot, { Size = UDim2.new(1, -20, 1, -20), Position = UDim2.fromOffset(10, 10), Text = (i == 1 and "พ่อ" or "แม่") .. "\n+ เลือกจากรายการขวา", TextWrapped = true, TextColor3 = C.dim })
@@ -501,8 +501,8 @@ screens.Nursery = function(holder)
 	Kit.text(starBox, { Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 8), Text = "⭐ อัปดาว: สัตว์ขั้นเดียวกัน ดาวเท่ากัน เลเวล 50 ทั้งคู่ → ดาว +1 (พลัง +50%/ดาว)" })
 	local sp = byUid[nurSel.star or ""]
 	if sp then
-		Kit.viewport(starBox, PetBuilder.build(Pets.Tiers[sp.tier], nil), UDim2.fromOffset(140, 140), UDim2.fromOffset(14, 44), true)
-		Kit.text(starBox, { Size = UDim2.fromOffset(380, 28), Position = UDim2.fromOffset(160, 50), Text = Pets.Tiers[sp.tier].name .. "  " .. (starText(sp.stars) ~= "" and starText(sp.stars) or "0★") .. " → " .. starText((sp.stars or 0) + 1), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
+		Kit.viewport(starBox, PetBuilder.build(Pets.spec(sp.tier, sp.form), nil), UDim2.fromOffset(140, 140), UDim2.fromOffset(14, 44), true)
+		Kit.text(starBox, { Size = UDim2.fromOffset(380, 28), Position = UDim2.fromOffset(160, 50), Text = Pets.nameOf(sp.tier, sp.form) .. "  " .. (starText(sp.stars) ~= "" and starText(sp.stars) or "0★") .. " → " .. starText((sp.stars or 0) + 1), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
 		local partners = 0
 		for _, o in ipairs(prof.pets) do
 			if o.uid ~= sp.uid and o.tier == sp.tier and (o.stars or 0) == (sp.stars or 0) and o.level >= Pets.MAX_LEVEL then partners += 1 end
@@ -511,7 +511,7 @@ screens.Nursery = function(holder)
 		local can = sp.level >= Pets.MAX_LEVEL and partners > 0
 		local b = Kit.button(starBox, can and "⭐ อัปดาวเลย!" or "ยังไม่ครบเงื่อนไข", can and "gold" or "dark", UDim2.fromOffset(240, 46), UDim2.fromOffset(160, 140), function()
 			local ok, res = req("nursery", { action = "starUp", value = sp.uid })
-			if ok and res then task.spawn(revealStar, res.tier, res.stars) end
+			if ok and res then task.spawn(revealStar, res.tier, res.stars, res.form) end
 		end)
 		if can then FX.bob(b) FX.shine(b, 1.5) end
 	else
@@ -525,7 +525,7 @@ screens.Nursery = function(holder)
 	new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), Parent = list })
 	for i, pet in ipairs(prof.pets) do
 		if i > 80 then break end
-		local spec = Pets.Tiers[pet.tier]
+		local spec = Pets.spec(pet.tier, pet.form)
 		local chosen = pet.uid == nurSel.a or pet.uid == nurSel.b
 		local row = new("Frame", { Size = UDim2.new(1, -14, 0, 56), BackgroundColor3 = chosen and C.panel2 or C.panel, Parent = list })
 		Kit.corner(row, 12)
@@ -611,7 +611,7 @@ screens.Pets = function(holder)
 	for i, e in ipairs(eggs) do
 		local egg = Pets.Eggs[e[1]]
 		local odds = {}
-		for _, o in ipairs(egg.odds) do table.insert(odds, Pets.Tiers[o[1]].name .. " " .. o[2] .. "%") end
+		for _, o in ipairs(egg.odds) do table.insert(odds, "ขั้น " .. o[1] .. " " .. o[2] .. "%") end
 		local box = new("Frame", { Size = UDim2.fromOffset(270, 110), Position = UDim2.fromOffset(20 + (i - 1) * 290, 40), BackgroundColor3 = C.bg, BackgroundTransparency = 0.25, Parent = p })
 		Kit.corner(box, 12)
 		Kit.text(box, { Size = UDim2.new(1, -16, 0, 24), Position = UDim2.fromOffset(8, 4), Text = "🥚 " .. egg.name })
@@ -620,7 +620,7 @@ screens.Pets = function(holder)
 		local b = Kit.button(box, label, e[2], UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -40), function()
 			if egg.currency == "Coins" then
 				local ok, res = req("pet", { action = "hatch", value = e[1] })
-				if ok and res then task.spawn(revealPet, res.tier) end
+				if ok and res then task.spawn(revealPet, res.tier, nil, res.form) end
 			else
 				req("buy", "StarEgg")
 			end
@@ -640,7 +640,7 @@ screens.Pets = function(holder)
 	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), Parent = grid })
 	for i, pet in ipairs(prof.pets) do
 		if i > 60 then break end
-		local spec = Pets.Tiers[pet.tier]
+		local spec = Pets.spec(pet.tier, pet.form)
 		local selected = petSel.uid == pet.uid or table.find(petSel.fuse, pet.uid)
 		local cell = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = selected and C.panel2 or C.panel, Parent = grid })
 		Kit.corner(cell, 12)
@@ -648,7 +648,7 @@ screens.Pets = function(holder)
 		new("UIStroke", { Color = prof.petEquipped == pet.uid and C.gold or tierColor, Thickness = prof.petEquipped == pet.uid and 3 or 1.5, Parent = cell })
 		local model = PetBuilder.build(spec, nil)
 		Kit.viewport(cell, model, UDim2.new(1, 0, 0, 100), UDim2.new(), false)
-		Kit.text(cell, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 100), Text = spec.name })
+		Kit.text(cell, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 100), Text = Pets.FormInfo[spec.form].icon .. " " .. spec.name })
 		if prof.pen and table.find(prof.pen.pets, pet.uid) then
 			Kit.text(cell, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -30, 0, 2), Text = "🏠", Stroke = false, ZIndex = 3 })
 		end
@@ -695,9 +695,10 @@ screens.Pets = function(holder)
 		Kit.text(det, { Size = UDim2.new(1, -16, 0, 60), Position = UDim2.fromOffset(8, 182), Text = "รวมทุกชุดที่มีครบ 3 ตัวขั้นเดียวกัน ไล่จนรวมต่อไม่ได้ (ตัวที่ใส่อยู่จะไม่ถูกรวม)", TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 		return
 	end
-	local spec = Pets.Tiers[sel.tier]
+	local spec = Pets.spec(sel.tier, sel.form)
 	Kit.viewport(det, PetBuilder.build(spec, nil), UDim2.new(1, 0, 0, 120), UDim2.new(), true)
 	Kit.text(det, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 118), Text = spec.name .. " (ขั้น " .. sel.tier .. "/" .. Pets.COUNT .. ")" })
+	Kit.text(det, { Size = UDim2.new(1, -16, 0, 18), Position = UDim2.fromOffset(8, 100), Text = Pets.FormInfo[spec.form].icon .. " " .. Pets.FormInfo[spec.form].label, TextColor3 = Pets.FormInfo[spec.form].color, Font = Kit.BODY, ZIndex = 5 })
 	Kit.text(det, { Size = UDim2.new(1, -16, 0, 36), Position = UDim2.fromOffset(8, 144), Text = "Lv." .. sel.level .. "  พลัง " .. math.floor(Pets.power(sel.tier, sel.level, sel.stars)) .. ((sel.stars or 0) > 0 and ("  " .. string.rep("★", sel.stars)) or "") .. "\nสกิล: " .. (spec.skill and (spec.skill.name .. " - " .. spec.skill.desc) or "-"), TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 	local y = 186
 	local function row(text, style, cb)
@@ -786,6 +787,54 @@ screens.Talent = function(holder)
 	Kit.button(p, "รีเซ็ตแต้ม (500 เหรียญ)", "red", UDim2.fromOffset(240, 36), UDim2.new(1, -260, 1, -50), function() req("resetTalents") end)
 end
 
+
+-- COLLECTION: 32 tiers x 3 families; collected pets show in 3D, missing ones as dark silhouettes
+local collSel = { form = "ghost" }
+screens.Collection = function(holder)
+	local prof = state.profile
+	if not prof then return end
+	local col = prof.collection or {}
+	local total = 0
+	for _ in pairs(col) do total += 1 end
+	local done = Pets.completedTiers(col)
+	local p = Kit.panel(holder, UDim2.fromOffset(960, 640), UDim2.fromScale(0.56, 0.53), "คอลเลกชั่นสัตว์เลี้ยง", { close = closeBtn() })
+	Kit.text(p, { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 40), Text = string.format("สะสมแล้ว %d / %d ตัว  ·  ครบ 3 สายแล้ว %d ขั้น → พลังสัตว์เลี้ยง +%d%%", total, Pets.COLLECTION_SIZE, done, done * Pets.COLLECTION_TIER_BONUS), TextColor3 = C.gold })
+	local barBg = new("Frame", { Size = UDim2.new(1, -40, 0, 10), Position = UDim2.fromOffset(20, 70), BackgroundColor3 = Color3.fromRGB(50, 30, 80), Parent = p })
+	Kit.corner(barBg, 5)
+	local bar = new("Frame", { Size = UDim2.fromScale(total / Pets.COLLECTION_SIZE, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = barBg })
+	Kit.corner(bar, 5)
+	Kit.gradient(bar, C.cyan, C.gold, 0)
+	for i, form in ipairs(Pets.FORMS) do
+		local fi = Pets.FormInfo[form]
+		local n = 0
+		for t = 1, Pets.COUNT do if col[Pets.collectKey(t, form)] then n += 1 end end
+		Kit.button(p, string.format("%s %s %d/%d", fi.icon, fi.label, n, Pets.COUNT), collSel.form == form and "gold" or "dark", UDim2.fromOffset(290, 40), UDim2.fromOffset(20 + (i - 1) * 306, 88), function()
+			collSel.form = form
+			refreshScreen()
+		end)
+	end
+	local grid = new("ScrollingFrame", { Size = UDim2.new(1, -40, 1, -150), Position = UDim2.fromOffset(20, 138), BackgroundColor3 = C.bg, BackgroundTransparency = 0.3, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = p })
+	Kit.corner(grid, 12)
+	new("UIGridLayout", { CellSize = UDim2.fromOffset(104, 118), CellPadding = UDim2.fromOffset(8, 8), Parent = grid })
+	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), Parent = grid })
+	for t = 1, Pets.COUNT do
+		local spec = Pets.spec(t, collSel.form)
+		local have = col[Pets.collectKey(t, collSel.form)] ~= nil
+		local tierColor = Rarity.Tiers[math.clamp(math.ceil(t / 8), 1, 4)].color
+		local cell = new("Frame", { BackgroundColor3 = have and C.panel2 or C.panel, Parent = grid })
+		Kit.corner(cell, 12)
+		new("UIStroke", { Color = have and tierColor or Color3.fromRGB(70, 50, 100), Thickness = have and 2 or 1, Parent = cell })
+		local vp = Kit.viewport(cell, PetBuilder.build(spec, nil), UDim2.new(1, 0, 0, 84), UDim2.new(), false)
+		if not have then
+			vp.ImageColor3 = Color3.new(0, 0, 0)
+			vp.ImageTransparency = 0.25
+			Kit.text(cell, { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 22), Text = "?", TextColor3 = C.dim })
+		end
+		Kit.text(cell, { Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, 84), Text = have and spec.name or "???", Font = Kit.BODY, TextColor3 = have and C.text or C.dim, Stroke = false })
+		Kit.text(cell, { Size = UDim2.new(1, -6, 0, 14), Position = UDim2.fromOffset(3, 101), Text = "ขั้น " .. t, Font = Kit.BODY, TextColor3 = tierColor, Stroke = false })
+	end
+end
+
 -- MAPS
 screens.Maps = function(holder)
 	local prof = state.profile
@@ -830,7 +879,7 @@ screens.Market = function(holder)
 		local list = data and data.listings or {}
 		status.Text = #list .. " รายการ · ลงขายได้จากหน้าสัตว์เลี้ยง · ค่าธรรมเนียม 5%"
 		for _, l in ipairs(list) do
-			local spec = Pets.Tiers[l.tier]
+			local spec = Pets.spec(l.tier, l.form)
 			local card = new("Frame", { BackgroundColor3 = C.panel, Parent = grid })
 			Kit.corner(card, 12)
 			new("UIStroke", { Color = Rarity.Tiers[math.clamp(math.ceil(l.tier / 8), 1, 4)].color, Thickness = 2, Parent = card })
@@ -947,7 +996,7 @@ screens.Store = function(holder)
 		if isSub then
 			btn = Kit.button(card, prof.subMonthClaimed and "สมาชิกแล้ว ✓ (รับไข่เดือนนี้แล้ว)" or "🥚 รับไข่ดาวประจำเดือน!", prof.subMonthClaimed and "dark" or "gold", UDim2.new(1, -40, 0, 54), UDim2.new(0, 20, 1, -70), function()
 				local ok, res = req("subEgg")
-				if ok and res then task.spawn(revealPet, res.tier) end
+				if ok and res then task.spawn(revealPet, res.tier, nil, res.form) end
 			end)
 		else
 			btn = Kit.button(card, "🌈 สมัคร Spark Pass", "green", UDim2.new(1, -40, 0, 54), UDim2.new(0, 20, 1, -70), function()
@@ -982,7 +1031,7 @@ screens.Store = function(holder)
 			for i, o in ipairs(Pets.Eggs.Star.odds) do
 				local spec = Pets.Tiers[o[1]]
 				local y = 44 + (i - 1) * 36
-				Kit.text(odds, { Size = UDim2.new(0.6, -10, 0, 30), Position = UDim2.fromOffset(14, y), Text = spec.name .. " (ขั้น " .. o[1] .. ")", TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY, Stroke = false })
+				Kit.text(odds, { Size = UDim2.new(0.6, -10, 0, 30), Position = UDim2.fromOffset(14, y), Text = "ขั้น " .. o[1] .. " (สุ่ม 3 สาย)", TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY, Stroke = false })
 				local barBg = new("Frame", { Size = UDim2.new(0.3, 0, 0, 14), Position = UDim2.new(0.6, 0, 0, y + 8), BackgroundColor3 = Color3.fromRGB(50, 30, 80), Parent = odds })
 				Kit.corner(barBg, 7)
 				local bar = new("Frame", { Size = UDim2.fromScale(o[2] / 30, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = barBg })
@@ -1377,7 +1426,7 @@ function renderCard()
 	local eq
 	for _, pet in ipairs(prof.pets) do if pet.uid == prof.petEquipped then eq = pet end end
 	if eq then
-		local vp = Kit.viewport(cardF, PetBuilder.build(Pets.Tiers[eq.tier], nil), UDim2.fromOffset(120, 120), UDim2.new(1, -120, 0, 150), true)
+		local vp = Kit.viewport(cardF, PetBuilder.build(Pets.spec(eq.tier, eq.form), nil), UDim2.fromOffset(120, 120), UDim2.new(1, -120, 0, 150), true)
 		vp.ZIndex = 36
 	end
 	local sc = new("UIScale", { Scale = 0.2, Parent = cardF })
@@ -1465,8 +1514,8 @@ function revealItems(ids)
 	end)
 end
 
-function revealPet(tier, stars)
-	local spec = Pets.Tiers[tier]
+function revealPet(tier, stars, form)
+	local spec = Pets.spec(tier, form)
 	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.25, ZIndex = 30, Parent = layers.FX })
 	local col = Rarity.Tiers[math.clamp(math.ceil(tier / 8), 1, 4)].color
 	FX.glow(holder, col, 30)
@@ -1492,8 +1541,8 @@ function revealPet(tier, stars)
 end
 
 -- star-up: two pets spiral together, flash, then the stars light up one by one
-function revealStar(tier, stars)
-	local spec = Pets.Tiers[tier]
+function revealStar(tier, stars, form)
+	local spec = Pets.spec(tier, form)
 	local holder = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.25, ZIndex = 30, Parent = layers.FX })
 	FX.glow(holder, C.gold, 30)
 	local left = new("Frame", { Size = UDim2.fromOffset(200, 200), Position = UDim2.fromScale(0.3, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 31, Parent = holder })
@@ -1596,6 +1645,7 @@ Push.OnClientEvent:Connect(function(topic, data)
 		waveText.Text = labels[data.state] or data.state
 		timeText.Text = data.state == "Wave" and (data.timeLeft .. " วิ") or (data.timeLeft and data.timeLeft .. " วิ" or "")
 		afkBtn.Visible = (data.wave or 0) >= (data.afkWave or Meta.AFK_WAVE)
+		if renderSpeed then renderSpeed(data) end
 		if data.boss ~= nil then
 			if data.boss then
 				bossBar.Visible = true
@@ -1677,6 +1727,12 @@ Push.OnClientEvent:Connect(function(topic, data)
 		if state.screen == "Ranks" then refreshScreen() end
 	elseif topic == "Toast" then
 		toast(data.text, data.color)
+	elseif topic == "Discover" then
+		local fi = Pets.FormInfo[data.form] or Pets.FormInfo.ghost
+		task.delay(2.5, function()
+			toast("📖 คอลเลกชั่นใหม่! " .. fi.icon .. " " .. Pets.nameOf(data.tier, data.form) .. "  +" .. data.reward .. " เหรียญ", C.gold)
+			Sounds.play("cash")
+		end)
 	end
 end)
 
@@ -2007,8 +2063,26 @@ UIS.InputBegan:Connect(function(input, processed)
 	if input.KeyCode == Enum.KeyCode.One then useSkill(1)
 	elseif input.KeyCode == Enum.KeyCode.Two then useSkill(2)
 	elseif input.KeyCode == Enum.KeyCode.Three then useSkill(3)
-	elseif input.KeyCode == Enum.KeyCode.V then toggleCamera() end
+	elseif input.KeyCode == Enum.KeyCode.V then toggleCamera()
+	elseif input.KeyCode == Enum.KeyCode.F then cycleSpeed() end
 end)
+
+---------------------------------------------------------------- fast-forward (Solo / team runs): x1 -> x1.5 -> x2 (F)
+local speedBtn = Kit.button(hud, "⏩ x1 (F)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -186, 1, -244), function() cycleSpeed() end)
+speedBtn.Visible = false
+local SPEEDS = { 1, 1.5, 2 }
+function cycleSpeed()
+	local r = state.run
+	if not (r and r.canSpeed) then return end
+	local i = table.find(SPEEDS, r.speed or 1) or 1
+	local nextSpeed = SPEEDS[i % #SPEEDS + 1]
+	task.spawn(req, "speed", nextSpeed)
+end
+function renderSpeed(r)
+	speedBtn.Visible = r and r.canSpeed or false
+	local sp = r and r.speed or 1
+	speedBtn.Label.Text = (sp > 1 and "⏩⏩ x" or "⏩ x") .. sp .. " (F)"
+end
 
 ---------------------------------------------------------------- camera: locked bird's-eye view or normal third person (V)
 local camMode = "normal"
