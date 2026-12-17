@@ -56,6 +56,8 @@ end
 -- animated two-colour glowing outline
 local spinning = {}
 function Kit.glowStroke(parent, thickness, c1, c2)
+	-- workshop look: highlights fade to brass instead of white
+	if c2 == nil or c2 == Color3.new(1, 1, 1) then c2 = Kit.C.wood end
 	local s = new("UIStroke", { Thickness = thickness or 3, Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = parent })
 	local g = new("UIGradient", { Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, c1 or Kit.C.gold), ColorSequenceKeypoint.new(0.5, c2 or Kit.C.wood), ColorSequenceKeypoint.new(1, c1 or Kit.C.gold),

@@ -198,7 +198,7 @@ screens.Play = function(holder)
 	-- storybook title board: warm wood with a parchment centre
 	Kit.gradient(hero, Color3.fromRGB(176, 106, 64), Color3.fromRGB(96, 52, 32), 90) -- riveted copper board
 	new("UIStroke", { Color = C.wood, Thickness = 4, Parent = hero })
-	local paper = new("Frame", { Size = UDim2.new(1, -240, 1, -22), Position = UDim2.fromOffset(120, 11), BackgroundColor3 = C.panel, ZIndex = 2, Parent = hero })
+	local paper = new("Frame", { Size = UDim2.new(1, -240, 1, -22), Position = UDim2.fromOffset(120, 11), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2, Parent = hero })
 	Kit.corner(paper, 14)
 	Kit.gradient(paper, Color3.fromRGB(252, 244, 226), Color3.fromRGB(226, 208, 178), 90) -- cream paper label
 	new("UIStroke", { Color = Color3.fromRGB(110, 70, 40), Thickness = 2, Parent = paper })
@@ -224,7 +224,7 @@ screens.Play = function(holder)
 	local cur = ch and ch.current or 0
 	local badge = new("Frame", { Size = UDim2.fromOffset(150, 58), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), Parent = strip })
 	Kit.corner(badge, 14)
-	Kit.gradient(badge, Color3.fromRGB(80, 224, 244), Color3.fromRGB(30, 140, 190), 90)
+	Kit.gradient(badge, Color3.fromRGB(246, 196, 104), Color3.fromRGB(170, 112, 44), 90)
 	new("UIStroke", { Color = C.woodDark, Thickness = 2, Parent = badge })
 	Kit.text(badge, { Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 3), Text = cur == 0 and "CH หลัก" or ("CH " .. cur) })
 	Kit.text(badge, { Size = UDim2.new(1, -10, 0, 20), Position = UDim2.fromOffset(5, 34), Text = (ch and ch.here or 1) .. " / 24 คน", TextColor3 = C.cream })
@@ -235,7 +235,7 @@ screens.Play = function(holder)
 		Kit.corner(tile, 12)
 		local fill = c.count / 24
 		local col = full and C.red or (fill > 0.6 and C.gold or C.green)
-		Kit.gradient(tile, i == cur and Color3.fromRGB(255, 96, 190) or C.panel2, i == cur and Color3.fromRGB(190, 40, 140) or C.panel, 90)
+		Kit.gradient(tile, i == cur and Color3.fromRGB(214, 128, 80) or C.panel2, i == cur and Color3.fromRGB(130, 66, 40) or C.panel, 90)
 		if i == cur then Kit.glowStroke(tile, 3, C.gold, Color3.new(1, 1, 1)) else new("UIStroke", { Color = col, Thickness = 1.5, Parent = tile }) end
 		Kit.text(tile, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 4), Text = "CH " .. i })
 		local barBg = new("Frame", { Size = UDim2.new(1, -14, 0, 6), Position = UDim2.new(0, 7, 0, 33), BackgroundColor3 = Color3.fromRGB(40, 25, 70), Parent = tile })
@@ -333,13 +333,14 @@ screens.Play = function(holder)
 		local m = Meta.Modes[id]
 		local card = new("Frame", { Size = UDim2.fromOffset(188, 150), Position = UDim2.fromOffset(352 + (i - 1) * 195, 216), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
 		Kit.corner(card, 18)
-		Kit.gradient(card, m.color:Lerp(C.bg, 0.3), C.bg, 140)
-		Kit.glowStroke(card, 2, m.color, Color3.new(1, 1, 1))
-		FX.rays(card, m.color, 320, 1).Position = UDim2.fromScale(0.85, 0.15)
+		-- smoky glass card with a brass rim and a muted colour strip for the mode
+		Kit.gradient(card, m.color:Lerp(Color3.fromRGB(40, 36, 42), 0.78), Color3.fromRGB(22, 20, 26), 140)
+		new("UIStroke", { Color = C.wood, Thickness = 2, Parent = card })
+		new("Frame", { Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = m.color:Lerp(C.wood, 0.45), BorderSizePixel = 0, Parent = card })
 		local icon = ({ Solo = "🎮", Friends = "👯", Public = "🌍", Endless = "♾" })[id]
 		Kit.text(card, { Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(10, 8), Text = icon, Stroke = false, ZIndex = 2 })
 		Kit.text(card, { Size = UDim2.new(1, -76, 0, 28), Position = UDim2.fromOffset(66, 10), Text = m.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
-		Kit.text(card, { Size = UDim2.new(1, -76, 0, 24), Position = UDim2.fromOffset(66, 38), Text = "XP x" .. m.xp, TextColor3 = m.color, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+		Kit.text(card, { Size = UDim2.new(1, -76, 0, 24), Position = UDim2.fromOffset(66, 38), Text = "XP x" .. m.xp, TextColor3 = m.color:Lerp(C.cream, 0.45), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
 		Kit.text(card, { Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 68), Text = m.desc, TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, ZIndex = 2 })
 		local save = id == "Endless" and prof and prof.endlessSave
 		local label = id == "Solo" and "เล่นคนเดียว" or (id == "Friends" and (mine and "เริ่มกับทีม!" or "สร้างทีม") or (id == "Endless" and (save and ("▶ ต่อ wave " .. save.wave) or "เริ่ม Endless") or "หาทีมอัตโนมัติ"))
@@ -365,17 +366,16 @@ screens.Play = function(holder)
 	if game:GetService("RunService"):IsStudio() then maxOpen = 10 end
 	local diffBox = new("Frame", { Size = UDim2.fromOffset(774, 150), Position = UDim2.fromOffset(352, 376), BackgroundColor3 = C.bg, BackgroundTransparency = 0.15, Parent = root })
 	Kit.corner(diffBox, 18)
-	Kit.glowStroke(diffBox, 2, C.red, C.gold)
+	new("UIStroke", { Color = C.wood, Thickness = 2, Parent = diffBox })
 	Kit.text(diffBox, { Size = UDim2.fromOffset(300, 26), Position = UDim2.fromOffset(14, 6), Text = "🔥 ระดับความโหด", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
 	for lv = 1, 10 do
 		local dd = Meta.Difficulties[lv]
 		local locked = lv > maxOpen
 		local tile = new("TextButton", { Size = UDim2.fromOffset(70, 82), Position = UDim2.fromOffset(12 + (lv - 1) * 76, 36), Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = diffBox })
 		Kit.corner(tile, 14)
-		Kit.gradient(tile, locked and Color3.fromRGB(60, 50, 80) or dd.color, locked and Color3.fromRGB(30, 25, 45) or dd.color:Lerp(C.bg, 0.6), 135)
+		Kit.gradient(tile, locked and Color3.fromRGB(52, 48, 56) or dd.color:Lerp(Color3.fromRGB(44, 40, 46), 0.45), locked and Color3.fromRGB(26, 24, 30) or dd.color:Lerp(C.bg, 0.8), 135)
 		if lv == sel then
-			Kit.glowStroke(tile, 4, C.gold, Color3.new(1, 1, 1))
-			FX.rays(tile, Color3.new(1, 1, 1), 150, 1)
+			new("UIStroke", { Color = C.gold, Thickness = 3, Parent = tile })
 		else
 			new("UIStroke", { Color = locked and Color3.fromRGB(90, 80, 110) or dd.color, Thickness = 2, Parent = tile })
 		end
@@ -392,6 +392,7 @@ screens.Play = function(holder)
 	-- bottom-right: map + rare pack + public rooms + big start
 	local info = new("Frame", { Size = UDim2.fromOffset(510, 140), Position = UDim2.fromOffset(352, 536), BackgroundColor3 = C.bg, BackgroundTransparency = 0.15, Parent = root })
 	Kit.corner(info, 18)
+	new("UIStroke", { Color = C.wood, Thickness = 2, Parent = info })
 	local map = prof and Meta.MapById[prof.mapSelected]
 	local mp = new("Frame", { Size = UDim2.fromOffset(120, 120), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = map and map.floor or C.panel, Parent = info })
 	Kit.corner(mp, 14)
@@ -413,13 +414,12 @@ screens.Play = function(holder)
 
 	local startBox = new("Frame", { Size = UDim2.fromOffset(254, 140), Position = UDim2.fromOffset(872, 536), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = root })
 	Kit.corner(startBox, 22)
-	Kit.gradient(startBox, C.green, Color3.fromRGB(20, 120, 140), 135)
-	Kit.glowStroke(startBox, 4, C.gold, Color3.new(1, 1, 1))
-	FX.rays(startBox, Color3.new(1, 1, 1), 420, 1)
+	Kit.gradient(startBox, Color3.fromRGB(246, 190, 96), Color3.fromRGB(150, 92, 36), 135) -- big brass start plate
+	new("UIStroke", { Color = Color3.fromRGB(255, 226, 160), Thickness = 3, Parent = startBox })
 	FX.shine(startBox, 2)
 	local go = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5, Parent = startBox })
-	Kit.text(startBox, { Size = UDim2.new(1, -20, 0, 60), Position = UDim2.fromOffset(10, 22), Text = "▶ เริ่มเลย!", ZIndex = 4 })
-	Kit.text(startBox, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 86), Text = mine and (amHost and ("ไปกับทีม " .. #members .. " คน") or "รอหัวหน้าทีมกดเริ่ม") or "เล่นคนเดียว", ZIndex = 4, TextColor3 = Color3.fromRGB(230, 255, 240) })
+	Kit.text(startBox, { Size = UDim2.new(1, -20, 0, 60), Position = UDim2.fromOffset(10, 22), Text = "▶ เริ่มเลย!", ZIndex = 4, TextColor3 = C.ink })
+	Kit.text(startBox, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 86), Text = mine and (amHost and ("ไปกับทีม " .. #members .. " คน") or "รอหัวหน้าทีมกดเริ่ม") or "เล่นคนเดียว", ZIndex = 4, TextColor3 = Color3.fromRGB(70, 44, 20), Stroke = false })
 	local sc = new("UIScale", { Parent = startBox })
 	task.spawn(function()
 		while startBox.Parent do
