@@ -2124,6 +2124,19 @@ function renderSpeed(r)
 	speedBtn.Label.Text = (sp > 1 and "⏩⏩ x" or "⏩ x") .. sp .. " (F)"
 end
 
+-- after a run the character is respawned; make sure the normal camera follows the NEW humanoid
+local function resetCamera()
+	local cam = workspace.CurrentCamera
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	cam.CameraType = Enum.CameraType.Custom
+	if hum then cam.CameraSubject = hum end
+end
+player.CharacterAdded:Connect(function(char)
+	local hum = char:WaitForChild("Humanoid", 10)
+	local cam = workspace.CurrentCamera
+	if hum and cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraSubject = hum end
+end)
+
 ---------------------------------------------------------------- camera: locked bird's-eye view or normal third person (V)
 local camMode = "normal"
 local camBtn = Kit.button(hud, "🎥 มุมกล้อง (V)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -186, 1, -196), function() toggleCamera() end)
@@ -2132,7 +2145,7 @@ function toggleCamera()
 	camBtn.Label.Text = camMode == "top" and "🎥 มุมสูง (V)" or "🎥 มุมปกติ (V)"
 	local cam = workspace.CurrentCamera
 	if camMode == "normal" then
-		cam.CameraType = Enum.CameraType.Custom
+		resetCamera()
 	else
 		cam.CameraType = Enum.CameraType.Scriptable
 	end
@@ -2145,7 +2158,7 @@ RunServiceC:BindToRenderStep("SparkTopCam", Enum.RenderPriority.Camera.Value + 1
 		-- back in the lobby: return to the normal camera
 		camMode = "normal"
 		camBtn.Label.Text = "🎥 มุมกล้อง (V)"
-		cam.CameraType = Enum.CameraType.Custom
+		resetCamera()
 		return
 	end
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")

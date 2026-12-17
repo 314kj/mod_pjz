@@ -43,6 +43,35 @@ function LobbyService.buildLobby()
 	disc(0.0, 40, Color3.fromRGB(110, 65, 160))
 	disc(0.05, 38, CYAN, NEON, 0.8)
 	disc(0.1, 34, Color3.fromRGB(130, 85, 180))
+	-- wind wall: an invisible collision ring around the stage so nobody falls off,
+	-- shown as a soft shimmering wind curtain with streaks drifting upward
+	local WALL_R, WALL_H, SEGS = 63, 36, 48
+	local wind = Instance.new("Folder")
+	wind.Name = "WindWall"
+	wind.Parent = f
+	local segLen = 2 * math.pi * WALL_R / SEGS + 0.6
+	for i = 1, SEGS do
+		local a = (i - 0.5) / SEGS * math.pi * 2
+		local pos = LOBBY + Vector3.new(math.cos(a) * WALL_R, WALL_H / 2, math.sin(a) * WALL_R)
+		local cf = CFrame.lookAt(pos, Vector3.new(LOBBY.X, pos.Y, LOBBY.Z))
+		P({ Name = "WindBlock", Size = Vector3.new(segLen, WALL_H, 2), CFrame = cf, Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, Parent = wind })
+		local curtain = P({ Name = "Wind", Size = Vector3.new(segLen, 9, 0.2), CFrame = cf * CFrame.new(0, -WALL_H / 2 + 4.5, 0), Color = Color3.fromRGB(190, 240, 255), Material = Enum.Material.ForceField, Transparency = 0.55, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = wind })
+		if i % 3 == 0 then
+			local pe = Instance.new("ParticleEmitter")
+			pe.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			pe.Color = ColorSequence.new(Color3.fromRGB(220, 250, 255), Color3.fromRGB(255, 200, 250))
+			pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.75), NumberSequenceKeypoint.new(1, 1) })
+			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.2) })
+			pe.Lifetime = NumberRange.new(2.5, 4)
+			pe.Rate = 3
+			pe.Speed = NumberRange.new(3, 6)
+			pe.SpreadAngle = Vector2.new(10, 40)
+			pe.EmissionDirection = Enum.NormalId.Top
+			pe.RotSpeed = NumberRange.new(-40, 40)
+			pe.LightEmission = 0.4
+			pe.Parent = curtain
+		end
+	end
 	-- spawn
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "LobbySpawn"
