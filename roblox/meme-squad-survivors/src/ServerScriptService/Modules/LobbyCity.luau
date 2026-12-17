@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Build = require(ReplicatedStorage.Shared.Build)
 local HamsterBuilder = require(script.Parent.HamsterBuilder)
 local Enemies = require(ReplicatedStorage.Shared.Enemies)
+local CB = require(script.Parent.CityBuildings)
 
 local LobbyCity = {}
 LobbyCity.RADIUS = 430 -- wind wall radius (the stage itself is radius ~65); doubled on 2026-12-18
@@ -391,153 +392,13 @@ local function window(parent, cf, rng, round)
 	P(parent, { Size = Vector3.new(2.6 * sc, 3.6 * sc, 0.25), CFrame = j * CFrame.new(0, 0, -0.04), Color = color, Material = m, Reflectance = lit and 0 or 0.15, CanCollide = false })
 end
 
-local function tenement(parent, cf, floors, w, d, rng, shop)
-	local fh = 9
-	local brick = BRICKS[rng:NextInteger(1, #BRICKS)]
-	local body, top, topW, topD
-	local y, f = 0, 1
-	local tiltSign = rng:NextNumber() < 0.5 and 1 or -1
-	while f <= floors do
-		local span = f == 1 and 1 or math.min(rng:NextInteger(1, 2), floors - f + 1)
-		local sh = span * fh
-		local mat, col = Enum.Material.Brick, brick
-		local ox, oz, tilt, sw, sd = 0, 0, 0, w, d
-		if f > 1 then
-			local roll = rng:NextNumber()
-			if roll < 0.28 then
-				mat, col = Enum.Material.CorrodedMetal, METALS[rng:NextInteger(1, #METALS)]
-			elseif roll < 0.46 then
-				mat, col = Enum.Material.WoodPlanks, WOODS[rng:NextInteger(1, #WOODS)]
-			end
-			sw = math.clamp(w + rng:NextNumber(-4, 3), 8, w + 3)
-			sd = math.clamp(d + rng:NextNumber(-3, 2), 8, d + 2)
-			ox = rng:NextNumber(-1.5, 1.5)
-			oz = rng:NextNumber() < 0.35 and -rng:NextNumber(1.5, 3) or rng:NextNumber(0, 1.5) -- built-on rooms jut over the street
-			if rng:NextNumber() < 0.3 then tiltSign = -tiltSign tilt = math.rad(tiltSign * rng:NextNumber(0.8, 1.8)) end -- wobble, never lean
-		end
-		local base = cf * CFrame.new(ox, y, oz) * CFrame.Angles(0, 0, tilt)
-		local seg = P(parent, { Size = Vector3.new(sw, sh, sd), CFrame = base * CFrame.new(0, sh / 2, 0), Color = col, Material = mat })
-		body = body or seg
-		local front = -sd / 2
-		if oz < -1 then
-			-- iron struts holding up the overhang
-			for _, sx in ipairs({ -sw / 2 + 1, sw / 2 - 1 }) do
-				P(parent, { Size = Vector3.new(0.5, 0.5, 4.2), CFrame = base * CFrame.new(sx, -1.4, front + 1.6) * CFrame.Angles(math.rad(40), 0, 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
-			end
-		end
-		local isTop = f + span > floors
-		if isTop then
-			P(parent, { Size = Vector3.new(sw + 0.8, 0.35, sd + 0.8), CFrame = base * CFrame.new(0, sh, 0), Color = Color3.fromRGB(58, 52, 50), Material = Enum.Material.Slate, CanCollide = false })
-		elseif rng:NextNumber() < 0.5 then
-			P(parent, { Size = Vector3.new(sw + 0.4, 0.35, sd + 0.4), CFrame = base * CFrame.new(0, sh, 0), Color = Color3.fromRGB(62, 56, 58), Material = Enum.Material.Concrete, CanCollide = false })
-		end
-		local round = mat == Enum.Material.CorrodedMetal and rng:NextNumber() < 0.6
-		local holes = 0
-		for k2 = 0, span - 1 do
-			if f + k2 > 1 or not shop then
-				local n = math.max(1, math.floor(sw / 6.5))
-				for k = 1, n do
-					local useRound = round and holes < 2
-					if useRound then holes += 1 end
-					window(parent, base * CFrame.new(-sw / 2 + (k - 0.5) * (sw / n), k2 * fh + 4.7, front - 0.08), rng, useRound)
-				end
-			end
-		end
-		top, topW, topD = base * CFrame.new(0, sh, 0), sw, sd
-		y += sh
-		f += span
-	end
-	local h = y
-
-	-- roof
-	local roll = rng:NextNumber()
-	local tin = ROOFTIN[rng:NextInteger(1, #ROOFTIN)]
-	if roll < 0.32 then
-		-- tin gable roof
-		local rh = rng:NextNumber(3, 5)
-		wedge(parent, { Size = Vector3.new(topW + 1, rh, topD / 2 + 0.5), CFrame = top * CFrame.new(0, rh / 2 + 0.25, -topD / 4), Color = tin, Material = Enum.Material.Metal })
-		wedge(parent, { Size = Vector3.new(topW + 1, rh, topD / 2 + 0.5), CFrame = top * CFrame.new(0, rh / 2 + 0.25, topD / 4) * CFrame.Angles(0, math.pi, 0), Color = tin, Material = Enum.Material.Metal })
-	elseif roll < 0.58 then
-		-- a shack somebody built on the roof, with a lean-to roof and a stovepipe
-		local sw2, sd2 = topW * 0.5, topD * 0.55
-		local sx = rng:NextNumber(-topW / 4, topW / 4)
-		local shack = top * CFrame.new(sx, 0, 0)
-		P(parent, { Size = Vector3.new(sw2, 5.5, sd2), CFrame = shack * CFrame.new(0, 3, 0), Color = WOODS[rng:NextInteger(1, #WOODS)], Material = Enum.Material.WoodPlanks, CanCollide = false })
-		wedge(parent, { Size = Vector3.new(sw2 + 1, 1.8, sd2 + 1), CFrame = shack * CFrame.new(0, 6.65, 0), Color = tin, Material = Enum.Material.CorrodedMetal })
-		window(parent, shack * CFrame.new(0, 3, -sd2 / 2 - 0.08), rng, false)
-		P(parent, { Shape = CYL, Size = Vector3.new(5, 0.9, 0.9), CFrame = shack * CFrame.new(sw2 / 2 - 0.8, 7.5, sd2 / 4) * CFrame.Angles(0, 0, math.rad(90)), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
-	elseif roll < 0.8 then
-		-- upside-down drinking bottle as the water tank (hamster charm)
-		local bt = top * CFrame.new(-topW / 4, 0, topD / 6)
-		P(parent, { Shape = CYL, Size = Vector3.new(6, 3.6, 3.6), CFrame = bt * CFrame.new(0, 4.6, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(170, 210, 225), Material = Enum.Material.Glass, Transparency = 0.35, CanCollide = false })
-		P(parent, { Shape = CYL, Size = Vector3.new(1, 3.8, 3.8), CFrame = bt * CFrame.new(0, 1.3, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, CanCollide = false })
-		P(parent, { Shape = CYL, Size = Vector3.new(2.4, 0.4, 0.4), CFrame = bt * CFrame.new(1.2, 1, 0) * CFrame.Angles(0, 0, math.rad(-30)), Color = Color3.fromRGB(180, 180, 186), Material = Enum.Material.Metal, CanCollide = false })
-		P(parent, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = bt * CFrame.new(2.2, 0.4, 0), Color = Color3.fromRGB(180, 180, 186), Material = Enum.Material.Metal, CanCollide = false })
-	else
-		-- a rooftop running wheel (the town's power plant, hamster style)
-		local wc = top * CFrame.new(topW / 5, 4.4, 0)
-		P(parent, { Shape = CYL, Size = Vector3.new(1.6, 7.6, 7.6), CFrame = wc, Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, Transparency = 0, CanCollide = false })
-		P(parent, { Shape = CYL, Size = Vector3.new(1.7, 6.6, 6.6), CFrame = wc, Color = Color3.fromRGB(46, 40, 44), Material = Enum.Material.Metal, CanCollide = false })
-		for k = 0, 1 do
-			P(parent, { Size = Vector3.new(0.3, 6.6, 0.4), CFrame = wc * CFrame.Angles(k * math.pi / 2 + rng:NextNumber(), 0, 0), Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, CanCollide = false })
-		end
-		P(parent, { Size = Vector3.new(0.6, 4.2, 0.6), CFrame = top * CFrame.new(topW / 5, 1.6, 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
-	end
-	if rng:NextNumber() < 0.15 then
-		-- antenna with a dim red tip
-		P(parent, { Size = Vector3.new(0.3, 7, 0.3), CFrame = top * CFrame.new(-topW / 3, 3.5, -topD / 4), Color = Color3.fromRGB(120, 120, 130), Material = Enum.Material.Metal, CanCollide = false })
-		P(parent, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = top * CFrame.new(-topW / 3, 7.2, -topD / 4), Color = Color3.fromRGB(200, 40, 50), Material = NEON, Transparency = 0.3, CanCollide = false })
-	end
-
-	-- side add-ons
-	local side = rng:NextNumber() < 0.5 and 1 or -1
-	if floors >= 2 and rng:NextNumber() < 0.35 then
-		-- iron fire escape: a platform and a ladder per floor
-		for fl = 2, floors do
-			local yy = (fl - 1) * fh
-			P(parent, { Size = Vector3.new(3, 0.3, 4), CFrame = cf * CFrame.new(side * (w / 2 + 1.5), yy + 0.2, -d / 2 + 3), Color = IRON, Material = Enum.Material.DiamondPlate })
-			P(parent, { Size = Vector3.new(0.3, fh * 1.05, 0.3), CFrame = cf * CFrame.new(side * (w / 2 + 2.4), yy - fh / 2 + 0.3, -d / 2 + 4.6) * CFrame.Angles(math.rad(-22), 0, 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
-		end
-	elseif floors >= 2 and rng:NextNumber() < 0.5 then
-		-- a lean-to room bolted onto the side wall
-		local yy = rng:NextInteger(1, floors - 1) * fh
-		local lt = cf * CFrame.new(-side * (w / 2 + 2.4), yy, rng:NextNumber(-d / 4, d / 4))
-		P(parent, { Size = Vector3.new(4.8, 5.5, 6), CFrame = lt * CFrame.new(0, 2.75, 0), Color = METALS[rng:NextInteger(1, #METALS)], Material = Enum.Material.CorrodedMetal, CanCollide = false })
-		wedge(parent, { Size = Vector3.new(6, 1.6, 5.6), CFrame = lt * CFrame.new(0, 6.3, 0) * CFrame.Angles(0, math.rad(90 * side), 0), Color = tin, Material = Enum.Material.CorrodedMetal })
-		P(parent, { Size = Vector3.new(4.2, 0.4, 0.4), CFrame = lt * CFrame.new(side * 0.6, -1.2, 0) * CFrame.Angles(0, 0, math.rad(35 * side)), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
-	end
-	if h >= 18 and rng:NextNumber() < 0.28 then
-		gear(parent, cf * CFrame.new(rng:NextNumber(-w / 4, w / 4), rng:NextNumber(fh + 3, h - 4), -d / 2 - 0.5), rng:NextNumber(1.6, 2.6), Color3.fromRGB(150, 112, 60))
-	end
-	-- drain pipe with a bend, running down the corner
-	P(parent, { Shape = CYL, Size = Vector3.new(h - 1, 0.5, 0.5), CFrame = cf * CFrame.new(side * (w / 2 + 0.3), (h + 1) / 2, -d / 2 - 0.3) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(96, 70, 52), Material = Enum.Material.Metal, CanCollide = false })
-	if not shop then
-		if rng:NextNumber() < 0.35 then
-			-- round hamster door with a brass ring
-			local dx = rng:NextNumber(-w / 4, w / 4)
-			P(parent, { Shape = CYL, Size = Vector3.new(0.4, 6.2, 6.2), CFrame = cf * CFrame.new(dx, 2.9, -d / 2 - 0.1) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 110, 55), Material = Enum.Material.Metal, CanCollide = false })
-			P(parent, { Shape = CYL, Size = Vector3.new(0.5, 5.4, 5.4), CFrame = cf * CFrame.new(dx, 2.9, -d / 2 - 0.15) * CFrame.Angles(0, math.rad(90), 0), Color = WOODS[rng:NextInteger(1, #WOODS)], Material = Enum.Material.WoodPlanks, CanCollide = false })
-		end
-		if rng:NextNumber() < 0.4 then
-			-- street-side clutter by the wall: a crate stack or a barrel
-			local px = side * (w / 2 - 2)
-			if rng:NextNumber() < 0.5 then
-				P(parent, { Size = Vector3.new(2.4, 2.4, 2.4), CFrame = cf * CFrame.new(px, 1.2, -d / 2 - 1.6) * CFrame.Angles(0, rng:NextNumber(), 0), Color = Color3.fromRGB(120, 86, 56), Material = Enum.Material.WoodPlanks })
-				P(parent, { Size = Vector3.new(1.8, 1.8, 1.8), CFrame = cf * CFrame.new(px, 3.3, -d / 2 - 1.6) * CFrame.Angles(0, rng:NextNumber(), 0), Color = Color3.fromRGB(140, 104, 66), Material = Enum.Material.WoodPlanks, CanCollide = false })
-			else
-				P(parent, { Shape = CYL, Size = Vector3.new(2.6, 1.9, 1.9), CFrame = cf * CFrame.new(px, 1.3, -d / 2 - 1.4) * CFrame.Angles(0, 0, math.rad(90)), Color = METALS[rng:NextInteger(1, #METALS)], Material = Enum.Material.CorrodedMetal })
-			end
-		end
-	end
-
-	-- ground-floor shopfront: dim lamp-lit glass, a cloth awning and the shop's neon sign
-	if shop then
-		P(parent, { Size = Vector3.new(w - 2, 5.6, 0.3), CFrame = cf * CFrame.new(0, 3.2, -d / 2 - 0.08), Color = Color3.fromRGB(150, 98, 52), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-		P(parent, { Size = Vector3.new(3, 5.8, 0.4), CFrame = cf * CFrame.new(-w / 4, 3, -d / 2 - 0.15), Color = Color3.fromRGB(60, 40, 34), Material = Enum.Material.WoodPlanks, CanCollide = false })
-		wedge(parent, { Size = Vector3.new(w - 1, 1.4, 3), CFrame = cf * CFrame.new(0, 7.4, -d / 2 - 1.5), Color = shop[2]:Lerp(Color3.new(0, 0, 0), 0.55), Material = Enum.Material.Fabric })
-		neonSign(parent, cf * CFrame.new(0, 9.2, -d / 2 - 0.5) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(math.min(w - 4, 9), 2.4), shop[1], shop[2], shop[3])
-	end
-	return body, h
+-- every building now comes from the archetype builders in CityBuildings (8 designed types)
+local function tenement(parent, cf, floors, w, d, rng, shop, kind, opts)
+	CB.neonSign = CB.neonSign or neonSign
+	local o = opts or {}
+	o.shop = shop
+	if o.exposed == nil then o.exposed = true end
+	return CB.build(kind or "A1", parent, cf, w, d, floors, rng, o)
 end
 
 -- clutter for a narrow alley from a to b (ground points): crates, barrels, bins, a dim lantern,
@@ -607,6 +468,7 @@ local function cluster(parent, center, yaw, rng, signChance)
 	local gap = rng:NextNumber(4.5, 6)
 	local d, back = 14, 3.5
 	local shopDone = false
+	local prevKind
 	for _, zs in ipairs({ -1, 1 }) do
 		local zc = zs * (d / 2 + back / 2)
 		local rot = zs < 0 and CFrame.new() or CFrame.Angles(0, math.pi, 0)
@@ -617,7 +479,13 @@ local function cluster(parent, center, yaw, rng, signChance)
 				shop = { ({ "LAUNDRY", "NOODLES", "PAWN", "REPAIR", "24/7", "GEARS" })[rng:NextInteger(1, 6)], ({ PINK, CYAN, GOLD })[rng:NextInteger(1, 3)] }
 				shopDone = true
 			end
-			tenement(parent, base * CFrame.new(xs * (gap / 2 + w / 2), 0, zc) * rot, rng:NextInteger(1, 7), w, d, rng, shop)
+			local factory = center.Z < -240
+			local weights = factory and { A1 = 30, A7 = 40, A4 = 15, A8 = 15 } or { A1 = 42, A4 = 12, A5 = 16, A8 = 12, A2 = 8, A7 = 10 }
+			local kind = CB.pickKind(rng, weights, prevKind)
+			prevKind = kind
+			local fl = rng:NextInteger(2, 7)
+			if kind == "A5" then fl = rng:NextInteger(1, 3) end
+			tenement(parent, base * CFrame.new(xs * (gap / 2 + w / 2), 0, zc) * rot, fl, w, d, rng, shop, kind, { beacon = factory and rng:NextNumber() < 0.2 })
 		end
 	end
 	local ext = d + back / 2
@@ -625,13 +493,15 @@ local function cluster(parent, center, yaw, rng, signChance)
 end
 
 -- a row of tenements along a street; cf = street start, facing the street (+X along the row)
-local function street(parent, cf, count, rng, shops)
+local function street(parent, cf, count, rng, shops, weights)
 	local x = 0
 	for i = 1, count do
 		local w = rng:NextInteger(12, 18)
 		local floors = rng:NextInteger(2, 5)
 		local shop = shops and shops[i]
-		tenement(parent, cf * CFrame.new(x + w / 2, 0, 0), floors, w, 14, rng, shop)
+		local kind = CB.pickKind(rng, weights or { A1 = 40, A2 = 25, A4 = 15, A8 = 20 }, parent:GetAttribute("prevKind"))
+		parent:SetAttribute("prevKind", kind)
+		tenement(parent, cf * CFrame.new(x + w / 2, 0, 0), floors, w, 14, rng, shop, kind)
 		x += w + 6 -- alley between buildings
 	end
 	return x
@@ -926,6 +796,7 @@ function LobbyCity.build(f)
 		for _, sgn in ipairs({ -1, 1 }) do
 			local d = from
 			local k = 0
+			local prevAv
 			while d < to do
 				local w = rng:NextInteger(14, 19)
 				k += 1
@@ -933,7 +804,9 @@ function LobbyCity.build(f)
 				local cf = CFrame.lookAt(center, center - side * sgn) -- face the avenue
 				local shop = shopsList and shopsList[(k + (sgn > 0 and 1 or 0)) % #shopsList + 1] or nil
 				if k % 2 == 1 then shop = nil end
-				tenement(city, cf, rng:NextInteger(2, 6), w, 14, rng, shop)
+				local kind = CB.pickKind(rng, { A2 = 50, A1 = 25, A4 = 10, A8 = 15 }, prevAv)
+				prevAv = kind
+				tenement(city, cf, rng:NextInteger(4, 6), w, 14, rng, shop, kind, { corner = k == 1 })
 				d += w + 6
 			end
 		end
@@ -1025,8 +898,8 @@ function LobbyCity.build(f)
 	neonSign(fac, CFrame.new(fc + Vector3.new(0, H - 3, D / 2 + 0.8)) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(34, 5), "WHEELWORKS", GOLD, "โรงงานพลังล้อหนู")
 	goldenSeed(city, "factory", fc + Vector3.new(-26, 23.6, -8)) -- up on the catwalk
 	-- factory-district tenements flanking the yard
-	street(city, CFrame.lookAt(Vector3.new(-120, 0, -300), Vector3.new(0, 0, -330)), 3, rng)
-	street(city, CFrame.lookAt(Vector3.new(60, 0, -300), Vector3.new(0, 0, -330)), 3, rng)
+	street(city, CFrame.lookAt(Vector3.new(-120, 0, -300), Vector3.new(0, 0, -330)), 3, rng, nil, { A7 = 70, A1 = 30 })
+	street(city, CFrame.lookAt(Vector3.new(60, 0, -300), Vector3.new(0, 0, -330)), 3, rng, nil, { A7 = 70, A4 = 30 })
 
 	---------------------------------------------------------------- EAST: tower district + parkour scaffold
 	local pk = Vector3.new(320, 0, 0)
@@ -1097,7 +970,7 @@ function LobbyCity.build(f)
 		local floors = rng:NextInteger(3, 7)
 		local pos = Vector3.new(x + w / 2, 0, 272)
 		if pos.Magnitude < R - 20 then
-			local b, h = tenement(city, CFrame.new(pos), floors, w, 16, rng, i % 3 == 1 and { ({ "NOODLE DEN", "LAUNDRY", "CHEESE MART" })[(i // 3) % 3 + 1], ({ PINK, CYAN, GOLD })[(i // 3) % 3 + 1] } or nil)
+			local b, h = tenement(city, CFrame.new(pos), floors, w, 16, rng, nil, (i % 4 == 0) and "A4" or "A6") -- stilt wharf houses on the riverbank
 			if not tallH or h > tallH then tallest, tallH = b, h end
 		end
 		x += w + 5
@@ -1112,14 +985,14 @@ function LobbyCity.build(f)
 	local ax = -90
 	for i = 1, 7 do
 		local w = 16
-		tenement(city, CFrame.new(ax - w / 2, 0, -18) * CFrame.Angles(0, math.rad(180), 0), rng:NextInteger(2, 5), w, 14, rng, shops[i])
+		tenement(city, CFrame.new(ax - w / 2, 0, -18) * CFrame.Angles(0, math.rad(180), 0), rng:NextInteger(2, 3), w, 14, rng, shops[i], (i % 3 == 0) and "A5" or "A3")
 		ax -= w + 6
 	end
 	-- south side of the avenue (facing north)
 	ax = -90
 	for i = 1, 7 do
 		local w = 16
-		tenement(city, CFrame.new(ax - w / 2, 0, 18), rng:NextInteger(2, 5), w, 14, rng, i <= 3 and { ({ "SPARK RADIO", "CHEESE CAFE", "WHEEL GYM" })[i], ({ PINK, GOLD, CYAN })[i] } or nil)
+		tenement(city, CFrame.new(ax - w / 2, 0, 18), rng:NextInteger(2, 3), w, 14, rng, i <= 3 and { ({ "SPARK RADIO", "CHEESE CAFE", "WHEEL GYM" })[i], ({ PINK, GOLD, CYAN })[i] } or nil, (i == 5) and "A8" or "A3")
 		ax -= w + 6
 	end
 	-- the free bubble tea counter in front of the first shop
