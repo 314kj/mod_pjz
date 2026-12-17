@@ -9,7 +9,7 @@ local HamsterBuilder = require(script.Parent.HamsterBuilder)
 local Enemies = require(ReplicatedStorage.Shared.Enemies)
 
 local LobbyCity = {}
-LobbyCity.RADIUS = 215 -- wind wall radius (the stage itself is radius ~65)
+LobbyCity.RADIUS = 430 -- wind wall radius (the stage itself is radius ~65); doubled on 2026-12-18
 LobbyCity.DataService = nil -- set by Main
 LobbyCity.onReward = nil -- function(player, text)
 
@@ -143,7 +143,7 @@ function LobbyCity.terrain()
 	-- street floor (top just under y = 0, the stage sits on top)
 	T:FillCylinder(CFrame.new(0, -3.3, 0), 6, R + 24, Enum.Material.Pavement)
 	-- river trench + water across the south of town
-	local rz = 120
+	local rz = 240
 	T:FillBlock(CFrame.new(0, -3, rz), Vector3.new(R * 2 + 60, 8, 20), Enum.Material.Air)
 	T:FillBlock(CFrame.new(0, -6, rz), Vector3.new(R * 2 + 60, 4, 20), Enum.Material.Basalt)
 	T:FillBlock(CFrame.new(0, -2.6, rz), Vector3.new(R * 2 + 60, 3.6, 16), Enum.Material.Water)
@@ -162,7 +162,7 @@ function LobbyCity.terrain()
 	end
 	-- ceiling dome + stalactites
 	T:FillCylinder(CFrame.new(0, 136, 0), 22, R + 70, Enum.Material.Rock)
-	for i = 1, 70 do
+	for i = 1, 170 do
 		local a = rng:NextNumber() * math.pi * 2
 		local r = rng:NextNumber(20, R + 10)
 		local x, z = math.cos(a) * r, math.sin(a) * r
@@ -180,36 +180,44 @@ end
 
 ---------------------------------------------------------------- punk details
 local SIGN_FONT = Enum.Font.FredokaOne
+-- display fonts have no Thai glyphs: fall back to Gotham for any non-ASCII text
+local function fontFor(text, latin)
+	return string.find(text, "[\128-\255]") and Enum.Font.GothamBold or latin
+end
 local function neonSign(parent, cf, size, text, color, sub)
 	local board = P(parent, { Size = Vector3.new(size.X, size.Y, 0.4), CFrame = cf, Color = Color3.fromRGB(20, 12, 30), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 	-- glowing frame
 	for _, e in ipairs({ { Vector3.new(size.X + 0.4, 0.25, 0.25), CFrame.new(0, size.Y / 2, -0.25) }, { Vector3.new(size.X + 0.4, 0.25, 0.25), CFrame.new(0, -size.Y / 2, -0.25) }, { Vector3.new(0.25, size.Y, 0.25), CFrame.new(size.X / 2, 0, -0.25) }, { Vector3.new(0.25, size.Y, 0.25), CFrame.new(-size.X / 2, 0, -0.25) } }) do
 		P(parent, { Size = e[1], CFrame = cf * e[2], Color = color, Material = NEON, CanCollide = false })
 	end
-	local sg = Instance.new("SurfaceGui")
-	sg.Face = Enum.NormalId.Front
-	sg.LightInfluence = 0
-	sg.Brightness = 2.5
-	sg.PixelsPerStud = 40
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.Parent = board
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Size = UDim2.fromScale(1, sub and 0.68 or 1)
-	l.Font = SIGN_FONT
-	l.TextScaled = true
-	l.Text = text
-	l.TextColor3 = color
-	l.TextStrokeColor3 = Color3.new(1, 1, 1)
-	l.TextStrokeTransparency = 0.6
-	l.Parent = sg
-	if sub then
-		local s2 = l:Clone()
-		s2.Position = UDim2.fromScale(0, 0.66)
-		s2.Size = UDim2.fromScale(1, 0.32)
-		s2.Text = sub
-		s2.TextColor3 = Color3.new(1, 1, 1)
-		s2.Parent = sg
+	-- text on both faces (signs are seen from either side), Thai text needs a font with Thai glyphs
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = face
+		sg.LightInfluence = 0
+		sg.Brightness = 2.5
+		sg.PixelsPerStud = 40
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.Parent = board
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, sub and 0.68 or 1)
+		l.Font = fontFor(text, SIGN_FONT)
+		l.TextScaled = true
+		l.Text = text
+		l.TextColor3 = color
+		l.TextStrokeColor3 = Color3.new(1, 1, 1)
+		l.TextStrokeTransparency = 0.6
+		l.Parent = sg
+		if sub then
+			local s2 = l:Clone()
+			s2.Position = UDim2.fromScale(0, 0.66)
+			s2.Size = UDim2.fromScale(1, 0.32)
+			s2.Text = sub
+			s2.Font = fontFor(sub, SIGN_FONT)
+			s2.TextColor3 = Color3.new(1, 1, 1)
+			s2.Parent = sg
+		end
 	end
 	Build.light(board, color, 14, 1.2)
 	return board
@@ -226,7 +234,7 @@ local function graffiti(parent, cf, size, text, colors)
 	l.BackgroundTransparency = 1
 	l.Size = UDim2.fromScale(1, 1)
 	l.Rotation = -6
-	l.Font = Enum.Font.Bangers
+	l.Font = fontFor(text, Enum.Font.Bangers)
 	l.TextScaled = true
 	l.Text = text
 	l.TextColor3 = colors[1]
@@ -444,7 +452,11 @@ function LobbyCity.punk(city)
 		{ "City_12", Vector3.new(-150, 0, 80), 6, 0 }, { "City_12", Vector3.new(150, 0, 90), 6, 0 }, { "City_12", Vector3.new(-175, 0, -70), 6, 0 }, { "City_12", Vector3.new(170, 0, -80), 6, 0 }, { "City_12", Vector3.new(-30, 0, 200), 6, 0 },
 		{ "City_13", Vector3.new(-190, 0, 30), 18, 0 }, { "City_13", Vector3.new(190, 0, -20), 18, 90 }, { "City_13", Vector3.new(60, 0, -200), 18, 30 }, { "City_13", Vector3.new(-120, 0, -165), 18, 60 },
 		{ "City_07", Vector3.new(0, 0, 90), 9, 180 },
-	}) do prop(punk, pl[1], pl[2], pl[3], pl[4]) end
+	}) do
+		local pos = pl[2]
+		if pos.Magnitude > 100 then pos *= 2 end -- the map was doubled
+		prop(punk, pl[1], pos, pl[3], pl[4])
+	end
 
 	-- hamster citizens strolling the ring road and the avenues
 	local paths = {}
@@ -485,8 +497,8 @@ function LobbyCity.build(f)
 		P(city, { Size = Vector3.new(3, 0.1, 0.4), CFrame = CFrame.new(math.cos(a) * 80, -0.03, math.sin(a) * 80) * CFrame.Angles(0, -a, 0), Color = Color3.fromRGB(230, 200, 90), Material = NEON, Transparency = 0.4, CanCollide = false })
 	end
 	for _, dir in ipairs({ Vector3.new(0, 0, -1), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0) }) do
-		local mid = dir * 140
-		P(city, { Size = Vector3.new(dir.Z ~= 0 and 14 or 110, 0.1, dir.X ~= 0 and 14 or 110), Position = mid + Vector3.new(0, -0.05, 0), Color = Color3.fromRGB(42, 38, 50), Material = Enum.Material.Asphalt, CanCollide = false })
+		local mid = dir * 235
+		P(city, { Size = Vector3.new(dir.Z ~= 0 and 16 or 300, 0.1, dir.X ~= 0 and 16 or 300), Position = mid + Vector3.new(0, -0.05, 0), Color = Color3.fromRGB(42, 38, 50), Material = Enum.Material.Asphalt, CanCollide = false })
 	end
 
 	-- hanging lamps under the cave ceiling
@@ -499,8 +511,31 @@ function LobbyCity.build(f)
 		Build.light(lamp, lamp.Color, 40, 1.2)
 	end
 
+	---------------------------------------------------------------- avenue blocks: tenement rows lining the four avenues
+	local function avenueRows(dir, from, to, shopsList)
+		local side = Vector3.new(-dir.Z, 0, dir.X) -- perpendicular
+		for _, sgn in ipairs({ -1, 1 }) do
+			local d = from
+			local k = 0
+			while d < to do
+				local w = rng:NextInteger(14, 19)
+				k += 1
+				local center = dir * (d + w / 2) + side * sgn * 18
+				local cf = CFrame.lookAt(center, center - side * sgn) -- face the avenue
+				local shop = shopsList and shopsList[(k + (sgn > 0 and 1 or 0)) % #shopsList + 1] or nil
+				if k % 2 == 1 then shop = nil end
+				tenement(city, cf, rng:NextInteger(2, 6), w, 14, rng, shop)
+				d += w + 6
+			end
+		end
+	end
+	local avenueShops = { { "NIBBLE DINER", GOLD, "ร้านข้าวหนู" }, { "PAW TATTOO", PINK, "สักลายอุ้งเท้า" }, { "RADIO SHACK", CYAN, "ร้านวิทยุ" }, { "CHEESE MART", GOLD, "ชีสมาร์ท" }, { "SEED BANK", Color3.fromRGB(140, 255, 120), "ธนาคารเมล็ด" } }
+	avenueRows(Vector3.new(0, 0, -1), 96, 270, avenueShops)
+	avenueRows(Vector3.new(1, 0, 0), 96, 262, avenueShops)
+	avenueRows(Vector3.new(0, 0, 1), 96, 212, avenueShops)
+
 	---------------------------------------------------------------- NORTH: Wheelworks factory
-	local fc = Vector3.new(0, 0, -150)
+	local fc = Vector3.new(0, 0, -330)
 	local fac = Instance.new("Folder")
 	fac.Name = "Wheelworks"
 	fac.Parent = city
@@ -581,11 +616,11 @@ function LobbyCity.build(f)
 	neonSign(fac, CFrame.new(fc + Vector3.new(0, H - 3, D / 2 + 0.8)) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(34, 5), "WHEELWORKS", GOLD, "โรงงานพลังล้อหนู")
 	goldenSeed(city, "factory", fc + Vector3.new(-26, 23.6, -8)) -- up on the catwalk
 	-- factory-district tenements flanking the yard
-	street(city, CFrame.lookAt(Vector3.new(-128, 0, -86), Vector3.new(0, 0, 0)), 3, rng)
-	street(city, CFrame.lookAt(Vector3.new(52, 0, -126), Vector3.new(0, 0, 0)), 3, rng)
+	street(city, CFrame.lookAt(Vector3.new(-120, 0, -300), Vector3.new(0, 0, -330)), 3, rng)
+	street(city, CFrame.lookAt(Vector3.new(60, 0, -300), Vector3.new(0, 0, -330)), 3, rng)
 
 	---------------------------------------------------------------- EAST: tower district + parkour scaffold
-	local pk = Vector3.new(150, 0, 0)
+	local pk = Vector3.new(320, 0, 0)
 	local steps = 26
 	for i = 1, steps do
 		local a = i * 0.55
@@ -616,11 +651,11 @@ function LobbyCity.build(f)
 		if LobbyCity.onReward then LobbyCity.onReward(player, "🏆 พิชิตหอคอย! รับ 500 เหรียญ (รับได้วันละครั้ง)") end
 	end)
 	goldenSeed(city, "tower", top.Position + Vector3.new(6, 2.6, 0))
-	street(city, CFrame.new(112, 0, -14) * CFrame.Angles(0, math.rad(90), 0), 2, rng, { { "SQUEAK BAR", PINK, "บาร์น้ำเมล็ด" } })
-	street(city, CFrame.new(112, 0, 66) * CFrame.Angles(0, math.rad(90), 0), 2, rng, { { "GEAR SHOP", CYAN, "ร้านอะไหล่ล้อ" } })
+	street(city, CFrame.new(282, 0, -24) * CFrame.Angles(0, math.rad(90), 0), 3, rng, { { "SQUEAK BAR", PINK, "บาร์น้ำเมล็ด" } })
+	street(city, CFrame.new(282, 0, 96) * CFrame.Angles(0, math.rad(90), 0), 3, rng, { { "GEAR SHOP", CYAN, "ร้านอะไหล่ล้อ" } })
 
 	---------------------------------------------------------------- SOUTH: river, bridge, tenements across the water
-	local rz = 120
+	local rz = 240
 	for _, side in ipairs({ -1, 1 }) do
 		P(city, { Size = Vector3.new(R * 2, 2, 1.6), Position = Vector3.new(0, 0, rz + side * 9), Color = Color3.fromRGB(96, 84, 110), Material = Enum.Material.Cobblestone })
 		for x = -R + 10, R - 10, 12 do
@@ -647,11 +682,11 @@ function LobbyCity.build(f)
 	goldenSeed(city, "waterfall", wf + Vector3.new(-3, 2, 0))
 	-- tenement blocks lining the far bank (two rows facing the river)
 	local tallest, tallH
-	local x = -140
-	for i = 1, 9 do
+	local x = -320
+	for i = 1, 22 do
 		local w = rng:NextInteger(14, 20)
 		local floors = rng:NextInteger(3, 7)
-		local pos = Vector3.new(x + w / 2, 0, 152)
+		local pos = Vector3.new(x + w / 2, 0, 272)
 		if pos.Magnitude < R - 20 then
 			local b, h = tenement(city, CFrame.new(pos), floors, w, 16, rng, i % 3 == 1 and { ({ "NOODLE DEN", "LAUNDRY", "CHEESE MART" })[(i // 3) % 3 + 1], ({ PINK, CYAN, GOLD })[(i // 3) % 3 + 1] } or nil)
 			if not tallH or h > tallH then tallest, tallH = b, h end
@@ -665,17 +700,17 @@ function LobbyCity.build(f)
 		{ "BUBBLE TEA", CYAN, "ชานมฟรี!" }, { "SEED STORE", GOLD, "เมล็ดสด" }, { "PET CLINIC", PINK, "หมอสัตว์" },
 	}
 	-- north side of the avenue (facing south)
-	local ax = -84
-	for i = 1, 3 do
+	local ax = -90
+	for i = 1, 7 do
 		local w = 16
-		tenement(city, CFrame.new(ax - w / 2, 0, -18) * CFrame.Angles(0, math.rad(0), 0) * CFrame.Angles(0, math.rad(180), 0), rng:NextInteger(2, 4), w, 14, rng, shops[i])
+		tenement(city, CFrame.new(ax - w / 2, 0, -18) * CFrame.Angles(0, math.rad(180), 0), rng:NextInteger(2, 5), w, 14, rng, shops[i])
 		ax -= w + 6
 	end
 	-- south side of the avenue (facing north)
-	ax = -84
-	for i = 1, 3 do
+	ax = -90
+	for i = 1, 7 do
 		local w = 16
-		tenement(city, CFrame.new(ax - w / 2, 0, 18), rng:NextInteger(2, 4), w, 14, rng, { ({ "SPARK RADIO", "CHEESE CAFE", "WHEEL GYM" })[i], ({ PINK, GOLD, CYAN })[i] })
+		tenement(city, CFrame.new(ax - w / 2, 0, 18), rng:NextInteger(2, 5), w, 14, rng, i <= 3 and { ({ "SPARK RADIO", "CHEESE CAFE", "WHEEL GYM" })[i], ({ PINK, GOLD, CYAN })[i] } or nil)
 		ax -= w + 6
 	end
 	-- the free bubble tea counter in front of the first shop
@@ -691,11 +726,12 @@ function LobbyCity.build(f)
 		if bp:FindFirstChild("ชานมไข่มุก") or (char and char:FindFirstChild("ชานมไข่มุก")) then return end
 		makeTea().Parent = bp
 	end)
-	goldenSeed(city, "teashop", Vector3.new(-160, 1.4, 0)) -- at the far end of Seed Street
+	goldenSeed(city, "teashop", Vector3.new(-262, 1.4, 0)) -- at the far end of Seed Street
 	neonSign(city, CFrame.new(-72, 12, 0) * CFrame.Angles(0, math.rad(-90), 0), Vector2.new(20, 4), "SEED STREET", PINK, "ถนนเมล็ดทอง")
 	cable(city, Vector3.new(-90, 16, -18), Vector3.new(-90, 16, 18), PINK, 3)
 	cable(city, Vector3.new(-112, 16, -18), Vector3.new(-112, 16, 18), CYAN, 3)
 	cable(city, Vector3.new(-134, 16, -18), Vector3.new(-134, 16, 18), GOLD, 3)
+	for xx = -160, -240, -22 do cable(city, Vector3.new(xx, 16, -18), Vector3.new(xx, 16, 18), ({ PINK, CYAN, GOLD })[(math.abs(xx) // 22) % 3 + 1], 3) end
 
 	LobbyCity.punk(city)
 	return city
