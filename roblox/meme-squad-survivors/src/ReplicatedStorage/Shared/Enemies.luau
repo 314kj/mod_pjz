@@ -80,6 +80,31 @@ Enemies.Bosses = {
 		fur = Color3.fromRGB(255, 140, 90), belly = Color3.fromRGB(255, 220, 180), outfit = { "tiara", "cape", "headband" }, skills = { "bombs", "spitstorm" } },
 	{ id = "DivaSqueaks", name = "Diva Squeaks", hp = 2400, speed = 8, dmg = 30, size = 3.0, xp = 130, seeds = 130,
 		fur = Color3.fromRGB(255, 170, 220), belly = Color3.fromRGB(255, 235, 250), outfit = { "tiara", "shades", "cape" }, skills = { "hype", "spitstorm", "blink" } },
+	-- 2026-12-18: 12 more bosses so every boss wave rolls a surprise
+	{ id = "GrannyFluff", name = "Granny Fluffington", hp = 1100, speed = 5, dmg = 20, size = 3.0, xp = 70, seeds = 70,
+		fur = Color3.fromRGB(225, 220, 215), belly = Color3.fromRGB(250, 245, 240), outfit = { "nursecap", "apron", "bag" }, skills = { "heal", "summon", "slam" } },
+	{ id = "SumoMochi", name = "Yokozuna Mochi", hp = 1600, speed = 5, dmg = 30, size = 4.0, xp = 90, seeds = 90,
+		fur = Color3.fromRGB(250, 225, 190), belly = Color3.fromRGB(255, 245, 225), outfit = { "mawashi", "topknot" }, skills = { "slam", "dash", "shield" } },
+	{ id = "SheriffChaw", name = "Sheriff Chaw", hp = 1200, speed = 8, dmg = 26, size = 2.9, xp = 80, seeds = 80,
+		fur = Color3.fromRGB(190, 140, 90), belly = Color3.fromRGB(240, 215, 180), outfit = { "cowboy", "bandana", "sneakers" }, skills = { "snipe", "dash", "spit" } },
+	{ id = "ChefFlambe", name = "Chef Flambé", hp = 1500, speed = 6, dmg = 26, size = 3.2, xp = 90, seeds = 90,
+		fur = Color3.fromRGB(245, 200, 150), belly = Color3.fromRGB(255, 240, 220), outfit = { "chefhat", "apron" }, skills = { "bombs", "spitstorm" } },
+	{ id = "ArchmageWhiskers", name = "Archmage Whiskers", hp = 1900, speed = 6, dmg = 28, size = 3.0, xp = 110, seeds = 110,
+		fur = Color3.fromRGB(150, 130, 200), belly = Color3.fromRGB(225, 215, 245), outfit = { "wizardhat", "cape" }, skills = { "blink", "laser", "summon" } },
+	{ id = "DiscoDuke", name = "Disco Duke", hp = 1700, speed = 9, dmg = 26, size = 3.0, xp = 100, seeds = 100,
+		fur = Color3.fromRGB(240, 150, 90), belly = Color3.fromRGB(255, 225, 190), outfit = { "afro", "shades", "bowtie" }, skills = { "hype", "spitstorm", "dash" } },
+	{ id = "MitosisMo", name = "Mitosis Mo", hp = 1400, speed = 7, dmg = 22, size = 3.4, xp = 100, seeds = 100,
+		fur = Color3.fromRGB(150, 230, 170), belly = Color3.fromRGB(225, 255, 230), outfit = { "partyhat", "bib" }, skills = { "split", "revive", "sprint", "summon" } },
+	{ id = "RoninRuffles", name = "Ronin Ruffles", hp = 2100, speed = 10, dmg = 32, size = 2.8, xp = 120, seeds = 120,
+		fur = Color3.fromRGB(110, 90, 80), belly = Color3.fromRGB(220, 200, 180), outfit = { "topknot", "scarf", "headband" }, skills = { "dash", "blink", "slam" } },
+	{ id = "FrostFluff", name = "Frostbite Fluffball", hp = 2300, speed = 5, dmg = 26, size = 3.4, xp = 120, seeds = 120,
+		fur = Color3.fromRGB(190, 225, 250), belly = Color3.fromRGB(240, 250, 255), outfit = { "beanie", "scarf" }, skills = { "volley", "shield", "spitstorm" } },
+	{ id = "AdmiralIronwhisk", name = "Admiral Ironwhisk", hp = 2700, speed = 4, dmg = 30, size = 3.6, xp = 135, seeds = 135,
+		fur = Color3.fromRGB(140, 140, 150), belly = Color3.fromRGB(215, 215, 225), outfit = { "pirate", "eyepatch", "armor" }, skills = { "volley", "laser", "bombs" } },
+	{ id = "MegaNugget", name = "Mega Nugget", hp = 2900, speed = 3, dmg = 34, size = 4.4, xp = 140, seeds = 140,
+		fur = Color3.fromRGB(250, 200, 120), belly = Color3.fromRGB(255, 240, 210), outfit = { "crown", "bib" }, skills = { "revive", "summon", "slam" } },
+	{ id = "RocketRacer", name = "Rocket Racer Zoom", hp = 1800, speed = 12, dmg = 24, size = 2.7, xp = 110, seeds = 110,
+		fur = Color3.fromRGB(230, 90, 80), belly = Color3.fromRGB(255, 220, 200), outfit = { "helmet", "scarf", "sneakers" }, skills = { "sprint", "dash", "bombs" } },
 }
 
 Enemies.BossById = {}
@@ -116,12 +141,19 @@ function Enemies.skinned(def, mapId)
 	skinCache[key] = c
 	return c
 end
--- boss for a boss wave: odd boss waves use the map's signature boss, the rest cycle through all bosses
-function Enemies.bossFor(wave, mapId)
-	local idx = math.floor(wave / 10)
+-- boss for a boss wave: a random boss every time (never the same one twice in a row).
+-- The map's signature boss shows up 30% of the time; the toughest bosses only appear from wave 30.
+function Enemies.bossFor(wave, mapId, rng, lastId)
+	rng = rng or Random.new()
 	local skin = Enemies.MapSkins[mapId]
-	if skin and idx % 2 == 1 and Enemies.BossById[skin.boss] then return Enemies.BossById[skin.boss] end
-	return Enemies.Bosses[(idx - 1) % #Enemies.Bosses + 1]
+	if skin and skin.boss ~= lastId and Enemies.BossById[skin.boss] and rng:NextNumber() < 0.3 then
+		return Enemies.BossById[skin.boss]
+	end
+	local list = {}
+	for _, b in ipairs(Enemies.Bosses) do
+		if b.id ~= lastId and (wave >= 30 or b.hp <= 2000) then table.insert(list, b) end
+	end
+	return list[rng:NextInteger(1, #list)]
 end
 
 -- enemy weight table for a wave

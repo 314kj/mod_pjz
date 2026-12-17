@@ -1907,8 +1907,10 @@ Push.OnClientEvent:Connect(function(topic, data)
 			FX.banner("BOSS!", "👑 " .. data.boss.name, C.red)
 			FX.flash(C.red, 0.4)
 			Sounds.play("boss")
+			Sounds.music("musicBoss")
 			if FX.shake then FX.shake(1.4, 0.8) end
 		elseif data.boss == false then
+			if state.bossShown and data.state ~= "Over" then Sounds.music("musicBattle") end
 			state.bossShown = false
 		end
 		if data.state ~= lastRunState then

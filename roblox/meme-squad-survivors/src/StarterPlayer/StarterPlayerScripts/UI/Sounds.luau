@@ -22,9 +22,17 @@ Sounds.Ids = {
 	hatch = 9113959343, -- egg crack
 	reveal = 73774648241042, -- rare item / pet reveal
 	musicLobby = 89402602954424,
-	musicBattle = 1842261711,
+	-- run music: full-length tracks from the Roblox audio library (APM / DistroKid, free to use in experiences)
+	musicBattle1 = 134324160901088, -- Fast Drum & Bass Action Soundtrack (3:21)
+	musicBattle2 = 127134798117723, -- Drum & Bass Action OST, Gaming Edition (3:18)
+	musicBattle3 = 129308887042999, -- Inside The Machine, APM (3:03)
+	musicBattle4 = 133054925243074, -- Time Chasing, APM (2:32)
+	musicBoss1 = 125421681778301, -- Epic Boss Fight (4:44)
+	musicBoss2 = 80679016797828, -- Bloodmoons Beginning (3:05)
 }
-Sounds.Volume = { musicLobby = 0.25, musicBattle = 0.22, hover = 0.25, coin = 0.35, kill = 0.3 }
+Sounds.BATTLE = { "musicBattle1", "musicBattle2", "musicBattle3", "musicBattle4" }
+Sounds.BOSS = { "musicBoss1", "musicBoss2" }
+Sounds.Volume = { musicLobby = 0.25, musicBattle1 = 0.3, musicBattle2 = 0.3, musicBattle3 = 0.3, musicBattle4 = 0.3, musicBoss1 = 0.34, musicBoss2 = 0.34, hover = 0.25, coin = 0.35, kill = 0.3 }
 
 local cache = {}
 local function get(name)
@@ -57,6 +65,16 @@ end
 
 local current
 function Sounds.music(name)
+	-- "musicBattle" picks one run track at random (kept for the whole run); "musicBoss" picks a boss track
+	if name == "musicBattle" then
+		Sounds.runTrack = Sounds.runTrack or Sounds.BATTLE[math.random(1, #Sounds.BATTLE)]
+		name = Sounds.runTrack
+	elseif name == "musicBoss" then
+		if current and string.find(current.Name, "musicBoss") then return end
+		name = Sounds.BOSS[math.random(1, #Sounds.BOSS)]
+	elseif name == "musicLobby" then
+		Sounds.runTrack = nil -- next run rolls a new track
+	end
 	if current and current.Name == "SFX_" .. tostring(name) then return end
 	if current then current:Stop() end
 	current = name and get(name)

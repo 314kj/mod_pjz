@@ -471,11 +471,14 @@ killEnemy = function(run, e, ps)
 		elseif sk == "revive" and not e.revived then
 			fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 4, Color3.fromRGB(140, 255, 120), 0.6)
 			task.delay(1.2, function()
-				if RunManager.runs[run.id] then spawnEnemy(run, e.typeId, { pos = pos, force = true, revived = true, hpMult = 0.4 }) end
+				if RunManager.runs[run.id] then spawnEnemy(run, e.typeId, { pos = pos, force = true, revived = true, hpMult = 0.4, boss = e.boss and e.def or nil }) end
 			end)
 		end
 	end
-	if e.boss then
+	local bossComesBack = e.boss and not e.revived and table.find(e.skills, "revive")
+	if bossComesBack then
+		toast(run, "บอส " .. e.def.name .. " ยังไม่ตาย! กำลังลุกขึ้นมาใหม่", Color3.fromRGB(140, 255, 120))
+	elseif e.boss then
 		run.boss = nil
 		toast(run, "บอส " .. e.def.name .. " ล้มแล้ว!", Color3.fromRGB(255, 220, 80))
 		for p in pairs(run.players) do
@@ -1551,8 +1554,9 @@ local function runWave(run)
 	pushRun(run)
 	for _, ps in pairs(run.players) do pushPlayer(run, ps) end
 	if wave % 10 == 0 then
-		local bossDef = Enemies.bossFor(wave, run.map.id)
-		run.bossCycle = math.floor((wave / 10 - 1) / #Enemies.Bosses)
+		local bossDef = Enemies.bossFor(wave, run.map.id, run.rng, run.lastBossId)
+		run.lastBossId = bossDef.id
+		run.bossCycle = math.floor((wave / 10 - 1) / 8) -- strength steps every 80 waves (same pace as before the roster grew)
 		spawnEnemy(run, bossDef.id, { boss = bossDef, force = true, pos = run.endless and EndlessMap.spawnPoint(run, run.rng) or (run.origin + Vector3.new(0, 0, -HALF + 15)) })
 		toast(run, "⚠ บอสมาแล้ว: " .. bossDef.name, Color3.fromRGB(255, 80, 200))
 	end
