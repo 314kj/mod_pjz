@@ -3,11 +3,11 @@ local Meta = {}
 
 ---------------------------------------------------------------- play modes
 Meta.Modes = {
-	Solo = { name = "เล่นคนเดียว", xp = 1.0, enemyHP = 1.0, enemyDmg = 1.0, spawn = 1.0, maxPlayers = 1, color = Color3.fromRGB(80, 220, 255), desc = "XP 100% ศัตรูปกติ" },
-	Friends = { name = "ตั้งทีม", xp = 1.5, enemyHP = 1.35, enemyDmg = 1.2, spawn = 1.25, maxPlayers = 12, color = Color3.fromRGB(255, 120, 220), desc = "XP 150% ศัตรูโหดขึ้น" },
-	Public = { name = "จับคู่สาธารณะ", xp = 2.0, enemyHP = 1.8, enemyDmg = 1.45, spawn = 1.5, maxPlayers = 12, color = Color3.fromRGB(255, 200, 60), desc = "XP 200% ศัตรูโหดสุด" },
+	Solo = { name = "เล่นคนเดียว", xp = 1.0, enemyHP = 1.0, enemyDmg = 1.0, spawn = 1.0, maxPlayers = 1, color = Color3.fromRGB(70, 150, 120), desc = "XP 100% ศัตรูปกติ" },
+	Friends = { name = "ตั้งทีม", xp = 1.5, enemyHP = 1.35, enemyDmg = 1.2, spawn = 1.25, maxPlayers = 12, color = Color3.fromRGB(200, 84, 84), desc = "XP 150% ศัตรูโหดขึ้น" },
+	Public = { name = "จับคู่สาธารณะ", xp = 2.0, enemyHP = 1.8, enemyDmg = 1.45, spawn = 1.5, maxPlayers = 12, color = Color3.fromRGB(214, 146, 44), desc = "XP 200% ศัตรูโหดสุด" },
 }
-Meta.Modes.Endless = { name = "Endless ไร้ขอบ", xp = 1.0, enemyHP = 1.0, enemyDmg = 1.0, spawn = 1.1, maxPlayers = 1, color = Color3.fromRGB(150, 255, 140), desc = "แมพไร้ขอบ เซฟออกได้" }
+Meta.Modes.Endless = { name = "Endless ไร้ขอบ", xp = 1.0, enemyHP = 1.0, enemyDmg = 1.0, spawn = 1.1, maxPlayers = 1, color = Color3.fromRGB(104, 150, 70), desc = "แมพไร้ขอบ เซฟออกได้" }
 Meta.ModeOrder = { "Solo", "Friends", "Public", "Endless" }
 
 ---------------------------------------------------------------- difficulty 1-10 (picked per room)
@@ -22,7 +22,7 @@ for d = 1, 10 do
 	Meta.Difficulties[d] = {
 		level = d, name = DIFF_NAMES[d], maxWave = Meta.MAX_WAVES[d],
 		hp = 0.8 + (d - 1) * 0.36, dmg = 0.8 + (d - 1) * 0.2, spawn = 0.9 + (d - 1) * 0.1, reward = 0.9 + (d - 1) * 0.25,
-		color = Color3.fromRGB(80, 220, 255):Lerp(Color3.fromRGB(255, 40, 90), (d - 1) / 9),
+		color = Color3.fromRGB(110, 165, 90):Lerp(Color3.fromRGB(180, 50, 45), (d - 1) / 9),
 	}
 end
 

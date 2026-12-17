@@ -1,4 +1,4 @@
--- UI kit: neon idol-stage look (deep purple, magenta/cyan glow, sparkles, gradient strokes).
+-- UI kit: "cozy storybook" look (parchment panels, wooden frames, ink text, warm autumn palette).
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,17 +8,22 @@ local Sounds = require(script.Parent.Sounds)
 
 local Kit = {}
 
+-- names are kept from the old neon kit so every screen re-themes at once:
+-- pink = berry red, cyan = leaf teal, gold = honey, bg/panel = parchment shades, text = ink
 Kit.C = {
-	bg = Color3.fromRGB(22, 10, 40),
-	panel = Color3.fromRGB(38, 18, 66),
-	panel2 = Color3.fromRGB(66, 24, 104),
-	pink = Color3.fromRGB(255, 70, 200),
-	cyan = Color3.fromRGB(80, 220, 255),
-	gold = Color3.fromRGB(255, 210, 80),
-	text = Color3.fromRGB(255, 240, 252),
-	dim = Color3.fromRGB(200, 170, 225),
-	green = Color3.fromRGB(90, 230, 150),
-	red = Color3.fromRGB(255, 80, 110),
+	bg = Color3.fromRGB(222, 200, 158),
+	panel = Color3.fromRGB(244, 231, 203),
+	panel2 = Color3.fromRGB(232, 212, 170),
+	pink = Color3.fromRGB(196, 72, 78),
+	cyan = Color3.fromRGB(58, 138, 116),
+	gold = Color3.fromRGB(204, 132, 30),
+	text = Color3.fromRGB(64, 40, 22),
+	dim = Color3.fromRGB(128, 98, 66),
+	green = Color3.fromRGB(86, 150, 64),
+	red = Color3.fromRGB(196, 62, 50),
+	wood = Color3.fromRGB(128, 82, 46),
+	woodDark = Color3.fromRGB(84, 52, 28),
+	cream = Color3.fromRGB(255, 249, 232),
 }
 Kit.FONT = Enum.Font.FredokaOne
 Kit.BODY = Enum.Font.GothamMedium
@@ -48,7 +53,7 @@ local spinning = {}
 function Kit.glowStroke(parent, thickness, c1, c2)
 	local s = new("UIStroke", { Thickness = thickness or 3, Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = parent })
 	local g = new("UIGradient", { Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, c1 or Kit.C.pink), ColorSequenceKeypoint.new(0.5, c2 or Kit.C.cyan), ColorSequenceKeypoint.new(1, c1 or Kit.C.pink),
+		ColorSequenceKeypoint.new(0, c1 or Kit.C.gold), ColorSequenceKeypoint.new(0.5, c2 or Kit.C.wood), ColorSequenceKeypoint.new(1, c1 or Kit.C.gold),
 	}), Parent = s })
 	table.insert(spinning, g)
 	return s
@@ -56,15 +61,41 @@ end
 RunService.RenderStepped:Connect(function(dt)
 	for i = #spinning, 1, -1 do
 		local g = spinning[i]
-		if g.Parent then g.Rotation = (g.Rotation + dt * 60) % 360 else table.remove(spinning, i) end
+		if g.Parent then g.Rotation = (g.Rotation + dt * 18) % 360 else table.remove(spinning, i) end
 	end
 end)
 
+-- pick ink or cream text depending on what the label sits on (so old screens stay readable on the new palette)
+local function surfaceColor(obj)
+	for _ = 1, 4 do
+		if not obj or not obj:IsA("GuiObject") then return nil end
+		if obj.BackgroundTransparency < 0.6 then
+			local g = obj:FindFirstChildOfClass("UIGradient")
+			if g then
+				local ks = g.Color.Keypoints
+				local a, b = ks[1].Value, ks[#ks].Value
+				return a:Lerp(b, 0.5)
+			end
+			return obj.BackgroundColor3
+		end
+		obj = obj.Parent
+	end
+	return nil
+end
+function Kit.autoText(parent)
+	local c = surfaceColor(parent)
+	if not c then return Kit.C.text end
+	local lum = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+	return lum < 0.58 and Kit.C.cream or Kit.C.text
+end
+
 function Kit.text(parent, props)
-	local l = new("TextLabel", { BackgroundTransparency = 1, Font = Kit.FONT, TextColor3 = Kit.C.text, TextScaled = true, Parent = parent })
+	local l = new("TextLabel", { BackgroundTransparency = 1, Font = Kit.FONT, TextColor3 = Kit.autoText(parent), TextScaled = true, Parent = parent })
 	for k, v in pairs(props or {}) do if k ~= "Stroke" then l[k] = v end end
 	if props and props.Stroke ~= false then
-		new("UIStroke", { Color = Color3.fromRGB(60, 0, 80), Thickness = 1.5, Transparency = 0.2, Parent = l })
+		-- light paper halo behind dark ink, dark outline behind light text
+		local lightText = (l.TextColor3.R + l.TextColor3.G + l.TextColor3.B) > 1.9
+		new("UIStroke", { Color = lightText and Kit.C.woodDark or Kit.C.cream, Thickness = lightText and 1.5 or 1, Transparency = lightText and 0.15 or 0.45, Parent = l })
 	end
 	return l
 end
@@ -81,7 +112,7 @@ end
 
 function Kit.sparkles(parent, n, color)
 	for i = 1, n do
-		local s = Kit.star(parent, UDim2.fromScale(math.random(), math.random()), math.random(6, 14), color or (i % 2 == 0 and Kit.C.pink or Color3.new(1, 1, 1)))
+		local s = Kit.star(parent, UDim2.fromScale(math.random(), math.random()), math.random(6, 12), color or (i % 2 == 0 and Kit.C.gold or Kit.C.cream))
 		task.spawn(function()
 			while s.Parent do
 				local t = math.random(8, 18) / 10
@@ -95,23 +126,38 @@ end
 
 function Kit.panel(parent, size, pos, title, opts)
 	opts = opts or {}
+	-- wooden frame behind the parchment
 	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Kit.C.panel, Parent = parent })
-	Kit.corner(f, 20)
-	Kit.gradient(f, Kit.C.panel2, Kit.C.panel, 120)
-	Kit.glowStroke(f, 3)
-	-- soft dot pattern
-	for i = 1, 14 do
-		new("Frame", { Size = UDim2.fromOffset(6, 6), Position = UDim2.fromScale(((i * 37) % 100) / 100, ((i * 53) % 100) / 100), BackgroundColor3 = Kit.C.pink, BackgroundTransparency = 0.85, BorderSizePixel = 0, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	Kit.corner(f, 16)
+	Kit.gradient(f, Color3.fromRGB(250, 240, 215), Color3.fromRGB(232, 210, 168), 120)
+	new("UIStroke", { Color = Kit.C.wood, Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
+	local inner = new("Frame", { Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), BackgroundTransparency = 1, Parent = f })
+	Kit.corner(inner, 12)
+	new("UIStroke", { Color = Kit.C.dim, Thickness = 1.5, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
+	-- paper specks + brass nails in the corners
+	for i = 1, 16 do
+		new("Frame", { Size = UDim2.fromOffset(3 + i % 3, 3 + i % 2), Position = UDim2.fromScale(((i * 37) % 100) / 100, ((i * 53) % 100) / 100), BackgroundColor3 = Kit.C.wood, BackgroundTransparency = 0.88, BorderSizePixel = 0, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	end
-	Kit.sparkles(f, opts.sparkles or 6)
+	for _, c in ipairs({ UDim2.new(0, 10, 0, 10), UDim2.new(1, -10, 0, 10), UDim2.new(0, 10, 1, -10), UDim2.new(1, -10, 1, -10) }) do
+		local nail = new("Frame", { Size = UDim2.fromOffset(9, 9), Position = c, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(190, 150, 80), ZIndex = 3, Parent = f })
+		Kit.corner(nail, 99)
+		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1, Parent = nail })
+	end
+	if (opts.sparkles or 0) > 0 then Kit.sparkles(f, math.min(4, opts.sparkles)) end
 	if title then
-		local rib = new("Frame", { Size = UDim2.new(0.55, 0, 0, 44), Position = UDim2.new(0.5, 0, 0, -16), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.pink, Parent = f, ZIndex = 3 })
-		Kit.corner(rib, 14)
-		Kit.gradient(rib, Kit.C.pink, Color3.fromRGB(150, 60, 255), 0)
-		new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Parent = rib })
-		Kit.text(rib, { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = title, ZIndex = 4 })
-		Kit.star(rib, UDim2.new(0, -6, 0.5, 0), 22, Kit.C.gold)
-		Kit.star(rib, UDim2.new(1, 6, 0.5, 0), 22, Kit.C.gold)
+		-- wooden sign hanging over the top edge
+		local rib = new("Frame", { Size = UDim2.new(0.5, 0, 0, 46), Position = UDim2.new(0.5, 0, 0, -20), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.wood, Parent = f, ZIndex = 3 })
+		Kit.corner(rib, 10)
+		Kit.gradient(rib, Color3.fromRGB(170, 112, 62), Color3.fromRGB(116, 72, 38), 90)
+		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 3, Parent = rib })
+		for k = 1, 2 do
+			new("Frame", { Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, k / 3, 0), BackgroundColor3 = Kit.C.woodDark, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 3, Parent = rib })
+		end
+		Kit.text(rib, { Size = UDim2.new(1, -24, 1, -10), Position = UDim2.fromOffset(12, 5), Text = title, TextColor3 = Kit.C.cream, ZIndex = 4 })
+		for _, x in ipairs({ 0, 1 }) do
+			local leaf = Kit.text(rib, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(x, x == 0 and -14 or 14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "🍂", Stroke = false, ZIndex = 5 })
+			leaf.Rotation = x == 0 and -20 or 20
+		end
 	end
 	if opts.close then
 		local x = Kit.button(f, "X", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
@@ -122,12 +168,12 @@ function Kit.panel(parent, size, pos, title, opts)
 end
 
 local STYLES = {
-	pink = { Kit.C.pink, Color3.fromRGB(170, 40, 220) },
-	cyan = { Kit.C.cyan, Color3.fromRGB(60, 110, 255) },
-	gold = { Kit.C.gold, Color3.fromRGB(255, 130, 40) },
-	green = { Kit.C.green, Color3.fromRGB(30, 160, 120) },
-	red = { Kit.C.red, Color3.fromRGB(190, 30, 90) },
-	dark = { Color3.fromRGB(80, 50, 120), Color3.fromRGB(50, 30, 80) },
+	pink = { Color3.fromRGB(222, 104, 100), Color3.fromRGB(168, 56, 62) }, -- berry
+	cyan = { Color3.fromRGB(104, 178, 146), Color3.fromRGB(52, 120, 96) }, -- leaf
+	gold = { Color3.fromRGB(248, 194, 86), Color3.fromRGB(206, 134, 40) }, -- honey
+	green = { Color3.fromRGB(140, 192, 96), Color3.fromRGB(82, 140, 60) }, -- moss
+	red = { Color3.fromRGB(214, 86, 70), Color3.fromRGB(156, 44, 38) }, -- brick
+	dark = { Color3.fromRGB(160, 112, 72), Color3.fromRGB(112, 72, 44) }, -- wood
 }
 
 function Kit.button(parent, text, style, size, pos, onClick)
@@ -135,10 +181,14 @@ function Kit.button(parent, text, style, size, pos, onClick)
 	local b = new("TextButton", { Size = size, Position = pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Text = "", Parent = parent })
 	Kit.corner(b, 12)
 	local g = Kit.gradient(b, st[1], st[2], 90)
-	new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
-	local shine = new("Frame", { Size = UDim2.new(1, -8, 0.4, 0), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = b })
+	new("UIStroke", { Color = Kit.C.woodDark, Thickness = 2.5, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	local shine = new("Frame", { Size = UDim2.new(1, -10, 0.36, 0), Position = UDim2.fromOffset(5, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, BorderSizePixel = 0, Parent = b })
 	Kit.corner(shine, 10)
-	local l = Kit.text(b, { Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), Text = text, Name = "Label" })
+	-- stitched edge, like a cloth label
+	local stitch = new("Frame", { Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1, Parent = b })
+	Kit.corner(stitch, 9)
+	new("UIStroke", { Color = Kit.C.cream, Thickness = 1, Transparency = 0.55, Parent = stitch })
+	local l = Kit.text(b, { Size = UDim2.new(1, -12, 1, -10), Position = UDim2.fromOffset(6, 5), Text = text, Name = "Label", TextColor3 = Kit.C.cream })
 	local scale = new("UIScale", { Parent = b })
 	b.MouseEnter:Connect(function()
 		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.06 }):Play()
