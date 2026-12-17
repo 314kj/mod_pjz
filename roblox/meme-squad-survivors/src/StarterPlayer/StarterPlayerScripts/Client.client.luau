@@ -200,7 +200,7 @@ screens.Play = function(holder)
 		local m = Kit.text(hero, { Size = UDim2.fromOffset(90, 90), Position = UDim2.new(i == 1 and 0 or 1, i == 1 and 20 or -110, 0, 15), Text = em, Stroke = false, ZIndex = 3, Visible = i ~= 2 })
 		FX.bob(m, 6 + i)
 	end
-	local logo = Kit.text(hero, { Size = UDim2.new(1, -260, 0, 64), Position = UDim2.fromOffset(130, 10), Text = "HAMSTER SURVIVORS", ZIndex = 4 })
+	local logo = Kit.text(hero, { Size = UDim2.new(1, -260, 0, 64), Position = UDim2.fromOffset(130, 10), Text = "HAMSTER SURVIVAL", ZIndex = 4 })
 	Kit.gradient(logo, Color3.new(1, 1, 1), C.gold, 90)
 	local ls = logo:FindFirstChildOfClass("UIStroke")
 	if ls then ls.Thickness = 5 ls.Color = Color3.fromRGB(90, 0, 120) end

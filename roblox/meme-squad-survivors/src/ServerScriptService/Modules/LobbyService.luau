@@ -103,7 +103,7 @@ function LobbyService.buildLobby()
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Text = "HAMSTER SURVIVORS ★ Spark Squad"
+	t.Text = "HAMSTER SURVIVAL ★ Spark Squad"
 	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.TextColor3 = Color3.fromRGB(255, 220, 250)
