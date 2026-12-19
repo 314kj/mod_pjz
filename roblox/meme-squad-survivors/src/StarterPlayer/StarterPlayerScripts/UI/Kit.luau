@@ -1,5 +1,5 @@
--- UI kit: "Wheelhouse morning" look (matches the floating meadow lobby): deep sky-teal cards with a cream frame,
--- sunflower title pills, coral / teal / sunflower buttons. Every screen re-themes from Kit.C and STYLES.
+-- UI kit: "Acorn Hollow" storybook look (matches the oak-tree village lobby): carved oak cards with cream trims and leaf sprigs,
+-- cream paper title signs, honey-wood / leaf / berry buttons. Every screen re-themes from Kit.C and STYLES.
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,22 +12,22 @@ local Kit = {}
 -- names are kept from the old neon kit so every screen re-themes at once:
 -- pink = berry red, cyan = leaf teal, gold = honey, bg/panel = parchment shades, text = ink
 Kit.C = {
-	-- "Wheelhouse morning" (2026-12-19): deep sky-teal cards, sunflower / coral / teal accents, honey-wood frames
-	bg = Color3.fromRGB(20, 44, 60),
-	panel = Color3.fromRGB(28, 60, 78),
-	panel2 = Color3.fromRGB(46, 88, 108),
-	pink = Color3.fromRGB(255, 122, 92), -- coral
-	cyan = Color3.fromRGB(70, 214, 194), -- portal teal
-	gold = Color3.fromRGB(255, 202, 52), -- sunflower
+	-- "Acorn Hollow" (2026-12-20): carved oak-wood cards, cream paper trims, leaf-green / berry / honey accents
+	bg = Color3.fromRGB(70, 46, 28),
+	panel = Color3.fromRGB(104, 70, 42),
+	panel2 = Color3.fromRGB(136, 96, 60),
+	pink = Color3.fromRGB(236, 116, 88), -- berry
+	cyan = Color3.fromRGB(132, 200, 96), -- leaf green
+	gold = Color3.fromRGB(255, 206, 96), -- honey
 	text = Color3.fromRGB(255, 246, 228),
-	dim = Color3.fromRGB(172, 204, 210),
+	dim = Color3.fromRGB(222, 198, 160),
 	green = Color3.fromRGB(140, 214, 110),
 	red = Color3.fromRGB(240, 92, 84),
 	wood = Color3.fromRGB(226, 172, 100), -- honey-wood frame
 	rust = Color3.fromRGB(176, 108, 62),
 	neonPink = Color3.fromRGB(255, 150, 120),
 	neonCyan = Color3.fromRGB(110, 230, 214),
-	woodDark = Color3.fromRGB(14, 32, 44),
+	woodDark = Color3.fromRGB(46, 28, 16),
 	cream = Color3.fromRGB(255, 246, 228),
 	ink = Color3.fromRGB(40, 30, 22),
 }
@@ -134,25 +134,32 @@ end
 
 function Kit.panel(parent, size, pos, title, opts)
 	opts = opts or {}
-	-- deep sky-teal card with a cream frame and a thin honey inner line
+	-- carved oak card: warm wood gradient, thick dark-bark rim, cream paper inner line, two leaf sprigs on the top corners
 	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.02, Parent = parent })
-	Kit.corner(f, 18)
-	Kit.gradient(f, Color3.fromRGB(36, 76, 96), Color3.fromRGB(18, 40, 56), 115)
-	new("UIStroke", { Color = Kit.C.cream, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
-	local inner = new("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, Parent = f })
-	Kit.corner(inner, 14)
-	new("UIStroke", { Color = Kit.C.wood, Thickness = 1.5, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
-	-- morning sheen across the top
-	local sheen = new("Frame", { Size = UDim2.new(1, -8, 0.22, 0), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(255, 240, 200), BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = f })
+	Kit.corner(f, 20)
+	Kit.gradient(f, Color3.fromRGB(132, 90, 56), Color3.fromRGB(86, 56, 34), 100)
+	new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
+	local inner = new("Frame", { Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), BackgroundTransparency = 1, Parent = f })
+	Kit.corner(inner, 15)
+	new("UIStroke", { Color = Kit.C.cream, Thickness = 2, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
+	for _, side in ipairs({ 0, 1 }) do
+		for k = 0, 1 do
+			local leaf = new("Frame", { Size = UDim2.fromOffset(30 - k * 8, 16 - k * 4), Position = UDim2.new(side, side == 0 and (6 + k * 18) or -(6 + k * 18), 0, 4 + k * 10), AnchorPoint = Vector2.new(side, 0.5), Rotation = (side == 0 and -30 or 30) + k * (side == 0 and 40 or -40), BackgroundColor3 = k == 0 and Color3.fromRGB(122, 184, 80) or Color3.fromRGB(94, 152, 64), BorderSizePixel = 0, ZIndex = 4, Parent = f })
+			Kit.corner(leaf, 99)
+			new("UIStroke", { Color = Color3.fromRGB(46, 84, 34), Thickness = 1.5, Parent = leaf })
+		end
+	end
+	-- soft lantern glow across the top
+	local sheen = new("Frame", { Size = UDim2.new(1, -8, 0.22, 0), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(255, 226, 160), BackgroundTransparency = 0.88, BorderSizePixel = 0, Parent = f })
 	Kit.corner(sheen, 14)
 	new("UIGradient", { Transparency = NumberSequence.new(0, 1), Rotation = 90, Parent = sheen })
 	if (opts.sparkles or 0) > 0 then Kit.sparkles(f, math.min(3, opts.sparkles), Kit.C.gold) end
 	if title then
-		-- sunflower pill over the top edge
+		-- cream paper sign hung over the top edge
 		local rib = new("Frame", { Size = UDim2.new(0.5, 0, 0, 46), Position = UDim2.new(0.5, 0, 0, -22), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), Parent = f, ZIndex = 3 })
-		Kit.corner(rib, 23)
-		Kit.gradient(rib, Color3.fromRGB(255, 214, 80), Color3.fromRGB(240, 170, 40), 90)
-		new("UIStroke", { Color = Kit.C.cream, Thickness = 3, Parent = rib })
+		Kit.corner(rib, 14)
+		Kit.gradient(rib, Color3.fromRGB(255, 244, 218), Color3.fromRGB(236, 214, 170), 90)
+		new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 3, Parent = rib })
 		Kit.text(rib, { Size = UDim2.new(1, -28, 1, -10), Position = UDim2.fromOffset(14, 5), Text = title, TextColor3 = Kit.C.ink, Stroke = false, ZIndex = 5 })
 	end
 	if opts.close then
@@ -164,12 +171,12 @@ function Kit.panel(parent, size, pos, title, opts)
 end
 
 local STYLES = {
-	pink = { Color3.fromRGB(255, 140, 104), Color3.fromRGB(214, 84, 66) }, -- coral
-	cyan = { Color3.fromRGB(90, 222, 202), Color3.fromRGB(30, 150, 140) }, -- portal teal
-	gold = { Color3.fromRGB(255, 216, 84), Color3.fromRGB(236, 160, 30) }, -- sunflower
-	green = { Color3.fromRGB(150, 222, 112), Color3.fromRGB(70, 150, 70) }, -- leaf
-	red = { Color3.fromRGB(246, 104, 90), Color3.fromRGB(170, 46, 44) },
-	dark = { Color3.fromRGB(52, 96, 116), Color3.fromRGB(24, 52, 68) }, -- deep sky
+	pink = { Color3.fromRGB(240, 128, 96), Color3.fromRGB(184, 70, 54) }, -- berry
+	cyan = { Color3.fromRGB(146, 206, 104), Color3.fromRGB(78, 142, 62) }, -- leaf
+	gold = { Color3.fromRGB(232, 178, 104), Color3.fromRGB(170, 108, 58) }, -- honey wood plank
+	green = { Color3.fromRGB(150, 214, 104), Color3.fromRGB(70, 140, 60) }, -- leaf
+	red = { Color3.fromRGB(232, 104, 84), Color3.fromRGB(160, 48, 40) },
+	dark = { Color3.fromRGB(140, 98, 62), Color3.fromRGB(96, 64, 38) }, -- oak
 }
 
 -- phones/tablets without a keyboard: drop the "(Q)"-style key hints from labels
@@ -186,7 +193,7 @@ function Kit.button(parent, text, style, size, pos, onClick)
 	local b = new("TextButton", { Size = size, Position = pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Text = "", Parent = parent })
 	Kit.corner(b, 12)
 	local g = Kit.gradient(b, st[1], st[2], 90)
-	new("UIStroke", { Color = Color3.fromRGB(14, 34, 46), Thickness = 2, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 2.5, Transparency = 0.05, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
 	local shine = new("Frame", { Size = UDim2.new(1, -10, 0.34, 0), Position = UDim2.fromOffset(5, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, BorderSizePixel = 0, Parent = b })
 	Kit.corner(shine, 10)
 	-- thin brass inner bevel, like a pressed metal plate

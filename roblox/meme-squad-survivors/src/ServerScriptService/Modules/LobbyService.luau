@@ -9,7 +9,7 @@ local Build = require(game:GetService("ReplicatedStorage").Shared.Build)
 local PetBuilder = require(game:GetService("ReplicatedStorage").Shared.PetBuilder)
 local DataService = require(script.Parent.DataService)
 local RunManager = require(script.Parent.RunManager)
-local LobbyWorld = require(script.Parent.LobbyWorld)
+local LobbyWorld = require(script.Parent.LobbyTree) -- Acorn Hollow (2026-12-20); the old Wheelhouse Island stays in LobbyWorld.luau
 
 local LobbyService = {}
 LobbyService.City = LobbyWorld

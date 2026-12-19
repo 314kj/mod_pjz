@@ -44,7 +44,7 @@ end
 local boards = {}
 local function makeBoard(title, pos, color)
 	-- wooden notice boards next to the RANKS hut on Wheelhouse Island, facing the main path
-	local part = Build.part({ Size = Vector3.new(14, 16, 0.8), CFrame = CFrame.lookAt(pos, Vector3.new(0, pos.Y, -22)), Color = Color3.fromRGB(20, 44, 60), Parent = workspace:WaitForChild("Lobby") })
+	local part = Build.part({ Size = Vector3.new(14, 16, 0.8), CFrame = CFrame.lookAt(pos, Vector3.new(0, pos.Y, -22)), Color = Color3.fromRGB(70, 46, 28), Parent = workspace:WaitForChild("Lobby") })
 	part.CanCollide = true
 	local frame = Build.part({ Size = Vector3.new(15.2, 17.2, 0.6), CFrame = part.CFrame * CFrame.new(0, 0, 0.45), Color = Color3.fromRGB(214, 160, 92), Material = Enum.Material.Wood, Parent = part.Parent })
 	for _, x in ipairs({ -6, 6 }) do
@@ -128,8 +128,8 @@ end
 Leaderboard.fmtHardest = fmtHardest
 
 function Leaderboard.buildBoards()
-	boards.total = makeBoard("🏆 ผ่าน wave รวมมากสุด", Vector3.new(50, 12, -50), Color3.fromRGB(255, 202, 52))
-	boards.hardest = makeBoard("🔥 ผ่านด่านยากสุด", Vector3.new(62, 12, -8), Color3.fromRGB(255, 122, 92))
+	boards.total = makeBoard("🏆 ผ่าน wave รวมมากสุด", Vector3.new(-80, 12, -62), Color3.fromRGB(255, 202, 52))
+	boards.hardest = makeBoard("🔥 ผ่านด่านยากสุด", Vector3.new(86, 12, -64), Color3.fromRGB(255, 122, 92))
 	fillBoard(boards.total, {}, fmtTotal)
 	fillBoard(boards.hardest, {}, fmtHardest)
 end

@@ -119,24 +119,49 @@ end
 
 ---------------------------------------------------------------- top bar (always visible)
 local top = new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Parent = layers.Lobby })
-local coinBox = new("Frame", { Size = UDim2.fromOffset(200, 44), Position = UDim2.new(1, -220, 0, 12), BackgroundColor3 = C.bg, Parent = top })
-Kit.corner(coinBox, 22)
-Kit.glowStroke(coinBox, 2, C.gold, C.pink)
+local plaque = new("Frame", { Size = UDim2.fromOffset(340, 116), Position = UDim2.fromOffset(14, 10), BackgroundColor3 = Color3.new(1, 1, 1), Parent = top })
+Kit.corner(plaque, 18)
+Kit.gradient(plaque, Color3.fromRGB(150, 102, 62), Color3.fromRGB(96, 62, 36), 100)
+new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 4, Parent = plaque })
+local avatarRing = new("Frame", { Size = UDim2.fromOffset(92, 92), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.fromRGB(255, 240, 210), Parent = plaque })
+Kit.corner(avatarRing, 999)
+new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 3, Parent = avatarRing })
+local avatarImg = new("ImageLabel", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1, Parent = avatarRing })
+Kit.corner(avatarImg, 999)
+task.spawn(setAvatar, avatarImg, player.UserId, true)
+for k = 0, 1 do
+	local leaf = new("Frame", { Size = UDim2.fromOffset(30 - k * 8, 15 - k * 4), Position = UDim2.new(1, -8 - k * 18, 0, 2 + k * 9), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 28 - k * 40, BackgroundColor3 = k == 0 and Color3.fromRGB(122, 184, 80) or Color3.fromRGB(94, 152, 64), BorderSizePixel = 0, ZIndex = 3, Parent = plaque })
+	Kit.corner(leaf, 99)
+	new("UIStroke", { Color = Color3.fromRGB(46, 84, 34), Thickness = 1.5, Parent = leaf })
+end
+local coinBox = new("Frame", { Size = UDim2.fromOffset(220, 40), Position = UDim2.fromOffset(112, 66), BackgroundColor3 = Color3.fromRGB(62, 40, 22), Parent = plaque })
+Kit.corner(coinBox, 20)
+new("UIStroke", { Color = Color3.fromRGB(232, 178, 104), Thickness = 2, Transparency = 0.3, Parent = coinBox })
 Kit.coin(coinBox, 34, UDim2.fromOffset(5, 5))
 local coinText = Kit.text(coinBox, { Size = UDim2.new(1, -54, 1, -10), Position = UDim2.fromOffset(46, 5), Text = "0", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
-local profBox = new("Frame", { Size = UDim2.fromOffset(300, 44), Position = UDim2.new(1, -530, 0, 12), BackgroundColor3 = C.bg, Parent = top })
-Kit.corner(profBox, 22)
-Kit.glowStroke(profBox, 2, C.cyan, C.pink)
+local profBox = new("Frame", { Size = UDim2.fromOffset(220, 46), Position = UDim2.fromOffset(112, 12), BackgroundTransparency = 1, Parent = plaque })
 local profText = Kit.text(profBox, { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 3), Text = "", TextXAlignment = Enum.TextXAlignment.Left })
 local profBtn = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5, Parent = profBox })
 profBtn.MouseButton1Click:Connect(function() Sounds.play("click") renderCard() end)
-local profXpBg = new("Frame", { Size = UDim2.new(1, -20, 0, 10), Position = UDim2.fromOffset(10, 28), BackgroundColor3 = Color3.fromRGB(50, 30, 80), Parent = profBox })
+local profXpBg = new("Frame", { Size = UDim2.new(1, -20, 0, 12), Position = UDim2.fromOffset(10, 30), BackgroundColor3 = Color3.fromRGB(58, 36, 20), Parent = profBox })
 Kit.corner(profXpBg, 5)
 local profXp = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = profXpBg })
 Kit.corner(profXp, 5)
-Kit.gradient(profXp, C.cyan, C.pink, 0)
+Kit.gradient(profXp, Color3.fromRGB(255, 220, 110), Color3.fromRGB(240, 170, 60), 0)
 
-local dailyBtn = Kit.button(top, "🎁", "gold", UDim2.fromOffset(44, 44), UDim2.new(1, -584, 0, 12), function()
+local rightCol = new("Frame", { Name = "RightColumn", Size = UDim2.fromOffset(188, 640), Position = UDim2.new(1, -14, 0.5, 20), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
+new("UIGridLayout", { CellSize = UDim2.fromOffset(88, 88), CellPadding = UDim2.fromOffset(10, 10), FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, SortOrder = Enum.SortOrder.LayoutOrder, Parent = rightCol })
+-- one round carved-wood icon button with a small cream label under the icon
+local function iconBtn(icon, label, style, order, onClick)
+	local b = Kit.button(rightCol, icon, style or "dark", UDim2.fromOffset(88, 88), nil, onClick)
+	b.LayoutOrder = order
+	for _, cc in ipairs(b:GetDescendants()) do if cc:IsA("UICorner") then cc.CornerRadius = UDim.new(1, 0) end end
+	local l = b:FindFirstChild("Label")
+	if l then l.Size = UDim2.new(1, -20, 0.5, 0) l.Position = UDim2.new(0, 10, 0, 10) end
+	local cap = Kit.text(b, { Size = UDim2.new(1, 8, 0, 22), Position = UDim2.new(0, -4, 1, -30), Text = label, TextColor3 = C.cream, ZIndex = 4 })
+	return b
+end
+local dailyBtn = iconBtn("🎁", "รายวัน", "gold", 3, function()
 	local okD, info = req("dailyInfo")
 	if okD and info then renderDaily(info) end
 end)
@@ -155,7 +180,7 @@ local function renderStreak(prof)
 	streakTag.Text = n > 0 and ("🔥" .. n) or ""
 	dailyDot.Visible = not claimed
 end
-Kit.button(top, "❓", "cyan", UDim2.fromOffset(44, 44), UDim2.new(1, -636, 0, 12), function() renderTutorial(1) end)
+iconBtn("❓", "วิธีเล่น", "dark", 20, function() renderTutorial(1) end)
 -- redeem code popup
 local function openRedeem()
 	local old = layers.FX:FindFirstChild("RedeemPopup")
@@ -175,11 +200,12 @@ local function openRedeem()
 		end
 	end).ZIndex = 42
 end
-Kit.button(top, "🎟", "pink", UDim2.fromOffset(44, 44), UDim2.new(1, -688, 0, 12), openRedeem)
+iconBtn("🎟", "ใส่โค้ด", "dark", 19, openRedeem)
 
 ---------------------------------------------------------------- lobby: nav + panels
-local nav = new("Frame", { Size = UDim2.fromOffset(150, 680), Position = UDim2.new(0, 16, 0.5, 26), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
-new("UIListLayout", { Padding = UDim.new(0, 6), Parent = nav })
+-- nav = everything that only shows in the lobby: the right icon column and the big PLAY sign
+local nav = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = layers.Lobby })
+rightCol.Parent = nav
 local panelHolder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = layers.Lobby })
 
 local screens = {}
@@ -197,17 +223,38 @@ local function refreshScreen()
 end
 local function closeBtn() return function() clear(panelHolder) state.screen = nil end end
 
-for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Collection", "📖 คอลเลกชั่น", "gold" }, { "HamsterPass", "🐹 แฮมพาส", "pink" }, { "Nursery", "🏥 อนุบาล", "pink" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Card", "🎴 การ์ดฉัน", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
-	Kit.button(nav, n[2], n[1] == "Play" and "gold" or (n[1] == "Store" and "pink" or "dark"), UDim2.fromOffset(150, 56), nil, function()
+for i, n in ipairs({ { "Store", "💎", "ร้านค้า", "pink" }, { "Pets", "🐾", "สัตว์เลี้ยง", "cyan" }, { "Ranks", "🏆", "อันดับ", "gold" }, { "HamsterPass", "🐹", "แฮมพาส", "dark" }, { "Collection", "📖", "สมุดสะสม", "dark" }, { "Nursery", "🥚", "อนุบาล", "dark" }, { "Talent", "⭐", "อัปไอดี", "dark" }, { "Maps", "🗺", "แมพ", "dark" }, { "Market", "🏪", "ตลาด", "dark" }, { "Card", "🎴", "การ์ดฉัน", "dark" } }) do
+	iconBtn(n[2], n[3], n[4], ({ 1, 2, 4, 5, 6, 7, 8, 9, 10, 11 })[i], function()
 		if n[1] == "Pets" then state.resetPets = true end -- open on the overview (auto-fuse buttons), not the last selected pet
 		openScreen(n[1])
 	end)
 end
+-- the big wooden PLAY sign, bottom centre, with leaf sprigs either side
+local playSign = new("TextButton", { Name = "PlaySign", Size = UDim2.fromOffset(340, 96), Position = UDim2.new(0.5, 0, 1, -24), AnchorPoint = Vector2.new(0.5, 1), Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), Parent = nav })
+Kit.corner(playSign, 22)
+Kit.gradient(playSign, Color3.fromRGB(226, 168, 96), Color3.fromRGB(160, 100, 52), 90)
+new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 5, Parent = playSign })
+local playInner = new("Frame", { Size = UDim2.new(1, -16, 1, -16), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, Parent = playSign })
+Kit.corner(playInner, 16)
+new("UIStroke", { Color = Color3.fromRGB(255, 236, 190), Thickness = 2, Transparency = 0.4, Parent = playInner })
+Kit.text(playSign, { Size = UDim2.new(1, -40, 1, -24), Position = UDim2.fromOffset(20, 12), Text = "เล่น ▶", TextColor3 = Color3.fromRGB(255, 244, 214) })
+for _, side in ipairs({ -1, 1 }) do
+	for k = 0, 2 do
+		local leaf = new("Frame", { Size = UDim2.fromOffset(42 - k * 8, 20 - k * 3), Position = UDim2.new(side < 0 and 0 or 1, side * (22 + k * 22), 0.5, (k - 1) * 18), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * (20 - k * 25), BackgroundColor3 = k % 2 == 0 and Color3.fromRGB(122, 184, 80) or Color3.fromRGB(94, 152, 64), BorderSizePixel = 0, Parent = playSign })
+		Kit.corner(leaf, 99)
+		new("UIStroke", { Color = Color3.fromRGB(46, 84, 34), Thickness = 2, Parent = leaf })
+	end
+end
+local playScale = new("UIScale", { Parent = playSign })
+playSign.MouseEnter:Connect(function() TweenService:Create(playScale, TweenInfo.new(0.12), { Scale = 1.05 }):Play() end)
+playSign.MouseLeave:Connect(function() TweenService:Create(playScale, TweenInfo.new(0.12), { Scale = 1 }):Play() end)
+playSign.MouseButton1Click:Connect(function() Sounds.play("click") openScreen("Play") end)
+FX.bob(playSign, 3)
 
 -- PLAY: one card on the right (title, mode, difficulty, map, team, PLAY); the island stays visible behind it
 local lobbySel = { inviteOpen = false, channelOpen = false }
 screens.Play = function(holder)
-	-- Wheelhouse Play card: sits on the right so the island and its wheel stay visible on the left.
+	-- Acorn Hollow Play card: sits left of the icon column so the oak-tree village stays visible.
 	-- At most six things: title, mode chips, difficulty, map, team, one big PLAY button.
 	local prof = state.profile
 	local mine
@@ -220,10 +267,10 @@ screens.Play = function(holder)
 	if mine and lobbySel.mode == "Solo" then lobbySel.mode = "Friends" end
 	local mode = lobbySel.mode
 
-	local card = Kit.panel(holder, UDim2.fromOffset(560, 640), UDim2.new(1, -36, 0.5, 30), nil, { close = closeBtn(), anchor = Vector2.new(1, 0.5) })
+	local card = Kit.panel(holder, UDim2.fromOffset(560, 640), UDim2.new(1, -222, 0.5, 30), nil, { close = closeBtn(), anchor = Vector2.new(1, 0.5) })
 	-- 1. title + channel chip
-	local logo = Kit.text(card, { Size = UDim2.new(1, -150, 0, 50), Position = UDim2.fromOffset(24, 16), Text = "HAMSTER SURVIVAL", TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
-	Kit.text(card, { Size = UDim2.new(1, -200, 0, 22), Position = UDim2.fromOffset(26, 64), Text = "ทุกรอบคือการหมุนวงล้อใหม่", TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, TextXAlignment = Enum.TextXAlignment.Left })
+	local logo = Kit.text(card, { Size = UDim2.new(1, -150, 0, 50), Position = UDim2.fromOffset(24, 16), Text = "เลือกการผจญภัย", TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
+	Kit.text(card, { Size = UDim2.new(1, -200, 0, 22), Position = UDim2.fromOffset(26, 64), Text = "ออกผจญภัยจากโพรงต้นโอ๊ก", TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, TextXAlignment = Enum.TextXAlignment.Left })
 	local ch = state.channels
 	local cur = ch and ch.current or 0
 	Kit.button(card, (cur == 0 and "CH หลัก" or ("CH " .. cur)) .. " · " .. (ch and ch.here or 1) .. " คน", "dark", UDim2.fromOffset(130, 36), UDim2.new(1, -150, 0, 58), function()
@@ -316,11 +363,11 @@ screens.Play = function(holder)
 	end
 	local playBox = new("Frame", { Size = UDim2.new(1, -48, 0, 120), Position = UDim2.fromOffset(24, 488), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = card })
 	Kit.corner(playBox, 22)
-	Kit.gradient(playBox, Color3.fromRGB(255, 222, 90), Color3.fromRGB(240, 156, 34), 100)
-	new("UIStroke", { Color = C.cream, Thickness = 4, Parent = playBox })
+	Kit.gradient(playBox, Color3.fromRGB(150, 214, 96), Color3.fromRGB(72, 140, 58), 100) -- big leaf-green START like the mockup
+	new("UIStroke", { Color = Color3.fromRGB(40, 78, 30), Thickness = 4, Parent = playBox })
 	FX.shine(playBox, 2.2)
-	Kit.text(playBox, { Size = UDim2.new(1, -30, 0, 62), Position = UDim2.fromOffset(15, 16), Text = label, TextColor3 = C.ink, Stroke = false, ZIndex = 3 })
-	Kit.text(playBox, { Size = UDim2.new(1, -30, 0, 24), Position = UDim2.fromOffset(15, 80), Text = sub, TextColor3 = Color3.fromRGB(110, 64, 20), Font = Kit.BODY, Stroke = false, ZIndex = 3 })
+	Kit.text(playBox, { Size = UDim2.new(1, -30, 0, 62), Position = UDim2.fromOffset(15, 16), Text = label, TextColor3 = C.cream, ZIndex = 3 })
+	Kit.text(playBox, { Size = UDim2.new(1, -30, 0, 24), Position = UDim2.fromOffset(15, 80), Text = sub, TextColor3 = Color3.fromRGB(236, 250, 220), Font = Kit.BODY, Stroke = false, ZIndex = 3 })
 	local go = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5, Parent = playBox })
 	local sc = new("UIScale", { Parent = playBox })
 	task.spawn(function()
