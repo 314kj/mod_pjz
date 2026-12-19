@@ -11,7 +11,7 @@ local DataService = require(script.Parent.DataService)
 
 local PenService = {}
 PenService.onChanged = nil -- function(player, text)
-PenService.CENTER = Vector3.new(-30, 0, -50) -- meadow paddock on Wheelhouse Island, near the Nursery hut
+PenService.CENTER = Vector3.new(-28, 0, -58) -- meadow paddock on Wheelhouse Island, near the Nursery hut
 PenService.RADIUS = 17
 PenService.BASE_SLOTS = 3
 PenService.MAX_SLOTS = 6

@@ -198,7 +198,7 @@ end
 local function closeBtn() return function() clear(panelHolder) state.screen = nil end end
 
 for _, n in ipairs({ { "Play", "▶ เล่น", "pink" }, { "Pets", "🐾 สัตว์เลี้ยง", "cyan" }, { "Collection", "📖 คอลเลกชั่น", "gold" }, { "HamsterPass", "🐹 แฮมพาส", "pink" }, { "Nursery", "🏥 อนุบาล", "pink" }, { "Talent", "⭐ อัปไอดี", "gold" }, { "Maps", "🗺 แมพ", "green" }, { "Market", "🏪 ตลาด", "cyan" }, { "Ranks", "🏆 อันดับ", "gold" }, { "Card", "🎴 การ์ดฉัน", "cyan" }, { "Store", "💎 ร้านเติม", "pink" } }) do
-	Kit.button(nav, n[2], n[3], UDim2.fromOffset(150, 56), nil, function()
+	Kit.button(nav, n[2], n[1] == "Play" and "gold" or (n[1] == "Store" and "pink" or "dark"), UDim2.fromOffset(150, 56), nil, function()
 		if n[1] == "Pets" then state.resetPets = true end -- open on the overview (auto-fuse buttons), not the last selected pet
 		openScreen(n[1])
 	end)
@@ -223,7 +223,7 @@ screens.Play = function(holder)
 	local card = Kit.panel(holder, UDim2.fromOffset(560, 640), UDim2.new(1, -36, 0.5, 30), nil, { close = closeBtn(), anchor = Vector2.new(1, 0.5) })
 	-- 1. title + channel chip
 	local logo = Kit.text(card, { Size = UDim2.new(1, -150, 0, 50), Position = UDim2.fromOffset(24, 16), Text = "HAMSTER SURVIVAL", TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
-	Kit.text(card, { Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(26, 64), Text = "หนูแฮมเอาชีวิตรอด · ทุกรอบคือการหมุนวงล้อใหม่", TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, TextXAlignment = Enum.TextXAlignment.Left })
+	Kit.text(card, { Size = UDim2.new(1, -200, 0, 22), Position = UDim2.fromOffset(26, 64), Text = "ทุกรอบคือการหมุนวงล้อใหม่", TextColor3 = C.dim, Font = Kit.BODY, Stroke = false, TextXAlignment = Enum.TextXAlignment.Left })
 	local ch = state.channels
 	local cur = ch and ch.current or 0
 	Kit.button(card, (cur == 0 and "CH หลัก" or ("CH " .. cur)) .. " · " .. (ch and ch.here or 1) .. " คน", "dark", UDim2.fromOffset(130, 36), UDim2.new(1, -150, 0, 58), function()
@@ -236,7 +236,8 @@ screens.Play = function(holder)
 	for i, id in ipairs(Meta.ModeOrder) do
 		local m = Meta.Modes[id]
 		local on = id == mode
-		local b = Kit.button(card, modeIcon[id] .. " " .. m.name, on and "gold" or "dark", UDim2.fromOffset(122, 46), UDim2.fromOffset(24 + (i - 1) * 129, 104), function()
+		local short = ({ Solo = "เดี่ยว", Friends = "ทีม", Public = "สุ่มทีม", Endless = "ไม่รู้จบ" })[id] or m.name
+		local b = Kit.button(card, modeIcon[id] .. " " .. short, on and "gold" or "dark", UDim2.fromOffset(122, 46), UDim2.fromOffset(24 + (i - 1) * 129, 104), function()
 			lobbySel.mode = id
 			refreshScreen()
 		end)
@@ -259,8 +260,8 @@ screens.Play = function(holder)
 	Kit.button(diff, "◀", "dark", UDim2.fromOffset(56, 56), UDim2.fromOffset(10, 10), function() setDiff(sel - 1) end)
 	Kit.button(diff, sel < maxOpen and "▶" or "🔒", "dark", UDim2.fromOffset(56, 56), UDim2.new(1, -66, 0, 10), function() setDiff(sel + 1) end)
 	Kit.text(diff, { Size = UDim2.new(1, -150, 0, 34), Position = UDim2.fromOffset(75, 8), Text = "ระดับ " .. sel .. " · " .. dsel.name, TextColor3 = dsel.color:Lerp(C.cream, 0.35) })
-	Kit.text(diff, { Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(75, 42), Text = string.rep("🔥", math.ceil(sel / 2)), Stroke = false })
-	Kit.text(diff, { Size = UDim2.new(1, -20, 0, 18), Position = UDim2.new(0, 10, 1, -22), Text = string.format("เลือด x%.1f · รางวัล x%.2f · ผ่าน wave %d ปลดระดับถัดไป · ครบ %d wave ชนะ", dsel.hp, dsel.reward, Meta.CLEAR_WAVE, dsel.maxWave), TextColor3 = C.dim, Font = Kit.BODY, Stroke = false })
+	Kit.text(diff, { Size = UDim2.new(1, -150, 0, 20), Position = UDim2.fromOffset(75, 42), Text = string.rep("🔥", math.ceil(sel / 2)), Stroke = false })
+	Kit.text(diff, { Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(75, 64), Text = string.format("รางวัล x%.2f · ชนะที่ wave %d", dsel.reward, dsel.maxWave), TextColor3 = C.dim, Font = Kit.BODY, Stroke = false })
 
 	-- 4. map card
 	local map = prof and Meta.MapById[prof.mapSelected]

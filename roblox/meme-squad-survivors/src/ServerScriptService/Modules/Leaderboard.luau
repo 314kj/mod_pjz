@@ -128,8 +128,8 @@ end
 Leaderboard.fmtHardest = fmtHardest
 
 function Leaderboard.buildBoards()
-	boards.total = makeBoard("🏆 ผ่าน wave รวมมากสุด", Vector3.new(64, 12, -46), Color3.fromRGB(255, 202, 52))
-	boards.hardest = makeBoard("🔥 ผ่านด่านยากสุด", Vector3.new(76, 12, -2), Color3.fromRGB(255, 122, 92))
+	boards.total = makeBoard("🏆 ผ่าน wave รวมมากสุด", Vector3.new(50, 12, -50), Color3.fromRGB(255, 202, 52))
+	boards.hardest = makeBoard("🔥 ผ่านด่านยากสุด", Vector3.new(62, 12, -8), Color3.fromRGB(255, 122, 92))
 	fillBoard(boards.total, {}, fmtTotal)
 	fillBoard(boards.hardest, {}, fmtHardest)
 end

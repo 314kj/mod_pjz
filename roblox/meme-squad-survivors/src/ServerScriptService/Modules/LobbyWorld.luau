@@ -46,10 +46,20 @@ local function cyl(parent, pos, h, r, color, mat, extra)
 	for k, v in pairs(extra or {}) do props[k] = v end
 	return P(parent, props)
 end
+-- a Ball part is always a perfect sphere (it uses the smallest axis), so squashed shapes
+-- (eggs, clouds, bushes) are blocks with a sphere mesh instead
 local function ball(parent, pos, size, color, mat, extra)
-	local props = { Shape = Enum.PartType.Ball, Size = typeof(size) == "Vector3" and size or Vector3.one * size, Position = pos, Color = color, Material = mat or SMOOTH }
-	for k, v in pairs(extra or {}) do props[k] = v end
-	return P(parent, props)
+	local v = typeof(size) == "Vector3" and size or Vector3.one * size
+	local uniform = math.abs(v.X - v.Y) < 0.01 and math.abs(v.Y - v.Z) < 0.01
+	local props = { Shape = uniform and Enum.PartType.Ball or Enum.PartType.Block, Size = v, Position = pos, Color = color, Material = mat or SMOOTH }
+	for k, val in pairs(extra or {}) do props[k] = val end
+	local p = P(parent, props)
+	if not uniform then
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = p
+	end
+	return p
 end
 local function sign(parent, cf, size, text, sub, bg, fg)
 	local board = P(parent, { Size = Vector3.new(size.X, size.Y, 0.6), CFrame = cf, Color = bg or CREAM, Material = WOOD })
@@ -106,10 +116,22 @@ end
 ---------------------------------------------------------------- the island itself
 local function island(f)
 	-- grass top: a darker rim ring, the lighter meadow, and three low mounds so it is not a flat disc
-	cyl(f, Vector3.new(0, -2, 0), 4, 90, GRASS_DARK, Enum.Material.Grass)
-	cyl(f, Vector3.new(0, -1.95, 0), 4, 84, GRASS, Enum.Material.Grass)
+	cyl(f, Vector3.new(0, -2, 0), 4, 90, GRASS_DARK, SMOOTH)
+	cyl(f, Vector3.new(0, -1.95, 0), 4, 84, GRASS, SMOOTH)
+	local prng = Random.new(5)
+	for i = 1, 14 do
+		local a, r = prng:NextNumber(0, math.pi * 2), prng:NextNumber(20, 74)
+		cyl(f, Vector3.new(math.cos(a) * r, 0.02, math.sin(a) * r), 0.1, prng:NextNumber(4, 9), GRASS:Lerp(GRASS_DARK, prng:NextNumber(0.3, 0.7)), SMOOTH, { CanCollide = false })
+	end
+	-- rock chunks along the rim
+	for i = 1, 16 do
+		local a = i / 16 * math.pi * 2 + prng:NextNumber(-0.1, 0.1)
+		if math.abs(math.cos(a)) > 0.3 or math.sin(a) > 0 then
+			P(f, { Size = Vector3.new(prng:NextNumber(3, 6), prng:NextNumber(2, 4), prng:NextNumber(3, 5)), CFrame = CFrame.new(math.cos(a) * 86, 0.6, math.sin(a) * 86) * CFrame.Angles(prng:NextNumber(-0.3, 0.3), a, prng:NextNumber(-0.3, 0.3)), Color = C3(170, 160, 150), Material = Enum.Material.Slate })
+		end
+	end
 	for _, m in ipairs({ { -40, 52, 13 }, { 46, 58, 11 }, { -66, 10, 9 } }) do
-		cyl(f, Vector3.new(m[1], -0.9, m[2]), 3, m[3], GRASS, Enum.Material.Grass)
+		cyl(f, Vector3.new(m[1], -0.9, m[2]), 3, m[3], GRASS, SMOOTH)
 	end
 	-- earth underside: three tapering tiers, each pushed off-centre so it does not read as a stack of coins
 	cyl(f, Vector3.new(3, -11, 2), 14, 80, EARTH, Enum.Material.Ground, { CanCollide = false })
@@ -132,8 +154,9 @@ end
 
 ---------------------------------------------------------------- sand paths + lantern posts (one per arena map)
 local function paths(f)
+	P(f, { Size = Vector3.new(12, 0.26, 113), Position = Vector3.new(0, 0.1, 4), Color = C3(176, 160, 130), Material = Enum.Material.Cobblestone })
 	P(f, { Size = Vector3.new(10, 0.3, 112), Position = Vector3.new(0, 0.12, 4), Color = SAND, Material = Enum.Material.Sand })
-	for _, b in ipairs({ { -48, 18 }, { 48, 18 }, { -62, -22 }, { 62, -22 } }) do
+	for _, b in ipairs({ { -24, 16 }, { 24, 16 }, { -30, -26 }, { 30, -26 } }) do
 		local from, to = Vector3.new(0, 0.11, b[2]), Vector3.new(b[1], 0.11, b[2])
 		local mid = (from + to) / 2
 		P(f, { Size = Vector3.new(7, 0.28, (to - from).Magnitude), CFrame = CFrame.lookAt(mid, to), Color = SAND, Material = Enum.Material.Sand })
@@ -152,8 +175,10 @@ local function paths(f)
 		local base = Vector3.new(side * 8.5, 0, z)
 		P(f, { Size = Vector3.new(0.8, 7, 0.8), Position = base + Vector3.new(0, 3.5, 0), Color = HONEY, Material = WOOD })
 		P(f, { Size = Vector3.new(2.4, 0.4, 0.4), Position = base + Vector3.new(-side * 0.9, 7, 0), Color = HONEY, Material = WOOD, CanCollide = false })
-		local lamp = ball(f, base + Vector3.new(-side * 1.8, 6.2, 0), 1.6, m.accent, NEON, { CanCollide = false })
-		Build.light(lamp, m.accent, 12, 0.8)
+		local lamp = P(f, { Size = Vector3.new(1.2, 1.6, 1.2), Position = base + Vector3.new(-side * 1.8, 6, 0), Color = C3(255, 190, 90), Material = NEON, CanCollide = false, CastShadow = false })
+		P(f, { Size = Vector3.new(1.6, 0.3, 1.6), Position = base + Vector3.new(-side * 1.8, 5.1, 0), Color = INK, Material = SMOOTH, CanCollide = false })
+		Build.light(lamp, C3(255, 190, 90), 14, 0.9)
+		P(f, { Size = Vector3.new(0.1, 1.2, 0.9), Position = base + Vector3.new(0, 5, 0), Color = m.accent, Material = Enum.Material.Fabric, CanCollide = false }) -- a little flag in each arena's colour
 		cyl(f, base + Vector3.new(-side * 1.8, 7.1, 0), 0.4, 0.9, CREAM, SMOOTH, { CanCollide = false })
 	end
 end
@@ -171,7 +196,7 @@ local function wheel(f)
 	for _, z in ipairs({ 6, -6 }) do
 		for i = 1, segs do
 			local a = i / segs * math.pi * 2
-			P(W, { Size = Vector3.new(segLen, 2.2, 2.2), CFrame = center * CFrame.new(0, 0, z) * CFrame.Angles(0, 0, a) * CFrame.new(0, R, 0), Color = SUN, Material = SMOOTH, CanCollide = false })
+			P(W, { Size = Vector3.new(segLen, 2.2, 2.2), CFrame = center * CFrame.new(0, 0, z) * CFrame.Angles(0, 0, a) * CFrame.new(0, R, 0), Color = C3(226, 172, 52), Material = Enum.Material.Metal, CanCollide = false })
 		end
 	end
 	for i = 1, segs do
@@ -200,15 +225,20 @@ local function wheel(f)
 	Build.light(portal, TEAL, 40, 1.5)
 	spin(W, 8, "Z")
 	W.Parent = f
-	-- cradle: two cream posts with honey brackets holding the rim (they do not spin)
+	-- stone plinth under the wheel, and chunky wood A-frame legs with gold caps holding the rim
+	cyl(f, Vector3.new(0, 0.8, -80), 1.6, 26, C3(196, 186, 170), Enum.Material.Cobblestone)
+	cyl(f, Vector3.new(0, 1.7, -82), 0.4, 20, HONEY, WOOD)
 	for _, x in ipairs({ -1, 1 }) do
-		P(f, { Size = Vector3.new(4, 32, 4), Position = Vector3.new(x * 31.5, 16, -82), Color = CREAM, Material = SMOOTH })
-		P(f, { Size = Vector3.new(6, 2, 6), Position = Vector3.new(x * 31.5, 0.5, -82), Color = HONEY, Material = WOOD })
-		ball(f, Vector3.new(x * 30, 31, -82), 5, HONEY, WOOD, { CanCollide = false })
+		for _, dz in ipairs({ -6, 6 }) do
+			local foot = Vector3.new(x * 36, 1.6, -82 + dz * 1.6)
+			local top = Vector3.new(x * 29.5, 31, -82 + dz * 0.4)
+			P(f, { Size = Vector3.new(3.4, (top - foot).Magnitude, 3.4), CFrame = CFrame.lookAt((foot + top) / 2, top) * CFrame.Angles(math.rad(90), 0, 0), Color = HONEY:Lerp(INK, 0.15), Material = WOOD })
+		end
+		ball(f, Vector3.new(x * 29.5, 31.5, -82), 5.5, SUN, Enum.Material.Metal, { CanCollide = false })
 	end
 	-- plank jetty from the path into the wheel
 	for k = 0, 12 do
-		P(f, { Size = Vector3.new(12, 0.6, 1.8), Position = Vector3.new(0, 0.35, -50 - k * 2.05), Orientation = Vector3.new(0, (k % 3 - 1) * 1.2, 0), Color = (k % 2 == 0) and HONEY or HONEY:Lerp(INK, 0.12), Material = WOOD })
+		P(f, { Size = Vector3.new(12, 0.6, 1.8), Position = Vector3.new(0, k >= 2 and 1.95 or 0.35 + k * 0.7, -50 - k * 2.05), Orientation = Vector3.new(0, (k % 3 - 1) * 1.2, 0), Color = (k % 2 == 0) and HONEY or HONEY:Lerp(INK, 0.12), Material = WOOD })
 	end
 	for _, x in ipairs({ -6.4, 6.4 }) do
 		for k = 0, 3 do
@@ -217,7 +247,7 @@ local function wheel(f)
 		P(f, { Size = Vector3.new(0.4, 0.4, 25), Position = Vector3.new(x, 3, -63), Color = HONEY, Material = WOOD, CanCollide = false })
 	end
 	-- walking onto the end of the jetty opens the Play menu
-	local pad = P(f, { Name = "StartPad", Size = Vector3.new(12, 0.4, 6), Position = Vector3.new(0, 0.75, -73), Color = TEAL, Material = NEON, Transparency = 0.5, CanCollide = false, CanTouch = true, CastShadow = false })
+	local pad = P(f, { Name = "StartPad", Size = Vector3.new(12, 0.4, 6), Position = Vector3.new(0, 2.4, -73), Color = TEAL, Material = NEON, Transparency = 0.5, CanCollide = false, CanTouch = true, CastShadow = false })
 	local cooldown = {}
 	pad.Touched:Connect(function(hit)
 		local player = Players:GetPlayerFromCharacter(hit.Parent)
@@ -226,8 +256,8 @@ local function wheel(f)
 			open(player, "Play")
 		end
 	end)
-	sign(f, CFrame.new(0, 7.5, -46) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(18, 4.5), "PLAY ▶", "เดินเข้าวงล้อเพื่อเริ่มรอบ", SUN, INK)
-	for _, x in ipairs({ -8, 8 }) do P(f, { Size = Vector3.new(0.8, 7, 0.8), Position = Vector3.new(x, 3.5, -46.5), Color = HONEY, Material = WOOD }) end
+	sign(f, CFrame.new(0, 10, -46) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(26, 7), "PLAY ▶", "เดินเข้าวงล้อเพื่อเริ่มรอบ", SUN, INK)
+	for _, x in ipairs({ -11, 11 }) do P(f, { Size = Vector3.new(1.2, 10, 1.2), Position = Vector3.new(x, 5, -46.6), Color = HONEY, Material = WOOD }) end
 end
 
 ---------------------------------------------------------------- stations: one round hut kit, an oversized rooftop icon each
@@ -239,10 +269,17 @@ local function hut(f, name, pos, roofColor, title, sub, screen, vendor)
 	local tilt = CFrame.Angles(math.rad((#name % 3) - 1) * 1.5, 0, math.rad((#name % 2) * 2 - 1) * 1.2)
 	local base = CFrame.new(pos) * (face - face.Position) * tilt
 	-- walls, a stepped cap roof, a round door
-	P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 18, 18), CFrame = base * CFrame.new(0, 4.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = CREAM, Material = SMOOTH })
-	P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 18.6, 18.6), CFrame = base * CFrame.new(0, 0.4, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = HONEY, Material = WOOD })
+	P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 18, 18), CFrame = base * CFrame.new(0, 4.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = C3(255, 241, 214), Material = SMOOTH })
+	P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 18.8, 18.8), CFrame = base * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = C3(176, 168, 156), Material = Enum.Material.Cobblestone })
+	for _, side in ipairs({ -1, 1 }) do
+		local wcf = base * CFrame.Angles(0, side * math.rad(48), 0) * CFrame.new(0, 4.6, -8.95)
+		P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 4.2, 4.2), CFrame = wcf * CFrame.Angles(0, math.rad(90), 0), Color = HONEY, Material = WOOD, CanCollide = false })
+		local pane = P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 3.2, 3.2), CFrame = wcf * CFrame.new(0, 0, -0.05) * CFrame.Angles(0, math.rad(90), 0), Color = C3(255, 196, 110), Material = NEON, Transparency = 0.25, CanCollide = false, CastShadow = false })
+	end
+	P(m, { Size = Vector3.new(2.2, 6, 2.2), CFrame = base * CFrame.new(5, 13, 4), Color = C3(176, 168, 156), Material = Enum.Material.Cobblestone, CanCollide = false })
+	P(m, { Size = Vector3.new(2.8, 0.6, 2.8), CFrame = base * CFrame.new(5, 16.2, 4), Color = INK, Material = SMOOTH, CanCollide = false })
 	for k, r in ipairs({ 11, 8, 4.2 }) do
-		P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.6, r * 2, r * 2), CFrame = base * CFrame.new(0, 9 + k * 2.4 - 1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = k == 2 and roofColor:Lerp(CREAM, 0.25) or roofColor, Material = SMOOTH, CanCollide = k == 1 })
+		P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.6, r * 2, r * 2), CFrame = base * CFrame.new(0, 9 + k * 2.4 - 1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = roofColor:Lerp(INK, (k - 1) * 0.1), Material = SMOOTH, CanCollide = k == 1 })
 	end
 	local door = P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 6, 6), CFrame = base * CFrame.new(0, 3, -8.8) * CFrame.Angles(0, math.rad(90), 0), Color = INK, Material = WOOD, CanCollide = false })
 	P(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 6.8, 6.8), CFrame = base * CFrame.new(0, 3, -8.7) * CFrame.Angles(0, math.rad(90), 0), Color = HONEY, Material = WOOD, CanCollide = false })
@@ -256,12 +293,12 @@ end
 local function stations(f)
 	local chonk = Enemies.Types.Chonk
 	-- PETS: a giant spotted egg on the roof
-	local _, pb = hut(f, "PetsHut", Vector3.new(-48, 0, 18), TEAL, "PETS", "สัตว์เลี้ยง", "Pets", { name = "Pet Keeper", fur = C3(250, 220, 170), belly = CREAM, outfit = { "bib" } })
+	local _, pb = hut(f, "PetsHut", Vector3.new(-34, 0, 16), TEAL, "PETS", "สัตว์เลี้ยง", "Pets", { name = "Pet Keeper", fur = C3(250, 220, 170), belly = CREAM, outfit = { "bib" } })
 	local egg = ball(f, (pb * CFrame.new(0, 19, 0)).Position, Vector3.new(6, 7.5, 6), CREAM, SMOOTH, { CanCollide = false })
 	for k = 1, 3 do ball(f, egg.Position + Vector3.new(math.cos(k * 2.1) * 2.6, k - 1.5, math.sin(k * 2.1) * 2.6), 1.6, TEAL, SMOOTH, { CanCollide = false }) end
 	bob(egg, 0.5)
 	-- STORE: a fat seed sack with a coin, and a tiny hamster running a mini wheel next to the hut
-	local _, sb = hut(f, "StoreHut", Vector3.new(48, 0, 18), CORAL, "STORE", "ร้านค้า", "Store", { name = "Shopkeeper", fur = C3(220, 150, 90), belly = C3(255, 230, 200), outfit = { "apron" } })
+	local _, sb = hut(f, "StoreHut", Vector3.new(34, 0, 16), CORAL, "STORE", "ร้านค้า", "Store", { name = "Shopkeeper", fur = C3(220, 150, 90), belly = C3(255, 230, 200), outfit = { "apron" } })
 	local sackPos = (sb * CFrame.new(0, 18.5, 0)).Position
 	cyl(f, sackPos, 5, 3, C3(210, 180, 130), Enum.Material.Fabric, { CanCollide = false })
 	ball(f, sackPos + Vector3.new(0, 3, 0), Vector3.new(5, 3, 5), C3(210, 180, 130), Enum.Material.Fabric, { CanCollide = false })
@@ -282,7 +319,7 @@ local function stations(f)
 	local runner = hamster(f, { name = "Runner", fur = chonk.fur, belly = chonk.belly, outfit = { "headband" } }, 0.55, CFrame.new(mc + Vector3.new(0, -2.6, 0)))
 	bob(runner, 0.25)
 	-- NURSERY: a twig nest with three pastel eggs
-	local _, nb = hut(f, "NurseryHut", Vector3.new(-62, 0, -22), PINK, "NURSERY", "อนุบาลสัตว์", "Nursery", { name = "Nanny", fur = C3(255, 235, 230), belly = C3(255, 250, 250), outfit = { "nursecap" } })
+	local _, nb = hut(f, "NurseryHut", Vector3.new(-40, 0, -26), PINK, "NURSERY", "อนุบาลสัตว์", "Nursery", { name = "Nanny", fur = C3(255, 235, 230), belly = C3(255, 250, 250), outfit = { "nursecap" } })
 	local nestPos = (nb * CFrame.new(0, 17, 0)).Position
 	for k = 1, 12 do
 		local a = k / 12 * math.pi * 2
@@ -292,7 +329,7 @@ local function stations(f)
 		ball(f, nestPos + Vector3.new((k - 2) * 1.9, 1.2, (k % 2) * 0.8), Vector3.new(1.8, 2.3, 1.8), col, SMOOTH, { CanCollide = false })
 	end
 	-- RANKS: a three-step podium with gold / silver / bronze hamster statues
-	local _, rb = hut(f, "RanksHut", Vector3.new(62, 0, -22), SUN, "RANKS", "อันดับ", "Ranks", nil)
+	local _, rb = hut(f, "RanksHut", Vector3.new(40, 0, -26), SUN, "RANKS", "อันดับ", "Ranks", nil)
 	local podium = (rb * CFrame.new(0, 0, -15))
 	for k, st in ipairs({ { 0, 4, C3(255, 205, 60) }, { -4.5, 2.6, C3(210, 215, 225) }, { 4.5, 1.6, C3(215, 140, 80) } }) do
 		local top = podium * CFrame.new(st[1], st[2] / 2, 0)
@@ -340,8 +377,10 @@ local function extras(f)
 	local bx = Vector3.new(14, 0, 48)
 	for _, x in ipairs({ -2.6, 2.6 }) do P(f, { Size = Vector3.new(0.8, 8, 0.8), Position = bx + Vector3.new(x, 4, 0), Color = HONEY, Material = WOOD }) end
 	P(f, { Size = Vector3.new(6.4, 0.8, 0.8), Position = bx + Vector3.new(0, 8, 0), Color = HONEY, Material = WOOD })
-	local bell = ball(f, bx + Vector3.new(0, 6, 0), Vector3.new(3, 3.4, 3), SUN, Enum.Material.Metal, { CanCollide = false })
-	cyl(f, bx + Vector3.new(0, 4.6, 0), 0.6, 1.9, SUN, Enum.Material.Metal, { CanCollide = false })
+	local bell = ball(f, bx + Vector3.new(0, 6.6, 0), Vector3.new(2.4, 2.4, 2.4), SUN, Enum.Material.Metal, { CanCollide = false })
+	cyl(f, bx + Vector3.new(0, 5.6, 0), 1.6, 1.5, SUN, Enum.Material.Metal, { CanCollide = false })
+	cyl(f, bx + Vector3.new(0, 4.6, 0), 0.6, 2.1, SUN, Enum.Material.Metal, { CanCollide = false })
+	ball(f, bx + Vector3.new(0, 4.1, 0), 0.8, INK, Enum.Material.Metal, { CanCollide = false })
 	sign(f, CFrame.new(bx + Vector3.new(0, 1.6, 1)) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(5, 1.6), "รางวัลรายวัน", nil, CREAM, INK)
 	bob(bell, 0.2)
 	prompt(bell, "ตีระฆังรับรางวัล", "รางวัลรายวัน", function(player) open(player, "Daily") end)
@@ -430,9 +469,9 @@ end
 ---------------------------------------------------------------- sky + light: early morning sun, cloud sea below
 function LobbyWorld.lighting()
 	local L = game:GetService("Lighting")
-	L.ClockTime = 8.2
+	L.ClockTime = 6.5
 	L.GeographicLatitude = 35
-	L.Brightness = 2.6
+	L.Brightness = 2.8
 	L.Ambient = C3(120, 130, 150)
 	L.OutdoorAmbient = C3(150, 160, 180)
 	L.ColorShift_Top = C3(255, 235, 200)
@@ -442,8 +481,8 @@ function LobbyWorld.lighting()
 	pcall(function() L.ShadowSoftness = 0.35 end)
 	local atm = L:FindFirstChild("SparkSky") or Instance.new("Atmosphere")
 	atm.Name = "SparkSky"
-	atm.Density, atm.Offset, atm.Glare, atm.Haze = 0.28, 0.1, 0.2, 1.6
-	atm.Color, atm.Decay = C3(214, 232, 255), C3(255, 228, 196)
+	atm.Density, atm.Offset, atm.Glare, atm.Haze = 0.3, 0.12, 0.4, 1.4
+	atm.Color, atm.Decay = C3(255, 226, 196), C3(255, 196, 150)
 	atm.Parent = L
 	local bloom = L:FindFirstChild("SparkBloom") or Instance.new("BloomEffect")
 	bloom.Name = "SparkBloom"
@@ -460,6 +499,38 @@ function LobbyWorld.lighting()
 	clouds.Parent = T
 end
 
+---------------------------------------------------------------- garden: round trees, bushes, mushrooms; and a sea of clouds below
+local function garden(f)
+	local rng = Random.new(21)
+	local greens = { C3(96, 176, 84), C3(120, 196, 96), C3(78, 150, 76) }
+	local spots = { { -70, 34 }, { -58, -48 }, { 66, 40 }, { 68, -46 }, { -18, 70 }, { 24, 72 }, { -76, -6 }, { 72, 28 } }
+	for i, sp in ipairs(spots) do
+		local pos = Vector3.new(sp[1], 0, sp[2])
+		local h = rng:NextNumber(7, 11)
+		P(f, { Size = Vector3.new(1.4, h, 1.4), Position = pos + Vector3.new(0, h / 2, 0), Color = C3(150, 104, 66), Material = WOOD })
+		ball(f, pos + Vector3.new(0, h + 2.5, 0), rng:NextNumber(7, 9), greens[i % 3 + 1], SMOOTH)
+		ball(f, pos + Vector3.new(2, h + 0.8, 1), 4.5, greens[(i + 1) % 3 + 1], SMOOTH, { CanCollide = false })
+	end
+	for i = 1, 22 do
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(28, 80)
+		local pos = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		if math.abs(pos.X) > 9 and not (pos.Z < -50 and math.abs(pos.X) < 40) then
+			local sz = rng:NextNumber(3, 6)
+			ball(f, pos + Vector3.new(0, sz * 0.3, 0), Vector3.new(sz, sz * 0.75, sz), greens[i % 3 + 1], SMOOTH, { CanCollide = false })
+			if i % 4 == 0 then -- a red-capped mushroom by the bush
+				P(f, { Size = Vector3.new(0.6, 1.4, 0.6), Position = pos + Vector3.new(sz * 0.6, 0.7, 0), Color = CREAM, Material = SMOOTH, CanCollide = false })
+				ball(f, pos + Vector3.new(sz * 0.6, 1.5, 0), Vector3.new(1.8, 0.9, 1.8), C3(230, 80, 70), SMOOTH, { CanCollide = false })
+			end
+		end
+	end
+	-- cloud sea: wide flat puffs below the island, warm on top
+	for i = 1, 46 do
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(110, 360)
+		local w = rng:NextNumber(40, 90)
+		ball(f, Vector3.new(math.cos(a) * r, rng:NextNumber(-42, -30), math.sin(a) * r), Vector3.new(w, rng:NextNumber(9, 14), w * rng:NextNumber(0.6, 1)), C3(255, 240, 230):Lerp(C3(255, 214, 190), rng:NextNumber()), SMOOTH, { CanCollide = false, CastShadow = false, Transparency = 0.1 })
+	end
+end
+
 function LobbyWorld.build(f)
 	local world = Instance.new("Folder")
 	world.Name = "WheelhouseIsland"
@@ -469,6 +540,7 @@ function LobbyWorld.build(f)
 	wheel(world)
 	stations(world)
 	sunflowers(world)
+	garden(world)
 	extras(world)
 	LobbyWorld.lighting()
 	return world
