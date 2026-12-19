@@ -11,7 +11,7 @@ local DataService = require(script.Parent.DataService)
 
 local PenService = {}
 PenService.onChanged = nil -- function(player, text)
-PenService.CENTER = Vector3.new(35, 0, 0)
+PenService.CENTER = Vector3.new(-30, 0, -50) -- meadow paddock on Wheelhouse Island, near the Nursery hut
 PenService.RADIUS = 17
 PenService.BASE_SLOTS = 3
 PenService.MAX_SLOTS = 6
@@ -133,67 +133,29 @@ function PenService.buildWorld(parent)
 	folder.Name = "PetPen"
 	folder.Parent = parent
 	local c = PenService.CENTER
-	-- grassy floor, white picket fence, little house and food bowls
-	Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, PenService.RADIUS * 2, PenService.RADIUS * 2), CFrame = CFrame.new(c + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(140, 230, 150), Material = Enum.Material.Grass, Parent = folder })
-	for i = 0, 27 do
-		local a = i / 28 * math.pi * 2
-		local p = c + Vector3.new(math.cos(a) * PenService.RADIUS, 1.4, math.sin(a) * PenService.RADIUS)
-		local post = Build.part({ Size = Vector3.new(0.7, 2.6, 0.7), Position = p, Color = Color3.fromRGB(225, 195, 235), Parent = folder })
-		post.CanCollide = true
-		Build.part({ Size = Vector3.new(0.75, 0.6, 0.75), CFrame = CFrame.new(p + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, a, math.rad(45)), Color = Color3.fromRGB(255, 150, 200), Parent = folder })
-	end
-	local house = c + Vector3.new(-9, 0, -9)
-	Build.part({ Size = Vector3.new(6, 4, 5), Position = house + Vector3.new(0, 2, 0), Color = Color3.fromRGB(255, 190, 220), Parent = folder })
-	local roof = Instance.new("WedgePart")
-	roof.Anchored = true
-	roof.Size = Vector3.new(6.4, 2.5, 2.8)
-	roof.CFrame = CFrame.new(house + Vector3.new(0, 5.2, 1.3))
-	roof.Color = Color3.fromRGB(180, 90, 230)
-	roof.Parent = folder
-	local roof2 = roof:Clone()
-	roof2.CFrame = CFrame.new(house + Vector3.new(0, 5.2, -1.3)) * CFrame.Angles(0, math.pi, 0)
-	roof2.Parent = folder
-	Build.part({ Size = Vector3.new(2, 2.6, 0.2), Position = house + Vector3.new(0, 1.3, 2.55), Color = Color3.fromRGB(90, 40, 70), Parent = folder })
-	for i = 1, 3 do
-		local bowl = Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(6 + i * 2.6, 0.5, 8)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(80, 200, 255), Parent = folder })
-		Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.8, 1.8), CFrame = CFrame.new(c + Vector3.new(6 + i * 2.6, 0.85, 8)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 210, 120), Parent = folder })
-	end
-	local sign = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 12, 0), Transparency = 1, Parent = folder })
-	Build.billboard(sign, "🏥 โรงพยาบาลอนุบาลสัตว์ · ฝากผสมพันธุ์ / อัปดาว / เลี้ยงอัปเลเวล", Color3.fromRGB(255, 230, 250), 0, UDim2.fromOffset(420, 40))
-	-- the nursery building: white clinic with a pink heart-cross, glass incubator dome and a reception desk
-	local bpos = c + Vector3.new(8, 0, -10)
-	Build.part({ Size = Vector3.new(14, 9, 8), Position = bpos + Vector3.new(0, 4.5, 0), Color = Color3.fromRGB(245, 235, 250), Parent = folder }).CanCollide = true
-	Build.part({ Size = Vector3.new(15, 1, 9), Position = bpos + Vector3.new(0, 9.5, 0), Color = Color3.fromRGB(255, 140, 200), Parent = folder })
-	local crossA = Build.part({ Size = Vector3.new(3.4, 1, 0.3), Position = bpos + Vector3.new(0, 7.2, 4.1), Color = Color3.fromRGB(255, 70, 130), Material = Enum.Material.Neon, Parent = folder })
-	Build.part({ Size = Vector3.new(1, 3.4, 0.3), Position = bpos + Vector3.new(0, 7.2, 4.1), Color = Color3.fromRGB(255, 70, 130), Material = Enum.Material.Neon, Parent = folder })
-	Build.light(crossA, Color3.fromRGB(255, 120, 180), 14, 0.8)
-	local desk = Build.part({ Size = Vector3.new(6, 2.4, 2), Position = bpos + Vector3.new(0, 1.2, 5.6), Color = Color3.fromRGB(180, 120, 230), Parent = folder })
-	desk.CanCollide = true
-	local dome = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(5, 5, 5), Position = bpos + Vector3.new(-9, 2.6, 2), Color = Color3.fromRGB(190, 230, 255), Material = Enum.Material.Glass, Transparency = 0.45, Parent = folder })
-	Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 5.6, 5.6), CFrame = CFrame.new(bpos + Vector3.new(-9, 0.5, 2)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 160, 210), Parent = folder })
-	local egg = Build.part({ Size = Vector3.new(1.8, 2.4, 1.8), Position = bpos + Vector3.new(-9, 2.3, 2), Color = Color3.fromRGB(255, 245, 220), Parent = folder })
-	local em = Instance.new("SpecialMesh") em.MeshType = Enum.MeshType.Sphere em.Parent = egg
-	Build.sparkles(dome, Color3.fromRGB(255, 220, 240))
-	task.spawn(function()
-		local t0 = os.clock()
-		while egg.Parent do
-			local k = os.clock() - t0
-			egg.CFrame = CFrame.new(bpos + Vector3.new(-9, 2.3, 2)) * CFrame.Angles(0, 0, math.sin(k * 6) * 0.15 * (math.sin(k * 0.7) > 0.6 and 1 or 0.2))
-			task.wait(1 / 20)
+	local CREAM, HONEY = Color3.fromRGB(255, 244, 222), Color3.fromRGB(214, 160, 92)
+	-- a round clover paddock with a honey-wood fence (the Nursery hut next to it handles breeding)
+	Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, PenService.RADIUS * 2, PenService.RADIUS * 2), CFrame = CFrame.new(c + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 215, 120), Material = Enum.Material.Grass, Parent = folder })
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		if i % 12 ~= 3 then -- two gaps to walk in
+			local p = c + Vector3.new(math.cos(a) * PenService.RADIUS, 1.3, math.sin(a) * PenService.RADIUS)
+			local post = Build.part({ Size = Vector3.new(0.8, 2.6, 0.8), Position = p, Color = CREAM, Parent = folder })
+			post.CanCollide = true
+			post.CastShadow = true
+			Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Position = p + Vector3.new(0, 1.5, 0), Color = HONEY, Material = Enum.Material.Wood, Parent = folder })
+			local a2 = (i + 1) / 24 * math.pi * 2
+			local q = c + Vector3.new(math.cos(a2) * PenService.RADIUS, 1.6, math.sin(a2) * PenService.RADIUS)
+			local mid = (p + q) / 2 + Vector3.new(0, 0.3, 0)
+			if (i + 1) % 12 ~= 3 then Build.part({ Size = Vector3.new(0.35, 0.35, (q - p).Magnitude), CFrame = CFrame.lookAt(mid, q + Vector3.new(0, 0.3, 0)), Color = HONEY, Material = Enum.Material.Wood, Parent = folder }) end
 		end
-	end)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "เปิดโรงพยาบาลอนุบาล 🏥"
-	prompt.ObjectText = "เคาน์เตอร์"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = desk
-	prompt.Triggered:Connect(function(who)
-		if PenService.open then PenService.open(who) end
-	end)
-	local glow = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 12, 0), Transparency = 1, Parent = folder })
-	Build.light(glow, Color3.fromRGB(255, 220, 240), 30, 0.5)
+	end
+	for i = 1, 3 do
+		Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(-3 + i * 2.6, 0.5, 9)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 220, 200), Parent = folder })
+		Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.8, 1.8), CFrame = CFrame.new(c + Vector3.new(-3 + i * 2.6, 0.85, 9)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 210, 120), Parent = folder })
+	end
+	local sign = Build.part({ Size = Vector3.new(1, 1, 1), Position = c + Vector3.new(0, 7, 0), Transparency = 1, Parent = folder })
+	Build.billboard(sign, "🐾 คอกสัตว์เลี้ยง · แตะสัตว์เพื่อลูบ", Color3.fromRGB(255, 250, 235), 0, UDim2.fromOffset(300, 34)).MaxDistance = 70
 end
 
 -- wander + happy jumps

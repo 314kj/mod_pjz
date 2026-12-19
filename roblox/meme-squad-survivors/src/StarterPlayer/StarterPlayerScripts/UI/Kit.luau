@@ -1,5 +1,5 @@
--- UI kit: "inventor's workshop x smoky glass" look: dark frosted-glass cards with brass borders, copper title
--- plates with rivets and a cream paper label, small gear accents and a soft amber glow (matches the dim lobby city).
+-- UI kit: "Wheelhouse morning" look (matches the floating meadow lobby): deep sky-teal cards with a cream frame,
+-- sunflower title pills, coral / teal / sunflower buttons. Every screen re-themes from Kit.C and STYLES.
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,23 +12,24 @@ local Kit = {}
 -- names are kept from the old neon kit so every screen re-themes at once:
 -- pink = berry red, cyan = leaf teal, gold = honey, bg/panel = parchment shades, text = ink
 Kit.C = {
-	bg = Color3.fromRGB(26, 24, 30), -- smoky glass
-	panel = Color3.fromRGB(36, 33, 40),
-	panel2 = Color3.fromRGB(54, 48, 56),
-	pink = Color3.fromRGB(232, 128, 84), -- copper
-	cyan = Color3.fromRGB(104, 200, 190), -- teal patina
-	gold = Color3.fromRGB(255, 190, 96), -- amber brass
-	text = Color3.fromRGB(246, 236, 218),
-	dim = Color3.fromRGB(178, 164, 150),
-	green = Color3.fromRGB(130, 210, 120),
-	red = Color3.fromRGB(230, 90, 80),
-	wood = Color3.fromRGB(190, 146, 82), -- brass frame
-	rust = Color3.fromRGB(150, 84, 52),
-	neonPink = Color3.fromRGB(255, 170, 90), -- warm amber glow
-	neonCyan = Color3.fromRGB(110, 200, 196),
-	woodDark = Color3.fromRGB(24, 18, 14),
-	cream = Color3.fromRGB(250, 240, 222),
-	ink = Color3.fromRGB(40, 28, 20),
+	-- "Wheelhouse morning" (2026-12-19): deep sky-teal cards, sunflower / coral / teal accents, honey-wood frames
+	bg = Color3.fromRGB(20, 44, 60),
+	panel = Color3.fromRGB(28, 60, 78),
+	panel2 = Color3.fromRGB(46, 88, 108),
+	pink = Color3.fromRGB(255, 122, 92), -- coral
+	cyan = Color3.fromRGB(70, 214, 194), -- portal teal
+	gold = Color3.fromRGB(255, 202, 52), -- sunflower
+	text = Color3.fromRGB(255, 246, 228),
+	dim = Color3.fromRGB(172, 204, 210),
+	green = Color3.fromRGB(140, 214, 110),
+	red = Color3.fromRGB(240, 92, 84),
+	wood = Color3.fromRGB(226, 172, 100), -- honey-wood frame
+	rust = Color3.fromRGB(176, 108, 62),
+	neonPink = Color3.fromRGB(255, 150, 120),
+	neonCyan = Color3.fromRGB(110, 230, 214),
+	woodDark = Color3.fromRGB(14, 32, 44),
+	cream = Color3.fromRGB(255, 246, 228),
+	ink = Color3.fromRGB(40, 30, 22),
 }
 Kit.FONT = Enum.Font.FredokaOne
 Kit.BODY = Enum.Font.GothamMedium
@@ -133,52 +134,26 @@ end
 
 function Kit.panel(parent, size, pos, title, opts)
 	opts = opts or {}
-	-- dark smoky-glass card
-	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Kit.C.panel, BackgroundTransparency = 0.04, Parent = parent })
-	Kit.corner(f, 14)
-	Kit.gradient(f, Color3.fromRGB(50, 46, 52), Color3.fromRGB(22, 20, 26), 115)
-	-- brass border + a thin copper inner line
-	new("UIStroke", { Color = Kit.C.wood, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
+	-- deep sky-teal card with a cream frame and a thin honey inner line
+	local f = new("Frame", { Size = size, Position = pos, AnchorPoint = opts.anchor or Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.02, Parent = parent })
+	Kit.corner(f, 18)
+	Kit.gradient(f, Color3.fromRGB(36, 76, 96), Color3.fromRGB(18, 40, 56), 115)
+	new("UIStroke", { Color = Kit.C.cream, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
 	local inner = new("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, Parent = f })
-	Kit.corner(inner, 10)
-	new("UIStroke", { Color = Kit.C.pink, Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
-	-- soft glass sheen across the top
-	local sheen = new("Frame", { Size = UDim2.new(1, -8, 0.22, 0), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.94, BorderSizePixel = 0, Parent = f })
-	Kit.corner(sheen, 12)
+	Kit.corner(inner, 14)
+	new("UIStroke", { Color = Kit.C.wood, Thickness = 1.5, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = inner })
+	-- morning sheen across the top
+	local sheen = new("Frame", { Size = UDim2.new(1, -8, 0.22, 0), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(255, 240, 200), BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = f })
+	Kit.corner(sheen, 14)
 	new("UIGradient", { Transparency = NumberSequence.new(0, 1), Rotation = 90, Parent = sheen })
-	-- brass rivets in the corners and small gears on the lower corners
-	for _, c in ipairs({ UDim2.new(0, 12, 0, 12), UDim2.new(1, -12, 0, 12), UDim2.new(0, 12, 1, -12), UDim2.new(1, -12, 1, -12) }) do
-		local rivet = new("Frame", { Size = UDim2.fromOffset(9, 9), Position = c, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = f })
-		Kit.corner(rivet, 99)
-		Kit.gradient(rivet, Color3.fromRGB(250, 214, 140), Color3.fromRGB(150, 100, 44), 45)
-		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1, Transparency = 0.3, Parent = rivet })
-	end
-	for _, g in ipairs({ { UDim2.new(0, -6, 1, 6), -15 }, { UDim2.new(1, 6, 1, 6), 15 } }) do
-		local cog = new("TextLabel", { Size = UDim2.fromOffset(34, 34), Position = g[1], AnchorPoint = Vector2.new(0.5, 0.5), Rotation = g[2], BackgroundTransparency = 1, Font = Kit.FONT, TextScaled = true, Text = "⚙", TextColor3 = Kit.C.wood, TextTransparency = 0.15, ZIndex = 4, Parent = f })
-		new("UIStroke", { Color = Kit.C.woodDark, Thickness = 1.5, Transparency = 0.3, Parent = cog })
-	end
 	if (opts.sparkles or 0) > 0 then Kit.sparkles(f, math.min(3, opts.sparkles), Kit.C.gold) end
 	if title then
-		-- riveted copper plate over the top edge with a cream paper label
-		local rib = new("Frame", { Size = UDim2.new(0.5, 0, 0, 48), Position = UDim2.new(0.5, 0, 0, -22), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), Parent = f, ZIndex = 3 })
-		Kit.corner(rib, 8)
-		Kit.gradient(rib, Color3.fromRGB(190, 116, 70), Color3.fromRGB(112, 60, 36), 90)
-		new("UIStroke", { Color = Kit.C.wood, Thickness = 2.5, Parent = rib })
-		for _, x in ipairs({ 0, 1 }) do
-			for _, y in ipairs({ 0, 1 }) do
-				local r = new("Frame", { Size = UDim2.fromOffset(6, 6), Position = UDim2.new(x, x == 0 and 7 or -7, y, y == 0 and 7 or -7), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(240, 200, 130), ZIndex = 5, Parent = rib })
-				Kit.corner(r, 99)
-			end
-		end
-		local label = new("Frame", { Size = UDim2.new(1, -30, 1, -14), Position = UDim2.fromOffset(15, 7), BackgroundColor3 = Kit.C.cream, ZIndex = 4, Parent = rib })
-		Kit.corner(label, 4)
-		Kit.gradient(label, Color3.fromRGB(252, 244, 226), Color3.fromRGB(230, 214, 186), 90)
-		new("UIStroke", { Color = Color3.fromRGB(120, 80, 50), Thickness = 1, Transparency = 0.4, Parent = label })
-		Kit.text(label, { Size = UDim2.new(1, -14, 1, -6), Position = UDim2.fromOffset(7, 3), Text = title, TextColor3 = Kit.C.ink, Stroke = false, ZIndex = 5 })
-		-- amber bulb glow under the plate
-		local glow = new("Frame", { Size = UDim2.new(0.7, 0, 0, 3), Position = UDim2.new(0.5, 0, 1, 4), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Kit.C.gold, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 4, Parent = rib })
-		Kit.corner(glow, 2)
-		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
+		-- sunflower pill over the top edge
+		local rib = new("Frame", { Size = UDim2.new(0.5, 0, 0, 46), Position = UDim2.new(0.5, 0, 0, -22), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), Parent = f, ZIndex = 3 })
+		Kit.corner(rib, 23)
+		Kit.gradient(rib, Color3.fromRGB(255, 214, 80), Color3.fromRGB(240, 170, 40), 90)
+		new("UIStroke", { Color = Kit.C.cream, Thickness = 3, Parent = rib })
+		Kit.text(rib, { Size = UDim2.new(1, -28, 1, -10), Position = UDim2.fromOffset(14, 5), Text = title, TextColor3 = Kit.C.ink, Stroke = false, ZIndex = 5 })
 	end
 	if opts.close then
 		local x = Kit.button(f, "X", "red", UDim2.fromOffset(40, 40), UDim2.new(1, -8, 0, 8), opts.close)
@@ -189,12 +164,12 @@ function Kit.panel(parent, size, pos, title, opts)
 end
 
 local STYLES = {
-	pink = { Color3.fromRGB(214, 128, 80), Color3.fromRGB(130, 66, 40) }, -- copper
-	cyan = { Color3.fromRGB(96, 184, 176), Color3.fromRGB(38, 102, 100) }, -- teal patina
-	gold = { Color3.fromRGB(246, 196, 104), Color3.fromRGB(170, 112, 44) }, -- brass
-	green = { Color3.fromRGB(130, 196, 110), Color3.fromRGB(56, 112, 56) }, -- oxidised green
-	red = { Color3.fromRGB(206, 86, 72), Color3.fromRGB(124, 40, 36) }, -- warning red
-	dark = { Color3.fromRGB(76, 70, 78), Color3.fromRGB(40, 36, 44) }, -- smoky glass
+	pink = { Color3.fromRGB(255, 140, 104), Color3.fromRGB(214, 84, 66) }, -- coral
+	cyan = { Color3.fromRGB(90, 222, 202), Color3.fromRGB(30, 150, 140) }, -- portal teal
+	gold = { Color3.fromRGB(255, 216, 84), Color3.fromRGB(236, 160, 30) }, -- sunflower
+	green = { Color3.fromRGB(150, 222, 112), Color3.fromRGB(70, 150, 70) }, -- leaf
+	red = { Color3.fromRGB(246, 104, 90), Color3.fromRGB(170, 46, 44) },
+	dark = { Color3.fromRGB(52, 96, 116), Color3.fromRGB(24, 52, 68) }, -- deep sky
 }
 
 -- phones/tablets without a keyboard: drop the "(Q)"-style key hints from labels
@@ -211,7 +186,7 @@ function Kit.button(parent, text, style, size, pos, onClick)
 	local b = new("TextButton", { Size = size, Position = pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Text = "", Parent = parent })
 	Kit.corner(b, 12)
 	local g = Kit.gradient(b, st[1], st[2], 90)
-	new("UIStroke", { Color = Color3.fromRGB(70, 48, 26), Thickness = 2, Transparency = 0.05, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	new("UIStroke", { Color = Color3.fromRGB(14, 34, 46), Thickness = 2, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
 	local shine = new("Frame", { Size = UDim2.new(1, -10, 0.34, 0), Position = UDim2.fromOffset(5, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, BorderSizePixel = 0, Parent = b })
 	Kit.corner(shine, 10)
 	-- thin brass inner bevel, like a pressed metal plate

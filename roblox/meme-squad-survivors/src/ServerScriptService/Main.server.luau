@@ -551,6 +551,7 @@ Leaderboard.buildBoards()
 PenService.buildWorld(workspace:WaitForChild("Lobby"))
 PenService.isSub = function(player) return Monetization.isSubscriber(player) end
 PenService.open = function(player) push(player, "OpenScreen", "Nursery") end
+LobbyService.City.openScreen = function(player, screen) push(player, "OpenScreen", screen) end
 PenService.onChanged = function(player, text)
 	pushProfile(player)
 	if text then push(player, "Toast", { text = text, color = Color3.fromRGB(255, 180, 230) }) end

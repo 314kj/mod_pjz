@@ -43,9 +43,15 @@ end
 ---------------------------------------------------------------- lobby boards
 local boards = {}
 local function makeBoard(title, pos, color)
-	local part = Build.part({ Size = Vector3.new(22, 26, 1), CFrame = CFrame.lookAt(pos, Vector3.new(0, pos.Y, 0)), Color = Color3.fromRGB(25, 10, 45), Parent = workspace:WaitForChild("Lobby") })
+	-- wooden notice boards next to the RANKS hut on Wheelhouse Island, facing the main path
+	local part = Build.part({ Size = Vector3.new(14, 16, 0.8), CFrame = CFrame.lookAt(pos, Vector3.new(0, pos.Y, -22)), Color = Color3.fromRGB(20, 44, 60), Parent = workspace:WaitForChild("Lobby") })
 	part.CanCollide = true
-	local frame = Build.part({ Size = Vector3.new(23, 27, 0.6), CFrame = part.CFrame * CFrame.new(0, 0, 0.5), Color = color, Material = Enum.Material.Neon, Parent = part.Parent })
+	local frame = Build.part({ Size = Vector3.new(15.2, 17.2, 0.6), CFrame = part.CFrame * CFrame.new(0, 0, 0.45), Color = Color3.fromRGB(214, 160, 92), Material = Enum.Material.Wood, Parent = part.Parent })
+	for _, x in ipairs({ -6, 6 }) do
+		local leg = Build.part({ Size = Vector3.new(1, pos.Y, 1), CFrame = part.CFrame * CFrame.new(x, -pos.Y / 2 - 4, 0.6), Color = Color3.fromRGB(214, 160, 92), Material = Enum.Material.Wood, Parent = part.Parent })
+		leg.CanCollide = true
+	end
+	Build.part({ Size = Vector3.new(15.6, 0.8, 1.6), CFrame = part.CFrame * CFrame.new(0, 8.9, 0.3), Color = color, Parent = part.Parent })
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Front
 	sg.LightInfluence = 0
@@ -54,10 +60,10 @@ local function makeBoard(title, pos, color)
 	sg.Parent = part
 	local bg = Instance.new("Frame")
 	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(30, 12, 55)
+	bg.BackgroundColor3 = Color3.fromRGB(20, 44, 60)
 	bg.Parent = sg
 	local grad = Instance.new("UIGradient")
-	grad.Color = ColorSequence.new(color:Lerp(Color3.new(0, 0, 0), 0.5), Color3.fromRGB(20, 8, 40))
+	grad.Color = ColorSequence.new(color:Lerp(Color3.fromRGB(20, 44, 60), 0.55), Color3.fromRGB(16, 36, 50))
 	grad.Rotation = 90
 	grad.Parent = bg
 	local t = Instance.new("TextLabel")
@@ -122,8 +128,8 @@ end
 Leaderboard.fmtHardest = fmtHardest
 
 function Leaderboard.buildBoards()
-	boards.total = makeBoard("🏆 ผ่าน wave รวมมากสุด", Vector3.new(-40, 14, -38), Color3.fromRGB(255, 70, 200))
-	boards.hardest = makeBoard("🔥 ผ่านด่านยากสุด", Vector3.new(40, 14, -38), Color3.fromRGB(80, 220, 255))
+	boards.total = makeBoard("🏆 ผ่าน wave รวมมากสุด", Vector3.new(64, 12, -46), Color3.fromRGB(255, 202, 52))
+	boards.hardest = makeBoard("🔥 ผ่านด่านยากสุด", Vector3.new(76, 12, -2), Color3.fromRGB(255, 122, 92))
 	fillBoard(boards.total, {}, fmtTotal)
 	fillBoard(boards.hardest, {}, fmtHardest)
 end
