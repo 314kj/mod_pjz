@@ -332,10 +332,43 @@ function MapBuilder.decorateWithProps(f, o, m, props)
 	end
 end
 
+-- Hand-dressed arena scenes (AI-generated meshes placed in Studio): ServerStorage.ArenaScenes.<MapId>,
+-- a Model authored around (0, 0, 0) = arena centre, floor top at y = 0. When one exists it replaces
+-- the procedural theme; the play area stays the same 140 x 140 square with invisible walls.
+local function buildScene(folder, origin, scene)
+	local c = scene:Clone()
+	c:PivotTo(CFrame.new(origin) * scene:GetPivot())
+	for _, d in ipairs(c:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	c.Parent = folder
+	local h, t = 12, 2
+	for _, w in ipairs({
+		{ Vector3.new(MapBuilder.SIZE + t * 2, h, t), Vector3.new(0, h / 2, HALF + t / 2) },
+		{ Vector3.new(MapBuilder.SIZE + t * 2, h, t), Vector3.new(0, h / 2, -HALF - t / 2) },
+		{ Vector3.new(t, h, MapBuilder.SIZE), Vector3.new(HALF + t / 2, h / 2, 0) },
+		{ Vector3.new(t, h, MapBuilder.SIZE), Vector3.new(-HALF - t / 2, h / 2, 0) },
+	}) do
+		P(folder, { Name = "Wall", Size = w[1], Position = origin + w[2], Transparency = 1, CanCollide = true })
+	end
+end
+
 function MapBuilder.build(mapDef, origin, parent)
 	local folder = Instance.new("Folder")
 	folder.Name = "Arena_" .. mapDef.id
 	folder.Parent = parent
+	local scenes = game:GetService("ServerStorage"):FindFirstChild("ArenaScenes")
+	local scene = scenes and scenes:FindFirstChild(mapDef.id)
+	if scene then
+		P(folder, { Name = "Floor", Size = Vector3.new(MapBuilder.SIZE, 2, MapBuilder.SIZE), Position = origin + Vector3.new(0, -1, 0), Transparency = 1, CanCollide = true, CanQuery = true })
+		buildScene(folder, origin, scene)
+		return folder
+	end
 	P(folder, { Name = "Floor", Size = Vector3.new(MapBuilder.SIZE, 2, MapBuilder.SIZE), Position = origin + Vector3.new(0, -1, 0), Color = mapDef.floor, CanCollide = true, CanQuery = true })
 	-- glowing border walls (players collide, enemies are kept in by code)
 	local h, t = 10, 2

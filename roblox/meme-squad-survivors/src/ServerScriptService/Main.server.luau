@@ -683,6 +683,11 @@ if game:GetService("RunService"):IsStudio() then
 			return "ok"
 		end
 		if cmd == "spawn" then return tostring(RunManager.debugSpawn(p, a)) end
+		if cmd == "startMap" then -- Studio test: start a solo run on map a
+			if RunManager.byPlayer[p] then return "already in run" end
+			task.spawn(RunManager.start, { p }, "Solo", a, 1)
+			return "starting " .. tostring(a)
+		end
 		if cmd == "setWave" then
 			local run = RunManager.byPlayer[p]
 			if run then run.wave = a end
