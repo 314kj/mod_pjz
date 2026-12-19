@@ -347,6 +347,8 @@ local function buildScene(folder, origin, scene)
 		end
 	end
 	c.Parent = folder
+	-- per-map lighting preset (attributes on the scene model) travels to the client on the arena folder
+	for k, v in pairs(scene:GetAttributes()) do folder:SetAttribute(k, v) end
 	local h, t = 12, 2
 	for _, w in ipairs({
 		{ Vector3.new(MapBuilder.SIZE + t * 2, h, t), Vector3.new(0, h / 2, HALF + t / 2) },

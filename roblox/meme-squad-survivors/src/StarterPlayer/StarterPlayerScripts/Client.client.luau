@@ -1616,6 +1616,19 @@ local function arenaLighting(on, m)
 		if atm then atm.Density, atm.Haze, atm.Color, atm.Decay = 0.26, 1.2, m.sky:Lerp(Color3.new(1, 1, 1), 0.5), m.sky:Lerp(Color3.new(0, 0, 0), 0.4) end
 		if bloom then bloom.Intensity, bloom.Threshold, bloom.Size = 0.5, 1.5, 24 end
 		rays.Intensity = 0.12
+		-- hand-dressed arenas carry their own lighting preset (attributes on Arena_<id>)
+		local p = m.preset
+		if p then
+			local function a(k, d) local v = p:GetAttribute(k) if v == nil then return d end return v end
+			Lighting.ClockTime = a("L_Clock", Lighting.ClockTime)
+			Lighting.Brightness = a("L_Bright", Lighting.Brightness)
+			Lighting.ExposureCompensation = a("L_Exposure", 0)
+			Lighting.Ambient = a("L_Ambient", Lighting.Ambient)
+			Lighting.OutdoorAmbient = a("L_Outdoor", Lighting.OutdoorAmbient)
+			if atm then atm.Density, atm.Haze, atm.Color, atm.Decay = a("A_Density", atm.Density), a("A_Haze", atm.Haze), a("A_Color", atm.Color), a("A_Decay", atm.Decay) end
+			if bloom then bloom.Intensity, bloom.Threshold = a("B_Int", bloom.Intensity), a("B_Thr", bloom.Threshold) end
+			rays.Intensity = a("R_Int", rays.Intensity)
+		end
 	elseif lobbyLight then
 		Lighting.ClockTime, Lighting.Brightness, Lighting.GlobalShadows = lobbyLight.clock, lobbyLight.bright, lobbyLight.shadows
 		if atm and lobbyLight.atm then atm.Density, atm.Haze, atm.Color, atm.Decay = table.unpack(lobbyLight.atm) end
@@ -1626,12 +1639,24 @@ local function arenaLighting(on, m)
 end
 local function applyMapLighting(mapId)
 	local m = mapId and Meta.MapById[mapId]
+	if m then
+		-- find this run's arena folder: if it carries a lighting preset, use it
+		local run = state.run and workspace:FindFirstChild("Run_" .. tostring(state.run.id))
+		local arena = run and run:FindFirstChild("Arena_" .. mapId)
+		m = setmetatable({ preset = arena and arena:GetAttribute("L_Clock") and arena or nil }, { __index = m })
+	end
 	arenaLighting(m ~= nil, m)
 	if m then
 		cc.TintColor = Color3.new(1, 1, 1):Lerp(m.accent, 0.1)
 		cc.Saturation = 0.2
 		cc.Contrast = 0.15
 		cc.Brightness = 0
+		if m.preset then
+			cc.TintColor = m.preset:GetAttribute("C_Tint") or cc.TintColor
+			cc.Saturation = m.preset:GetAttribute("C_Sat") or cc.Saturation
+			cc.Contrast = m.preset:GetAttribute("C_Contrast") or cc.Contrast
+			cc.Brightness = m.preset:GetAttribute("C_Bright") or cc.Brightness
+		end
 		Lighting.Ambient = m.sky:Lerp(Color3.new(1, 1, 1), 0.3)
 		Lighting.OutdoorAmbient = m.sky:Lerp(Color3.new(1, 1, 1), 0.4)
 	else
