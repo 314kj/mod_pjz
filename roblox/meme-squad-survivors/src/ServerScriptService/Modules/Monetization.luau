@@ -104,6 +104,14 @@ local function grant(player, key)
 		end
 	end
 	if g.map then d.maps[g.map] = true end
+	if g.pet then
+		DataService.newPet(d, g.pet.tier, g.pet.form)
+		text = "ได้ " .. p.name .. "! เหรียญ +" .. (g.coins or 0) .. " และสัตว์เลี้ยงขั้น " .. g.pet.tier
+	end
+	if p.oneTime then
+		d.oneTime = d.oneTime or {}
+		d.oneTime[key] = os.time()
+	end
 	if g.hpass then
 		DataService.hpass(d).premium = true
 		text = "ปลดล็อก Hamster Pass พรีเมียมแล้ว! 🐹✨ รับของรางวัลได้เลย"
@@ -165,6 +173,10 @@ function Monetization.buy(player, key)
 	end
 	if p.grant and (p.grant.egg or p.grant.rareItems) and not Monetization.paidRandomAllowed(player) then
 		return false, "ไอเท็มสุ่มแบบเติมเงินไม่เปิดในประเทศของคุณ"
+	end
+	if p.oneTime then
+		local d = DataService.get(player)
+		if d and d.oneTime and d.oneTime[key] then return false, "ซื้อไปแล้ว (ซื้อได้ครั้งเดียว)" end
 	end
 	if p.id == 0 then
 		if RunService:IsStudio() then

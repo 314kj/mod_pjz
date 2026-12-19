@@ -117,8 +117,8 @@ Meta.Products = {
 	RarePack10 = { id = 0, kind = "product", name = "แพ็กไอเท็มแรร์ x10", robux = 89, grant = { rareItems = 10 } },
 	RarePack20 = { id = 0, kind = "product", name = "แพ็กไอเท็มแรร์ x20", robux = 159, grant = { rareItems = 20 } },
 	CoinsS = { id = 0, kind = "product", name = "เหรียญ 2,500", robux = 49, grant = { coins = 2500 } },
-	CoinsM = { id = 0, kind = "product", name = "เหรียญ 7,000", robux = 129, grant = { coins = 7000 } },
-	CoinsL = { id = 0, kind = "product", name = "เหรียญ 20,000", robux = 329, grant = { coins = 20000 } },
+	CoinsM = { id = 0, kind = "product", name = "เหรียญ 9,000", robux = 129, grant = { coins = 9000 } },
+	CoinsL = { id = 0, kind = "product", name = "เหรียญ 30,000", robux = 329, grant = { coins = 30000 } },
 	StarEgg = { id = 0, kind = "product", name = "ไข่ดาว", robux = 99, grant = { egg = "Star" } },
 	Revive = { id = 0, kind = "product", name = "ฟื้นทั้งทีม", robux = 25, grant = { revive = true } },
 	VIP = { id = 0, kind = "pass", name = "VIP (+25% เหรียญ, AFK ตั้งแต่ wave 20)", robux = 199 },
@@ -126,6 +126,9 @@ Meta.Products = {
 	AutoMagnet = { id = 0, kind = "pass", name = "แม่เหล็กออโต้ (ดูดเมล็ดทั้งสนามตลอด)", robux = 99 },
 	HamsterPass = { id = 0, kind = "product", name = "Hamster Pass พรีเมียม (ซีซั่นนี้)", robux = 299, grant = { hpass = true } },
 	SeedPack = { id = 0, kind = "product", name = "เมล็ด +60 (รอบนี้)", robux = 15, grant = { seeds = 60 } },
+	-- cheap one-time first purchase (no random items, so it is allowed everywhere). Create it in
+	-- Creator Dashboard and put the id in IDS below; until then it only shows in Studio.
+	StarterPack = { id = 0, kind = "product", name = "แพ็กเริ่มต้น", robux = 25, oneTime = true, grant = { coins = 4000, pet = { tier = 8, form = "hamster" } } },
 }
 for _, m in ipairs(Meta.Maps) do
 	if m.product then

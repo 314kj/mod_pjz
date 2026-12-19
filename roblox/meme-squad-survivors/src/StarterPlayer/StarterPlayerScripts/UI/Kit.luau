@@ -197,7 +197,16 @@ local STYLES = {
 	dark = { Color3.fromRGB(76, 70, 78), Color3.fromRGB(40, 36, 44) }, -- smoky glass
 }
 
+-- phones/tablets without a keyboard: drop the "(Q)"-style key hints from labels
+local UIS = game:GetService("UserInputService")
+function Kit.touchOnly() return UIS.TouchEnabled and not UIS.KeyboardEnabled end
+function Kit.hint(text)
+	if Kit.touchOnly() and type(text) == "string" then return (text:gsub("%s*%(%w+%)%s*$", "")) end
+	return text
+end
+
 function Kit.button(parent, text, style, size, pos, onClick)
+	text = Kit.hint(text)
 	local st = STYLES[style or "pink"]
 	local b = new("TextButton", { Size = size, Position = pos or UDim2.new(), BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Text = "", Parent = parent })
 	Kit.corner(b, 12)

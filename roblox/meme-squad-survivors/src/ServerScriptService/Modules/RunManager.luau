@@ -21,6 +21,7 @@ local PetBuilder = require(game:GetService("ReplicatedStorage").Shared.PetBuilde
 local MapBuilder = require(script.Parent.MapBuilder)
 local EndlessMap = require(script.Parent.EndlessMap)
 local DataService = require(script.Parent.DataService)
+local Analytics = require(script.Parent.Analytics)
 
 local RunManager = {}
 local petSkill -- defined further down
@@ -57,6 +58,10 @@ local function runWait(run, t) -- wait in real time, then continue on this run's
 end
 
 local NEON = Enum.Material.Neon
+-- every enemy attack uses the same danger red so players always know what to dodge
+-- (defined up here: killEnemy uses it, and a later `local` made it nil there)
+local DANGER = Color3.fromRGB(255, 30, 50)
+local DANGER_EDGE = Color3.fromRGB(255, 220, 220)
 local HALF = MapBuilder.SIZE / 2
 local ARENA_Z = 3000
 local SLOT_SPACING = 600
@@ -104,6 +109,44 @@ local function fxRing(pos, radius, color, life, transp)
 	return p
 end
 
+-- three-layer explosion: one white flash bigger than the blast, a ground shockwave ring,
+-- fire that is gone in 0.5s and smoke that hangs for ~3s
+local TweenService = game:GetService("TweenService")
+local function fxExplosion(pos, radius, color)
+	local flash = Build.part({ Shape = Enum.PartType.Ball, Size = Vector3.one * radius * 2.4, Position = pos + Vector3.new(0, 1.5, 0), Color = Color3.new(1, 1, 1), Material = NEON, Transparency = 0.15, Parent = FX })
+	TweenService:Create(flash, TweenInfo.new(0.12), { Transparency = 1 }):Play()
+	Debris:AddItem(flash, 0.15)
+	local ring = Build.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1, 1), CFrame = CFrame.new(pos.X, pos.Y - 1.6, pos.Z) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = NEON, Transparency = 0.2, Parent = FX })
+	TweenService:Create(ring, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.3, radius * 2.6, radius * 2.6), Transparency = 1 }):Play()
+	Debris:AddItem(ring, 0.4)
+	local holder = Build.part({ Size = Vector3.one, Position = pos + Vector3.new(0, 1, 0), Transparency = 1, Parent = FX })
+	local fire = Instance.new("ParticleEmitter")
+	fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+	fire.Color = ColorSequence.new(Color3.fromRGB(255, 230, 140), color)
+	fire.LightEmission = 1
+	fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, radius * 0.4), NumberSequenceKeypoint.new(0.2, radius * 0.9), NumberSequenceKeypoint.new(1, 0) })
+	fire.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.15, 0), NumberSequenceKeypoint.new(1, 1) })
+	fire.Lifetime = NumberRange.new(0.3, 0.5)
+	fire.Speed = NumberRange.new(radius * 2, radius * 4)
+	fire.SpreadAngle = Vector2.new(180, 180)
+	fire.Rate = 0
+	fire.Parent = holder
+	fire:Emit(18)
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(90, 80, 90))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, radius * 0.5), NumberSequenceKeypoint.new(1, radius * 1.4) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(2.4, 3)
+	smoke.Speed = NumberRange.new(1, 3)
+	smoke.SpreadAngle = Vector2.new(180, 30)
+	smoke.Rate = 0
+	smoke.Parent = holder
+	smoke:Emit(8)
+	Debris:AddItem(holder, 3.2)
+end
+RunManager.fxExplosion = fxExplosion
+
 local function fxPop(pos, color)
 	local p = Build.part({ Size = Vector3.new(1, 1, 1), Position = pos, Transparency = 1, Parent = FX })
 	local pe = Build.sparkles(p, color)
@@ -112,11 +155,50 @@ local function fxPop(pos, color)
 	Debris:AddItem(p, 1.2)
 end
 
-local function damageText(pos, text, color)
-	local p = Build.part({ Size = Vector3.new(0.2, 0.2, 0.2), Position = pos + Vector3.new(math.random() - 0.5, 3, math.random() - 0.5), Transparency = 1, Parent = FX })
-	local g = Build.billboard(p, text, color, 0, UDim2.fromOffset(70, 26))
-	g.MaxDistance = 70
-	Debris:AddItem(p, 0.5)
+-- Hit feedback (numbers that pop / float / fade, white flash, smooth HP bars) is drawn by each client.
+-- The server only collects hits and sends them in one message about 10 times a second.
+-- kinds: 1 hit, 2 crit, 3 heal, 4 player hurt, 5 miss, 6 text
+local HitsRemote -- RemoteEvent, set by Main
+function RunManager.setHitsRemote(r) HitsRemote = r end
+local HIT_FLUSH = 0.1
+local HIT_MAX = 45 -- biggest hits per message
+local function queueEnemyHit(run, e, dmg, crit)
+	run.hitBuf = run.hitBuf or {}
+	local h = run.hitBuf[e]
+	if h then
+		h.v += dmg
+		h.c = h.c or crit
+	else
+		run.hitBuf[e] = { v = dmg, c = crit }
+	end
+end
+local function damageText(run, pos, text, kind)
+	run.hitList = run.hitList or {}
+	if #run.hitList < 30 then table.insert(run.hitList, { p = pos, t = text, k = kind }) end
+end
+local function flushHits(run, now)
+	if now - (run.lastHitFlush or 0) < HIT_FLUSH then return end
+	run.lastHitFlush = now
+	if not HitsRemote then return end
+	local out = run.hitList or {}
+	run.hitList = nil
+	local buf = run.hitBuf
+	run.hitBuf = nil
+	if buf then
+		local list = {}
+		for e, h in pairs(buf) do table.insert(list, { e = e, h = h }) end
+		table.sort(list, function(a, b) return a.h.v > b.h.v end)
+		for i = 1, math.min(#list, HIT_MAX) do
+			local e, h = list[i].e, list[i].h
+			local alive = run.enemies[e.root] ~= nil
+			table.insert(out, {
+				m = alive and e.model or nil, p = e.root.Position + Vector3.new(0, e.radius + 1, 0),
+				v = math.floor(h.v + 0.5), k = h.c and 2 or 1, f = math.clamp(e.hp / e.maxHp, 0, 1), b = e.boss or nil,
+			})
+		end
+	end
+	if #out == 0 then return end
+	for p in pairs(run.players) do HitsRemote:FireClient(p, out) end
 end
 
 ---------------------------------------------------------------- player state + stats
@@ -261,12 +343,22 @@ local function spawnEnemy(run, typeId, opts)
 	-- hp bar billboard
 	local gui = Build.billboard(root, def.name, elite and Color3.fromRGB(255, 120, 220) or Color3.new(1, 1, 1), 5 * scale, UDim2.fromOffset(opts.boss and 220 or 110, opts.boss and 44 or 30))
 	local barBg = Instance.new("Frame")
+	barBg.Name = "HpBar"
 	barBg.Size = UDim2.new(1, 0, 0.22, 0)
 	barBg.Position = UDim2.new(0, 0, 1, 2)
 	barBg.BackgroundColor3 = Color3.fromRGB(40, 20, 50)
 	barBg.BorderSizePixel = 0
 	barBg.Parent = gui
+	-- white chunk that lingers behind the red bar, then drains (tweened by the client)
+	local lag = Instance.new("Frame")
+	lag.Name = "Lag"
+	lag.Size = UDim2.fromScale(1, 1)
+	lag.BackgroundColor3 = Color3.new(1, 1, 1)
+	lag.BorderSizePixel = 0
+	lag.Parent = barBg
 	local bar = Instance.new("Frame")
+	bar.Name = "Fill"
+	bar.ZIndex = 2
 	bar.Size = UDim2.fromScale(1, 1)
 	bar.BackgroundColor3 = opts.boss and Color3.fromRGB(255, 60, 200) or Color3.fromRGB(255, 70, 90)
 	bar.BorderSizePixel = 0
@@ -293,7 +385,7 @@ local function hurtPlayer(run, ps, dmg, source)
 	if not ps.alive or not ps.hum then return end
 	if ps.invulnUntil and clock() < ps.invulnUntil then return end -- dash i-frames
 	if math.random() < ps.d.dodge then
-		damageText(ps.root.Position, "MISS", Color3.fromRGB(140, 255, 255))
+		damageText(run, ps.root.Position + Vector3.new(0, 3, 0), "MISS", 5)
 		return
 	end
 	dmg = dmg * (1 - ps.d.armorReduce)
@@ -304,7 +396,7 @@ local function hurtPlayer(run, ps, dmg, source)
 	end
 	if dmg <= 0 then return end
 	ps.hum:TakeDamage(dmg)
-	damageText(ps.root.Position, Num.short(dmg), Color3.fromRGB(255, 80, 80))
+	damageText(run, ps.root.Position + Vector3.new(0, 3, 0), Num.short(dmg), 4)
 	-- thief hamsters steal a stat for the rest of this run (capped per stat)
 	local steal = source and source.def and source.def.steal
 	if steal then
@@ -316,7 +408,7 @@ local function hurtPlayer(run, ps, dmg, source)
 			ps.levelStats[steal.stat] = (ps.levelStats[steal.stat] or 0) - amt
 			recompute(run, ps)
 			local st = Stats.ById[steal.stat]
-			damageText(ps.root.Position + Vector3.new(0, 2, 0), "-" .. amt .. " " .. (st and st.name or steal.stat), Color3.fromRGB(200, 120, 255))
+			damageText(run, ps.root.Position + Vector3.new(0, 5, 0), "-" .. amt .. " " .. (st and st.name or steal.stat), 6)
 			ps.dirty = true
 		end
 	end
@@ -383,8 +475,23 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs, element)
 	if ps and ps.tempDmgUntil and clock() < ps.tempDmgUntil then dmg *= 1 + ps.tempDmg end
 	e.hp -= dmg
 	e.bar.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
-	if crit or dmg > 30 then
-		damageText(e.root.Position + Vector3.new(0, e.radius, 0), Num.short(dmg) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 220, 60) or Color3.new(1, 1, 1))
+	queueEnemyHit(run, e, dmg, crit)
+	-- boss phase 2 at half HP: faster, angrier, new rhythm (players see a red aura + banner)
+	if e.boss and not e.enraged and e.hp > 0 and e.hp <= e.maxHp * 0.5 then
+		e.enraged = true
+		e.cdMult *= 0.6
+		e.speed *= 1.25
+		local c = e.root.Position
+		fxRing(Vector3.new(c.X, run.origin.Y + 0.3, c.Z), 16, DANGER_EDGE, 0.5, 0.2)
+		local aura = Build.light(e.root, DANGER, 22, 3)
+		if aura then aura.Name = "RageLight" end
+		local hl = Instance.new("Highlight")
+		hl.Name = "Rage"
+		hl.FillColor = DANGER
+		hl.FillTransparency = 0.75
+		hl.OutlineColor = DANGER_EDGE
+		hl.Parent = e.model
+		toast(run, "👑 " .. e.def.name .. " โกรธแล้ว! ตีแรงขึ้น เร็วขึ้น", DANGER)
 	end
 	if ps then
 		ps.damageDealt += dmg
@@ -405,7 +512,10 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs, element)
 			end
 		end
 	end
-	if e.boss then pushRun(run, { boss = { name = e.def.name, hp = math.max(0, e.hp / e.maxHp) } }) end
+	if e.boss and clock() - (e.lastBossPush or 0) > 0.15 then
+		e.lastBossPush = clock()
+		pushRun(run, { boss = { name = e.def.name, hp = math.max(0, e.hp / e.maxHp), rage = e.enraged or nil } })
+	end
 	if e.hp <= 0 then killEnemy(run, e, ps) end
 end
 
@@ -446,6 +556,7 @@ killEnemy = function(run, e, ps)
 	dropOrb(run, pos, e.xp, e.seeds)
 	if ps then
 		ps.kills += 1
+		if ps.kills == 1 then Analytics.onboard(ps.player, 3) end
 		local fx = ps.fx
 		if fx.explode and math.random() < 1 - 0.8 ^ fx.explode then
 			task.defer(aoe, run, pos, 8, 8 + fx.explode * 4 + run.wave, ps, Color3.fromRGB(255, 120, 40))
@@ -460,7 +571,7 @@ killEnemy = function(run, e, ps)
 	-- death skills
 	for _, sk in ipairs(e.skills) do
 		if sk == "explode" then
-			fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 7, DANGER, 0.3, 0.3)
+			fxExplosion(Vector3.new(pos.X, run.origin.Y + 2, pos.Z), 7, Color3.fromRGB(255, 120, 40))
 			for _, p2 in pairs(run.players) do
 				if p2.alive and p2.root and (flat(p2.root.Position) - flat(pos)).Magnitude < 7 then hurtPlayer(run, p2, e.dmg * 1.2) end
 			end
@@ -492,9 +603,6 @@ killEnemy = function(run, e, ps)
 end
 
 ---------------------------------------------------------------- enemy projectiles & telegraphs
--- every enemy attack uses the same danger red so players always know what to dodge
-local DANGER = Color3.fromRGB(255, 30, 50)
-local DANGER_EDGE = Color3.fromRGB(255, 220, 220)
 RunManager.DANGER = DANGER
 
 local function enemyShot(run, from, dir, dmg, speed, color, size)
@@ -600,7 +708,7 @@ local function useSkill(run, e, sk, target, dist, now)
 		end
 		return e.boss and 3 or 3.5
 	elseif sk == "kamikaze" and dist < 5 then
-		fxRing(Vector3.new(pos.X, run.origin.Y + 0.3, pos.Z), 8, DANGER, 0.3, 0.3)
+		fxExplosion(Vector3.new(pos.X, run.origin.Y + 2, pos.Z), 8, Color3.fromRGB(255, 120, 40))
 		for _, p2 in pairs(run.players) do
 			if p2.alive and p2.root and (flat(p2.root.Position) - flat(pos)).Magnitude < 8 then hurtPlayer(run, p2, e.dmg * 1.6, e) end
 		end
@@ -921,6 +1029,7 @@ function RunManager.shopAction(player, action, arg)
 			recompute(run, ps)
 			pushShop(run, ps)
 			pushPlayer(run, ps)
+			Analytics.onboard(player, 5)
 			return true, msg or ("ได้ " .. Weapons.Types[o.id].name)
 		else
 			ps.seeds -= o.price
@@ -930,6 +1039,7 @@ function RunManager.shopAction(player, action, arg)
 			recompute(run, ps)
 			pushShop(run, ps)
 			pushPlayer(run, ps)
+			Analytics.onboard(player, 5)
 			return true, "ได้ " .. Items.ById[o.id].name
 		end
 	elseif action == "reroll" then
@@ -1480,6 +1590,7 @@ local function updateRun(run, dt, now)
 			pushPlayer(run, ps)
 		end
 	end
+	flushHits(run, os.clock())
 end
 
 RunService.Heartbeat:Connect(function(dt)
@@ -1598,6 +1709,12 @@ end
 
 local function runShop(run)
 	run.state = "Shop"
+	for p in pairs(run.players) do
+		if run.wave >= 1 then Analytics.onboard(p, 4) end
+		if run.wave >= 5 then Analytics.onboard(p, 6) end
+		local step = ({ [3] = Analytics.RUN.w3, [5] = Analytics.RUN.w5, [10] = Analytics.RUN.w10, [20] = Analytics.RUN.w20 })[run.wave]
+		if step then Analytics.runStep(p, run.id, step) end
+	end
 	for _, ps in pairs(run.players) do recompute(run, ps) end -- back to normal walk speed in the shop
 	for _, ps in pairs(run.players) do
 		ps.ready = false
@@ -1656,8 +1773,24 @@ local function rewardPlayer(run, p, ps, reason, mult)
 		prof.bestWave = math.max(prof.bestWave or 0, wave)
 		local pet = d.petEquipped and d.pets[d.petEquipped]
 		if pet then petUps = DataService.addPetXP(pet, math.floor(xp * 0.5)) end
+		Analytics.onboard(p, 7)
+		if reason == "victory" then Analytics.runStep(p, run.id, Analytics.RUN.victory) end
 	end
-	return { wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps, early = mult < 1, victory = reason == "victory", maxWave = (not run.endless) and Meta.Difficulties[run.difficulty].maxWave or nil }
+	-- never end on an empty screen: show the next goal (with progress already made) and tomorrow's login gift
+	local goal
+	if d then
+		local unlocked = d.stats.maxDiff or 0
+		if not run.endless and run.difficulty > unlocked then
+			goal = { text = "ผ่าน wave " .. Meta.CLEAR_WAVE .. " ที่ระดับ " .. run.difficulty .. " เพื่อปลดระดับ " .. math.min(10, run.difficulty + 1), cur = math.min(wave - 1, Meta.CLEAR_WAVE), max = Meta.CLEAR_WAVE }
+		elseif not run.endless and unlocked < 10 then
+			goal = { text = "ระดับ " .. (unlocked + 1) .. " ปลดแล้ว! ลองดูไหม (รางวัล x" .. string.format("%.2f", Meta.Difficulties[unlocked + 1].reward) .. ")", cur = unlocked, max = 10 }
+		else
+			local prof = d.profiles[d.active]
+			goal = { text = "เลเวลไอดีถัดไป Lv." .. (prof.level + 1), cur = prof.xp, max = Meta.accountXpForLevel(prof.level) }
+		end
+	end
+	local tomorrow = RunManager.dailyPeek and RunManager.dailyPeek(p) or nil
+	return { goal = goal, tomorrow = tomorrow, wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps, early = mult < 1, victory = reason == "victory", maxWave = (not run.endless) and Meta.Difficulties[run.difficulty].maxWave or nil }
 end
 RunManager.LEAVE_REWARD = 0.75 -- leaving a run early still pays 75% of what you earned so far
 
@@ -1735,6 +1868,8 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 	for i, p in ipairs(playerList) do
 		local d = DataService.get(p)
 		local prof = d.profiles[d.active]
+		Analytics.onboard(p, (d.stats.runs or 0) >= 1 and 8 or 2)
+		Analytics.runStep(p, run.id, Analytics.RUN.started)
 		local ps = {
 			player = p, talent = talentStats(prof), levelStats = {}, items = {}, weapons = { { type = "Seed", tier = 1, last = 0 } },
 			seeds = 0, xp = 0, level = 1, levelQueue = {}, kills = 0, damageDealt = 0, offer = {}, locked = {}, rerollCost = 1,

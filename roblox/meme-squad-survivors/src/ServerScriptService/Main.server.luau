@@ -15,6 +15,7 @@ local ChannelService = require(Modules.ChannelService)
 local PenService = require(Modules.PenService)
 local Codes = require(Modules.Codes)
 local Badges = require(Modules.Badges)
+local Analytics = require(Modules.Analytics)
 
 Players.CharacterAutoLoads = false
 
@@ -26,7 +27,11 @@ Request.Parent = Remotes
 local Push = Instance.new("RemoteEvent")
 Push.Name = "Push"
 Push.Parent = Remotes
+local Hits = Instance.new("RemoteEvent") -- batched hit feedback (damage numbers, flashes), drawn by the client
+Hits.Name = "Hits"
+Hits.Parent = Remotes
 Remotes.Parent = ReplicatedStorage
+RunManager.setHitsRemote(Hits)
 
 local function push(player, topic, data)
 	if player.Parent then Push:FireClient(player, topic, data) end
@@ -71,6 +76,9 @@ local function profileSnapshot(player)
 		magnet = d.magnet or { range = 0, speed = 0 },
 		collection = d.collection or {},
 		tutorialDone = d.tutorialDone == true,
+		pity = d.pity or {},
+		oneTime = d.oneTime or {},
+		daily = { last = d.daily and d.daily.last or -1, streak = d.daily and d.daily.streak or 0, freezes = d.daily and d.daily.freezes or 1, today = math.floor(os.time() / 86400) },
 		settings = d.settings or {},
 		endlessSave = d.endlessSave and { wave = d.endlessSave.wave, map = d.endlessSave.map, difficulty = d.endlessSave.difficulty } or nil,
 		hpass = (function()
@@ -95,6 +103,7 @@ end
 
 -- badges
 Badges.DataService = DataService
+Analytics.DataService = DataService
 Badges.onAwarded = function(player, key, def)
 	push(player, "Toast", { text = "🏅 ได้เหรียญตรา: " .. def.th, color = Color3.fromRGB(255, 215, 90) })
 end
@@ -132,14 +141,33 @@ local DAILY = {
 	{ icon = "🌟", label = "ไข่แวววาว + 2,000", egg = "Shiny", coins = 2000 },
 }
 local function today() return math.floor(os.time() / 86400) end
+-- streak freeze: missing ONE day uses a freeze instead of resetting the streak.
+-- Everyone starts with 1; each finished 7-day loop gives another (max 2). Losing a streak hurts more than missing a gift.
+local FREEZE_MAX = 2
 local function dailyInfo(d)
 	local dl = d.daily or { last = -1, streak = 0 }
+	local freezes = dl.freezes or 1
 	local t = today()
 	local claimed = dl.last == t
-	local streak = claimed and dl.streak or ((dl.last == t - 1) and dl.streak + 1 or 1)
+	local streak, usesFreeze = 1, false
+	if claimed then
+		streak = dl.streak
+	elseif dl.last == t - 1 then
+		streak = dl.streak + 1
+	elseif dl.last == t - 2 and freezes > 0 and dl.streak > 0 then
+		streak, usesFreeze = dl.streak + 1, true
+	end
 	local rewards = {}
 	for _, r in ipairs(DAILY) do table.insert(rewards, { icon = r.icon, label = r.label }) end
-	return { streak = streak, day = ((streak - 1) % 7) + 1, claimed = claimed, rewards = rewards }
+	local day = ((streak - 1) % 7) + 1
+	local nextR = claimed and DAILY[day % 7 + 1] or DAILY[day]
+	local tomorrow = (claimed and "พรุ่งนี้มารับ: " or "🎁 วันนี้ยังไม่ได้รับ: ") .. nextR.icon .. " " .. nextR.label
+	return { streak = streak, day = day, claimed = claimed, rewards = rewards, freezes = freezes, usesFreeze = usesFreeze, tomorrow = tomorrow }
+end
+
+RunManager.dailyPeek = function(player)
+	local d = DataService.get(player)
+	return d and dailyInfo(d).tomorrow
 end
 
 ---------------------------------------------------------------- invite-a-friend rewards
@@ -405,8 +433,11 @@ handlers.daily = function(player)
 		if r.rare then d.pendingRareItems += r.rare end
 		if r.egg then PetService.hatch(player, r.egg .. "Free") end
 	end
-	d.daily = { last = today(), streak = info.streak }
-	return true, "รับ " .. r.label .. " แล้ว! (ต่อเนื่อง " .. info.streak .. " วัน)"
+	local freezes = info.freezes - (info.usesFreeze and 1 or 0)
+	if info.day == 7 then freezes = math.min(FREEZE_MAX, freezes + 1) end
+	d.daily = { last = today(), streak = info.streak, freezes = freezes }
+	pushProfile(player)
+	return true, "รับ " .. r.label .. " แล้ว! (🔥 ต่อเนื่อง " .. info.streak .. " วัน" .. (info.usesFreeze and " · ใช้ 🧊 กันสตรีคหาย 1 อัน" or "") .. ")"
 end
 
 handlers.channels = function(player)
@@ -581,6 +612,7 @@ end
 local function onJoin(player)
 	player.CharacterAdded:Connect(function(char) task.spawn(addTag, player, char) end)
 	DataService.load(player)
+	Analytics.onboard(player, 1)
 	-- joined through a friend's invite? credit the inviter once
 	pcall(function()
 		local jd = player:GetJoinData()
@@ -631,3 +663,45 @@ end)
 RunManager.onRunEnded.Event:Connect(function(player)
 	if player.Parent then pushProfile(player) end
 end)
+
+-- Studio-only debug hook so automated playtests reach the real module instances
+-- (a plugin require() gets its own copy of each module, so noSave set there does nothing)
+if game:GetService("RunService"):IsStudio() then
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "StudioDebugHook"
+	hook.OnInvoke = function(cmd, a, b)
+		local p = Players:GetPlayers()[1]
+		local d = p and DataService.get(p)
+		if not d then return "no data" end
+		if cmd == "status" then return "noSave=" .. tostring(DataService.noSave[p] == true) end
+		if cmd == "newPlayer" then -- brand-new account whose 5-day streak missed one day
+			d.tutorialDone = false
+			d.stats.runs = 0
+			d.daily = { last = math.floor(os.time() / 86400) - 2, streak = 5, freezes = 1 }
+			pushProfile(p)
+			return "ok"
+		end
+		if cmd == "spawn" then return tostring(RunManager.debugSpawn(p, a)) end
+		if cmd == "setWave" then
+			local run = RunManager.byPlayer[p]
+			if run then run.wave = a end
+			return run and "ok" or "no run"
+		end
+		if cmd == "hurtAll" then -- deal a fraction of max HP to every enemy (boss: to test phase 2)
+			local run = RunManager.byPlayer[p]
+			if not run then return "no run" end
+			local n = 0
+			for _, e in pairs(run.enemies) do
+				if (b == "boss") == (e.boss == true) then RunManager.damageEnemy(run, e, e.maxHp * a, nil, false, false) n += 1 end
+			end
+			return "hit " .. n
+		end
+		if cmd == "eggs" then -- hatch n coin-free eggs and report pity counters
+			local best = 0
+			for _ = 1, b do local ok, _, r = PetService.hatch(p, a .. "Free") if ok then best = math.max(best, r.tier) end end
+			return "best tier " .. best .. " pity=" .. tostring(d.pity and d.pity[a])
+		end
+		return "?"
+	end
+	hook.Parent = game:GetService("ServerStorage")
+end

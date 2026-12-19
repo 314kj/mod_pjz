@@ -95,6 +95,8 @@ function DataService.profile(player)
 end
 
 function DataService.load(player)
+	-- Studio test safety: with workspace attribute StudioNoSave = true, playtests never write the real save
+	if game:GetService("RunService"):IsStudio() and workspace:GetAttribute("StudioNoSave") then DataService.noSave[player] = true end
 	local data
 	if store then
 		local success, result = pcall(function()

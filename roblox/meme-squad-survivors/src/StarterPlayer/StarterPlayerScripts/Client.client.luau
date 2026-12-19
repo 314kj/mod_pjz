@@ -18,6 +18,8 @@ local UI = script.Parent:WaitForChild("UI")
 local Kit = require(UI:WaitForChild("Kit"))
 local FX = require(UI:WaitForChild("FX"))
 local Sounds = require(UI:WaitForChild("Sounds"))
+local Hits = require(UI:WaitForChild("Hits"))
+Hits.reduced = function() return FX.reduced end
 local C, new = Kit.C, Kit.new
 
 -- Avatar pictures: ask Roblox for the thumbnail (rbxthumb:// sometimes stays blank, e.g. in Studio);
@@ -57,8 +59,10 @@ end
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Request = Remotes:WaitForChild("Request")
 local Push = Remotes:WaitForChild("Push")
+Remotes:WaitForChild("Hits").OnClientEvent:Connect(Hits.onBatch)
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
+local showHint, firstRunHints -- first-run hints, defined further down
 local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill, renderTutorial, toggleFx -- defined further down
 
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
@@ -137,6 +141,20 @@ local dailyBtn = Kit.button(top, "🎁", "gold", UDim2.fromOffset(44, 44), UDim2
 	if okD and info then renderDaily(info) end
 end)
 FX.bob(dailyBtn, 3)
+-- streak counter with a flame next to the gift, and a red dot while today's gift is unclaimed
+local streakTag = Kit.text(dailyBtn, { Size = UDim2.fromOffset(60, 22), Position = UDim2.new(0.5, -30, 1, -2), Text = "", TextColor3 = C.gold, ZIndex = 6 })
+local dailyDot = new("Frame", { Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -10, 0, -6), BackgroundColor3 = C.red, Visible = false, ZIndex = 7, Parent = dailyBtn })
+Kit.corner(dailyDot, 99)
+new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Parent = dailyDot })
+local function renderStreak(prof)
+	local dl = prof and prof.daily
+	if not dl then return end
+	local claimed = dl.last == dl.today
+	local alive = dl.last >= dl.today - 1 or (dl.last == dl.today - 2 and (dl.freezes or 0) > 0)
+	local n = alive and dl.streak or 0
+	streakTag.Text = n > 0 and ("🔥" .. n) or ""
+	dailyDot.Visible = not claimed
+end
 Kit.button(top, "❓", "cyan", UDim2.fromOffset(44, 44), UDim2.new(1, -636, 0, 12), function() renderTutorial(1) end)
 -- redeem code popup
 local function openRedeem()
@@ -429,6 +447,13 @@ screens.Play = function(holder)
 			task.wait(0.6)
 		end
 	end)
+	if prof and not prof.tutorialDone and (prof.stats and prof.stats.runs or 0) == 0 then
+		local tip = new("Frame", { Size = UDim2.fromOffset(300, 64), Position = UDim2.fromOffset(872 - 23, 536 - 78), BackgroundColor3 = C.bg, ZIndex = 8, Parent = root })
+		Kit.corner(tip, 16)
+		Kit.glowStroke(tip, 3, C.gold, C.pink)
+		Kit.text(tip, { Size = UDim2.new(1, -16, 1, -10), Position = UDim2.fromOffset(8, 5), Text = "👇 แตะตรงนี้เพื่อเริ่มสู้เลย!", TextColor3 = C.gold, ZIndex = 9 })
+		FX.bob(tip, 8)
+	end
 	go.MouseButton1Click:Connect(function()
 		Sounds.play("click")
 		FX.burst(FX.centreOf(startBox), { C.green, C.gold, Color3.new(1, 1, 1) }, 24, 200)
@@ -666,7 +691,11 @@ screens.Pets = function(holder)
 		for _, o in ipairs(egg.odds) do table.insert(odds, "ขั้น " .. o[1] .. " " .. o[2] .. "%") end
 		local box = new("Frame", { Size = UDim2.fromOffset(270, 110), Position = UDim2.fromOffset(20 + (i - 1) * 290, 40), BackgroundColor3 = C.bg, BackgroundTransparency = 0.25, Parent = p })
 		Kit.corner(box, 12)
-		Kit.text(box, { Size = UDim2.new(1, -16, 0, 24), Position = UDim2.fromOffset(8, 4), Text = "🥚 " .. egg.name })
+		Kit.text(box, { Size = UDim2.new(0.55, -8, 0, 24), Position = UDim2.fromOffset(8, 4), Text = "🥚 " .. egg.name, TextXAlignment = Enum.TextXAlignment.Left })
+		if egg.pity then
+			local left = egg.pity.hard - ((prof.pity or {})[e[1]] or 0)
+			Kit.text(box, { Size = UDim2.new(0.45, -8, 0, 22), Position = UDim2.new(0.55, 0, 0, 5), Text = "การันตีขั้น " .. Pets.jackpotTier(e[1]) .. "+ ใน " .. left .. " ครั้ง", TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.gold, Font = Kit.BODY, Stroke = false })
+		end
 		Kit.text(box, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 28), Text = "โอกาส: " .. table.concat(odds, ", "), TextWrapped = true, Font = Kit.BODY, TextColor3 = C.dim, Stroke = false })
 		local label = egg.currency == "Coins" and ("เปิด " .. egg.price) or ("เปิด R$" .. Meta.Products.StarEgg.robux)
 		if egg.currency == "Coins" then
@@ -1131,8 +1160,19 @@ screens.Store = function(holder)
 	Kit.sparkles(hero, 5, C.cream)
 	Kit.text(hero, { Size = UDim2.fromOffset(560, 56), Position = UDim2.fromOffset(24, 12), Text = "✨ SPARK SHOP ✨", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 	Kit.text(hero, { Size = UDim2.fromOffset(560, 30), Position = UDim2.fromOffset(24, 70), Text = "ของช่วยผจญภัย สำหรับคนที่อยากสนับสนุนเกม 🌻", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 220, 150), ZIndex = 3 })
-	local mascot = Kit.text(hero, { Size = UDim2.fromOffset(110, 110), Position = UDim2.new(1, -150, 0, 5), Text = "🎁", Stroke = false, ZIndex = 3 })
-	FX.bob(mascot, 8)
+	local starter = Meta.Products.StarterPack
+	local starterOpen = starter and not (prof and prof.oneTime and prof.oneTime.StarterPack) and (starter.id ~= 0 or game:GetService("RunService"):IsStudio())
+	if starterOpen then
+		-- cheap first purchase, shown first (top of the shop)
+		local sb = Kit.button(hero, "🎉 แพ็กเริ่มต้น R$" .. starter.robux .. "\n4,000 เหรียญ + สัตว์ขั้น 8 · ครั้งเดียว", "green", UDim2.fromOffset(300, 92), UDim2.new(1, -316, 0, 14), function()
+			if req("buy", "StarterPack") then FX.burst(FX.centreOf(hero), { C.gold, C.green, C.pink }, 30, 260) Sounds.play("reveal") end
+		end)
+		sb.ZIndex = 5
+		FX.shine(sb, 2)
+	else
+		local mascot = Kit.text(hero, { Size = UDim2.fromOffset(110, 110), Position = UDim2.new(1, -150, 0, 5), Text = "🎁", Stroke = false, ZIndex = 3 })
+		FX.bob(mascot, 8)
+	end
 	FX.shine(hero, 2.5)
 	-- tabs
 	local tabs = { { "Sub", "🌈 Spark Pass" }, { "Packs", "🎁 แพ็กแรร์" }, { "Coins", "💰 เหรียญ" }, { "Pets", "🥚 ไข่ดาว" }, { "Passes", "👑 พาส" } }
@@ -1247,8 +1287,8 @@ screens.Store = function(holder)
 		productCard("RarePack20", 600, 300, { icon = "🎁", stack = 3, c1 = Color3.fromRGB(255, 190, 40), c2 = Color3.fromRGB(120, 30, 120), stroke = C.gold, title = "แพ็กแรร์ x20", desc = "20 ชิ้น เทพตั้งแต่ wave 1 · " .. packOdds, ribbon = "คุ้มสุด!", best = true, bonus = "-19%" })
 	elseif storeTab == "Coins" then
 		productCard("CoinsS", 0, 286, { icon = "💰", stack = 1, c1 = Color3.fromRGB(255, 200, 80), c2 = Color3.fromRGB(90, 40, 20), desc = "ซื้อไข่ ปลดแมพ เลี้ยงสัตว์" })
-		productCard("CoinsM", 300, 286, { icon = "💰", stack = 2, c1 = Color3.fromRGB(255, 170, 60), c2 = Color3.fromRGB(100, 30, 40), desc = "เหรียญต่อ R$ มากกว่า 6%", bonus = "+6%" })
-		productCard("CoinsL", 600, 300, { icon = "💰", stack = 3, c1 = Color3.fromRGB(255, 120, 40), c2 = Color3.fromRGB(110, 20, 60), desc = "กองเหรียญยักษ์ เหรียญต่อ R$ มากกว่า 19%", ribbon = "คุ้มสุด!", best = true, bonus = "+19%" })
+		productCard("CoinsM", 300, 286, { icon = "💰", stack = 2, c1 = Color3.fromRGB(255, 170, 60), c2 = Color3.fromRGB(100, 30, 40), desc = "เหรียญต่อ R$ มากกว่า 37%", bonus = "+37%" })
+		productCard("CoinsL", 600, 300, { icon = "💰", stack = 3, c1 = Color3.fromRGB(255, 120, 40), c2 = Color3.fromRGB(110, 20, 60), desc = "กองเหรียญยักษ์ เหรียญต่อ R$ มากกว่า 79%", ribbon = "คุ้มสุด!", best = true, bonus = "+79%" })
 	elseif storeTab == "Pets" then
 		if prof and prof.paidRandom then
 			local card = productCard("StarEgg", 0, 420, { icon = "🥚", stack = 1, c1 = Color3.fromRGB(120, 230, 255), c2 = Color3.fromRGB(60, 20, 120), stroke = C.cyan, title = "ไข่ดาว", desc = "สัตว์เลี้ยงขั้น 8-15 สุ่ม 1 ตัว", ribbon = "ใหม่!", best = true })
@@ -1266,6 +1306,9 @@ screens.Store = function(holder)
 				Kit.gradient(bar, C.cyan, C.pink, 0)
 				Kit.text(odds, { Size = UDim2.new(0.1, -4, 0, 30), Position = UDim2.new(0.9, 0, 0, y), Text = o[2] .. "%", TextColor3 = C.cyan })
 			end
+			local pity = Pets.Eggs.Star.pity
+			local used = (prof.pity or {}).Star or 0
+			Kit.text(odds, { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -44), Text = string.format("🛡 กันดวงซวย: ถ้าเปิด %d ครั้งยังไม่ได้ขั้น %d+ ครั้งถัดไปโอกาสเพิ่ม +%d%% ต่อครั้ง และครั้งที่ %d ได้แน่นอน (ตอนนี้นับ %d)", pity.soft, Pets.jackpotTier("Star"), Pets.PITY_STEP, pity.hard, used), TextWrapped = true, TextColor3 = C.gold, Font = Kit.BODY, Stroke = false })
 		else
 			Kit.text(area, { Size = UDim2.new(1, 0, 0, 60), Text = "ไข่ดาวแบบเติมเงินไม่เปิดในประเทศของคุณ เปิดไข่ด้วยเหรียญได้ที่หน้าสัตว์เลี้ยง", TextWrapped = true, TextColor3 = C.dim })
 		end
@@ -1287,7 +1330,9 @@ local timeText = Kit.text(banner, { Size = UDim2.new(1, -20, 0, 24), Position = 
 local bossBar = new("Frame", { Size = UDim2.fromOffset(520, 30), Position = UDim2.new(0.5, 0, 0, 92), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(40, 10, 40), Visible = false, Parent = hud })
 Kit.corner(bossBar, 10)
 Kit.glowStroke(bossBar, 2, C.pink, C.red)
-local bossFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = bossBar })
+local bossLag = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1, Parent = bossBar })
+Kit.corner(bossLag, 10)
+local bossFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 1, Parent = bossBar })
 Kit.corner(bossFill, 10)
 Kit.gradient(bossFill, C.pink, C.red, 0)
 local bossName = Kit.text(bossBar, { Size = UDim2.new(1, -10, 1, -6), Position = UDim2.fromOffset(5, 3), Text = "", ZIndex = 2 })
@@ -1297,9 +1342,17 @@ Kit.corner(statusBox, 16)
 Kit.glowStroke(statusBox, 2, C.pink, C.cyan)
 local hpBg = new("Frame", { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = Color3.fromRGB(70, 20, 40), Parent = statusBox })
 Kit.corner(hpBg, 8)
-local hpFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = hpBg })
+-- white chunk = HP just lost; it lingers a moment, then drains (players read how big the hit was)
+local hpLag = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = hpBg })
+Kit.corner(hpLag, 8)
+local hpFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(90, 220, 110), Parent = hpBg })
 Kit.corner(hpFill, 8)
-Kit.gradient(hpFill, Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 40, 80), 0)
+Kit.gradient(hpFill, Color3.new(1, 1, 1), Color3.fromRGB(185, 185, 185), 90) -- shading only; the colour shows danger
+local HP_GREEN, HP_YELLOW, HP_RED = Color3.fromRGB(90, 220, 110), Color3.fromRGB(255, 205, 60), Color3.fromRGB(255, 60, 70)
+local function hpColor(f)
+	if f > 0.5 then return HP_YELLOW:Lerp(HP_GREEN, (f - 0.5) / 0.5) end
+	return HP_RED:Lerp(HP_YELLOW, math.max(0, f - 0.15) / 0.35)
+end
 local hpText = Kit.text(hpBg, { Size = UDim2.new(1, 0, 1, -4), Position = UDim2.fromOffset(0, 2), Text = "", ZIndex = 2 })
 local xpBg = new("Frame", { Size = UDim2.new(1, -20, 0, 12), Position = UDim2.fromOffset(10, 42), BackgroundColor3 = Color3.fromRGB(20, 30, 70), Parent = statusBox })
 Kit.corner(xpBg, 6)
@@ -1317,10 +1370,27 @@ new("UIListLayout", { Padding = UDim.new(0, 6), Parent = traitBox })
 -- weapons row (bottom)
 local weaponRow = new("Frame", { Size = UDim2.fromOffset(6 * 74, 70), Position = UDim2.new(0.5, 0, 1, -86), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Parent = hud })
 new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = weaponRow })
-local afkBtn = Kit.button(hud, "🤖 AFK: ปิด", "dark", UDim2.fromOffset(170, 46), UDim2.new(1, -186, 1, -150), function()
+local afkBtn = Kit.button(hud, "🤖 AFK: ปิด", "dark", UDim2.fromOffset(170, 46), UDim2.new(1, -186, 1, -248), function()
 	if state.me then req("afk", not state.me.afk) end
 end)
-local leaveBtn = Kit.button(hud, "ออกจากรอบ", "red", UDim2.fromOffset(140, 36), UDim2.new(1, -156, 1, -50), function()
+-- leaving is destructive: it lives behind a small top-right menu with a confirm tap,
+-- not in the bottom-right corner where mobile thumbs rest (jump button zone)
+local leaveArmed = 0
+local menuPanel = new("Frame", { Size = UDim2.fromOffset(230, 120), Position = UDim2.new(0.5, 196, 0, 76), BackgroundColor3 = C.bg, BackgroundTransparency = 0.05, Visible = false, ZIndex = 20, Parent = hud })
+Kit.corner(menuPanel, 14)
+Kit.glowStroke(menuPanel, 2, C.pink, C.cyan)
+local leaveBtn
+leaveBtn = Kit.button(menuPanel, "ออกจากรอบ", "red", UDim2.fromOffset(210, 48), UDim2.fromOffset(10, 10), function()
+	if os.clock() > leaveArmed then
+		leaveArmed = os.clock() + 3
+		leaveBtn.Label.Text = "แตะอีกครั้งเพื่อออก"
+		task.delay(3, function()
+			if os.clock() >= leaveArmed and leaveBtn.Parent then leaveBtn.Label.Text = (state.run and state.run.mode == "Endless") and "💾 เซฟ & ออก" or "ออกจากรอบ" end
+		end)
+		return
+	end
+	leaveArmed = 0
+	menuPanel.Visible = false
 	if state.run and state.run.mode == "Endless" then
 		req("endlessSave")
 	else
@@ -1328,6 +1398,11 @@ local leaveBtn = Kit.button(hud, "ออกจากรอบ", "red", UDim2.fro
 	end
 	local down = layers.Modal:FindFirstChild("DownPanel")
 	if down then down:Destroy() end
+end)
+leaveBtn.ZIndex = 21
+-- next to the wave banner (the top-right corner belongs to Roblox's player list on PC)
+local menuBtn = Kit.button(hud, "⚙", "dark", UDim2.fromOffset(56, 56), UDim2.new(0.5, 196, 0, 14), function()
+	menuPanel.Visible = not menuPanel.Visible
 end)
 
 local function renderTraits(traits)
@@ -1386,6 +1461,10 @@ local fuseSel = {}
 
 local function renderLevelUp()
 	local me = state.me
+	if state.firstRun and firstRunHints and not firstRunHints.level then
+		firstRunHints.level = true
+		showHint("⬆ เลเวลอัป! เลือกการ์ด 1 ใบ · การ์ดสีหายากยิ่งแรง", 6)
+	end
 	clear(modal)
 	local p = Kit.panel(modal, UDim2.fromOffset(860, 380), UDim2.fromScale(0.5, 0.5), "LEVEL UP! เลือก 1 อย่าง (" .. me.pendingLevelUps .. ")", { sparkles = 10 })
 	for i, c in ipairs(me.levelChoices or {}) do
@@ -1537,7 +1616,7 @@ end
 
 local function renderResults(r)
 	clear(modal)
-	local p = Kit.panel(modal, UDim2.fromOffset(560, 470), UDim2.fromScale(0.5, 0.5), r.victory and ("🏆 ชนะ! ครบ " .. r.wave .. " wave (รางวัล x1.5)") or (r.early and "สรุปผล (ออกก่อน ได้ 75%)" or "สรุปผล"), { sparkles = 12 })
+	local p = Kit.panel(modal, UDim2.fromOffset(560, 580), UDim2.fromScale(0.5, 0.5), r.victory and ("🏆 ชนะ! ครบ " .. r.wave .. " wave (รางวัล x1.5)") or (r.early and "สรุปผล (ออกก่อน ได้ 75%)" or "สรุปผล"), { sparkles = 12 })
 	local lines = {
 		{ "รอดถึง Wave", tostring(r.wave) .. (r.maxWave and (" / " .. r.maxWave) or ""), C.gold },
 		{ "กำจัดหนู", tostring(r.kills), C.text },
@@ -1550,19 +1629,76 @@ local function renderResults(r)
 		Kit.text(p, { Size = UDim2.new(0.6, -20, 0, 34), Position = UDim2.fromOffset(30, 40 + i * 42), Text = l[1], TextXAlignment = Enum.TextXAlignment.Left, Font = Kit.BODY })
 		Kit.text(p, { Size = UDim2.new(0.4, -30, 0, 34), Position = UDim2.new(0.6, 0, 0, 40 + i * 42), Text = l[2], TextColor3 = l[3], TextXAlignment = Enum.TextXAlignment.Right })
 	end
+	if r.goal then
+		local gbox = new("Frame", { Size = UDim2.new(1, -40, 0, 64), Position = UDim2.fromOffset(20, 336), BackgroundColor3 = C.bg, BackgroundTransparency = 0.2, Parent = p })
+		Kit.corner(gbox, 12)
+		Kit.text(gbox, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🎯 เป้าหมายถัดไป: " .. r.goal.text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.gold })
+		local bg = new("Frame", { Size = UDim2.new(1, -20, 0, 16), Position = UDim2.fromOffset(10, 38), BackgroundColor3 = Color3.fromRGB(40, 30, 50), Parent = gbox })
+		Kit.corner(bg, 8)
+		local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.gold, Parent = bg })
+		Kit.corner(fill, 8)
+		local frac = math.clamp(r.goal.cur / math.max(1, r.goal.max), 0.04, 1)
+		task.delay(0.3, function() FX.tween(fill, 0.8, { Size = UDim2.fromScale(frac, 1) }, Enum.EasingStyle.Quart) end)
+		Kit.text(bg, { Size = UDim2.fromScale(1, 1), Text = math.floor(r.goal.cur) .. " / " .. math.floor(r.goal.max), ZIndex = 3, Font = Kit.BODY })
+	end
+	if r.tomorrow then
+		Kit.text(p, { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 408), Text = r.tomorrow, TextColor3 = C.cyan, Font = Kit.BODY, Stroke = false })
+	end
 	if r.levelUps > 0 then
-		Kit.text(p, { Size = UDim2.new(1, -40, 0, 30), Position = UDim2.new(0, 20, 1, -110), Text = "★ เลเวลไอดีขึ้น " .. r.levelUps .. " ระดับ! ไปอัป talent ได้เลย", TextColor3 = C.pink })
+		Kit.text(p, { Size = UDim2.new(1, -40, 0, 30), Position = UDim2.fromOffset(20, 440), Text = "★ เลเวลไอดีขึ้น " .. r.levelUps .. " ระดับ! ไปอัป talent ได้เลย", TextColor3 = C.pink })
 	end
 	Kit.button(p, "กลับล็อบบี้", "pink", UDim2.fromOffset(220, 48), UDim2.new(0.5, -110, 1, -64), function() clear(modal) end)
 end
 
+---------------------------------------------------------------- first-run hints (teach while playing, not before)
+local hintBox
+function showHint(text, secs)
+	if hintBox then hintBox:Destroy() end
+	hintBox = new("Frame", { Size = UDim2.fromOffset(560, 58), Position = UDim2.new(0.5, 0, 0, 130), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.bg, BackgroundTransparency = 0.05, ZIndex = 30, Parent = layers.Toast })
+	Kit.corner(hintBox, 16)
+	Kit.glowStroke(hintBox, 3, C.gold, C.pink)
+	Kit.text(hintBox, { Size = UDim2.new(1, -24, 1, -12), Position = UDim2.fromOffset(12, 6), Text = text, TextWrapped = true, TextColor3 = C.cream, ZIndex = 31 })
+	FX.punch(hintBox, 0.12)
+	local box = hintBox
+	task.delay(secs or 6, function()
+		if box.Parent then FX.tween(box, 0.3, { BackgroundTransparency = 1 }) task.wait(0.3) box:Destroy() end
+	end)
+end
+firstRunHints = { wave = false, shop = false, level = false }
+
 ---------------------------------------------------------------- map lighting
 local cc = Lighting:FindFirstChild("SparkTint") or new("ColorCorrectionEffect", { Name = "SparkTint", Parent = Lighting })
+local lobbyLight -- the lobby's own values, restored when a run ends
+local function arenaLighting(on, m)
+	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+	local bloom = Lighting:FindFirstChild("SparkBloom")
+	local rays = Lighting:FindFirstChild("ArenaRays") or new("SunRaysEffect", { Name = "ArenaRays", Intensity = 0, Spread = 0.6, Parent = Lighting })
+	if on then
+		if not lobbyLight then
+			lobbyLight = { clock = Lighting.ClockTime, bright = Lighting.Brightness, shadows = Lighting.GlobalShadows }
+			if atm then lobbyLight.atm = { atm.Density, atm.Haze, atm.Color, atm.Decay } end
+			if bloom then lobbyLight.bloom = { bloom.Intensity, bloom.Threshold, bloom.Size } end
+		end
+		Lighting.ClockTime = 16.6
+		Lighting.Brightness = 2.2
+		if atm then atm.Density, atm.Haze, atm.Color, atm.Decay = 0.26, 1.2, m.sky:Lerp(Color3.new(1, 1, 1), 0.5), m.sky:Lerp(Color3.new(0, 0, 0), 0.4) end
+		if bloom then bloom.Intensity, bloom.Threshold, bloom.Size = 0.5, 1.5, 24 end
+		rays.Intensity = 0.12
+	elseif lobbyLight then
+		Lighting.ClockTime, Lighting.Brightness, Lighting.GlobalShadows = lobbyLight.clock, lobbyLight.bright, lobbyLight.shadows
+		if atm and lobbyLight.atm then atm.Density, atm.Haze, atm.Color, atm.Decay = table.unpack(lobbyLight.atm) end
+		if bloom and lobbyLight.bloom then bloom.Intensity, bloom.Threshold, bloom.Size = table.unpack(lobbyLight.bloom) end
+		rays.Intensity = 0
+		lobbyLight = nil
+	end
+end
 local function applyMapLighting(mapId)
 	local m = mapId and Meta.MapById[mapId]
+	arenaLighting(m ~= nil, m)
 	if m then
-		cc.TintColor = Color3.new(1, 1, 1):Lerp(m.accent, 0.12)
-		cc.Saturation = 0.15
+		cc.TintColor = Color3.new(1, 1, 1):Lerp(m.accent, 0.1)
+		cc.Saturation = 0.2
+		cc.Contrast = 0.15
 		cc.Brightness = 0
 		Lighting.Ambient = m.sky:Lerp(Color3.new(1, 1, 1), 0.3)
 		Lighting.OutdoorAmbient = m.sky:Lerp(Color3.new(1, 1, 1), 0.4)
@@ -1838,6 +1974,7 @@ Push.OnClientEvent:Connect(function(topic, data)
 		else
 			coinText.Text = Num.short(data.coins)
 		end
+		renderStreak(data)
 		local cur = data.profiles[data.active]
 		profText.Text = string.format("%s · Lv.%d%s", cur.name, cur.level, data.vip and " 👑" or "")
 		profXp.Size = UDim2.fromScale(math.clamp(cur.xp / cur.xpNeed, 0, 1), 1)
@@ -1868,6 +2005,16 @@ Push.OnClientEvent:Connect(function(topic, data)
 			if down then down:Destroy() end
 		end
 		if data.state == "Lobby" then
+			-- back from a run: now (after playing, not at launch) is a good moment for today's gift
+			if state.run and state.profile and state.profile.daily and state.profile.daily.last ~= state.profile.daily.today and not state.dailyAutoShown then
+				state.dailyAutoShown = true
+				task.delay(1.5, function()
+					if state.run then return end
+					local okD, info = req("dailyInfo")
+					if okD and info and not info.claimed then renderDaily(info) end
+				end)
+			end
+			state.firstRun = false
 			state.run, state.me, state.shop = nil, nil, nil
 			hud.Visible = false
 			nav.Visible, panelHolder.Visible = true, true
@@ -1876,6 +2023,12 @@ Push.OnClientEvent:Connect(function(topic, data)
 			state.bossShown = false
 			Sounds.music("musicLobby")
 			return
+		end
+		if not state.run and state.profile and not state.profile.tutorialDone then
+			-- first run ever: mark onboarding done and teach with short hints during play
+			state.firstRun = true
+			state.profile.tutorialDone = true
+			task.spawn(Request.InvokeServer, Request, "tutorialDone")
 		end
 		state.run = data
 		local daily = layers.FX:FindFirstChild("DailyPopup")
@@ -1896,8 +2049,24 @@ Push.OnClientEvent:Connect(function(topic, data)
 		if data.boss ~= nil then
 			if data.boss then
 				bossBar.Visible = true
-				bossName.Text = "👑 " .. data.boss.name
+				bossName.Text = (data.boss.rage and "😡 " or "👑 ") .. data.boss.name
+				if data.boss.hp >= bossFill.Size.X.Scale then bossLag.Size = UDim2.fromScale(data.boss.hp, 1) end
 				bossFill.Size = UDim2.fromScale(data.boss.hp, 1)
+				state.bossLagTarget = data.boss.hp
+				if not state.bossLagPending then
+					state.bossLagPending = true
+					task.delay(0.35, function()
+						state.bossLagPending = false
+						FX.tween(bossLag, 0.4, { Size = UDim2.fromScale(state.bossLagTarget or 0, 1) })
+					end)
+				end
+				if data.boss.rage and not state.bossRage then
+					state.bossRage = true
+					FX.banner("บอสโกรธแล้ว!", "เฟส 2: ตีแรงขึ้น เร็วขึ้น หลบวงแดงดี ๆ", C.red)
+					FX.flash(C.red, 0.35)
+					if FX.shake then FX.shake(1.2, 0.6) end
+					Sounds.play("boss", 1.15)
+				end
 			else
 				bossBar.Visible = false
 			end
@@ -1912,9 +2081,17 @@ Push.OnClientEvent:Connect(function(topic, data)
 		elseif data.boss == false then
 			if state.bossShown and data.state ~= "Over" then Sounds.music("musicBattle") end
 			state.bossShown = false
+			state.bossRage = false
 		end
 		if data.state ~= lastRunState then
 			if data.state == "Wave" or data.state == "Starting" then clear(modal) bossBar.Visible = data.boss and true or false end
+			if state.firstRun and data.state == "Wave" and not firstRunHints.wave then
+				firstRunHints.wave = true
+				task.delay(1.6, showHint, "🏃 เดินหลบหนูแฮม! อาวุธยิงเองอัตโนมัติ · วงหรือลูกสีแดง = รีบหลบ", 7)
+			elseif state.firstRun and data.state == "Shop" and not firstRunHints.shop then
+				firstRunHints.shop = true
+				task.delay(1.2, showHint, "🛒 ใช้เมล็ดที่เก็บได้ซื้ออาวุธ/ไอเท็ม แล้วกด 'พร้อม! ไปต่อ'", 8)
+			end
 			if data.state == "Wave" then
 				local diff = Meta.Difficulties[data.difficulty or 1]
 				FX.banner("WAVE " .. data.wave, "ระดับ " .. diff.level .. " · " .. diff.name, diff.color)
@@ -2001,8 +2178,19 @@ game:GetService("RunService").RenderStepped:Connect(function()
 			Sounds.play("hurt", 0.9 + math.random() * 0.2)
 			if FX.shake then FX.shake(0.5, 0.2) end
 		end
+		local f = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1)
+		if state.lastHP and hum.Health < state.lastHP - 0.5 then
+			state.hpLagAt = os.clock() + 0.35 -- hold the white chunk, then drain
+		end
 		state.lastHP, state.lastMax = hum.Health, hum.MaxHealth
-		hpFill.Size = UDim2.fromScale(math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1), 1)
+		hpFill.Size = UDim2.fromScale(f, 1)
+		hpFill.BackgroundColor3 = hpColor(f)
+		local lagF = hpLag.Size.X.Scale
+		if f >= lagF then
+			hpLag.Size = UDim2.fromScale(f, 1)
+		elseif os.clock() > (state.hpLagAt or 0) then
+			hpLag.Size = UDim2.fromScale(math.max(f, lagF - 0.025), 1)
+		end
 		hpText.Text = math.floor(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
 	end
 end)
@@ -2013,7 +2201,7 @@ local RunServiceC = game:GetService("RunService")
 local DASH_CD = 2.2
 local lastDash = 0
 
-local moveBar = new("Frame", { Size = UDim2.fromOffset(200, 90), Position = UDim2.new(1, -220, 1, -350), BackgroundTransparency = 1, Parent = layers.Lobby })
+local moveBar = new("Frame", { Size = UDim2.fromOffset(200, 90), Position = UDim2.new(1, -220, 1, -560), BackgroundTransparency = 1, Parent = layers.Lobby })
 local dashBtn = Kit.button(moveBar, "💨 Dash (Q)", "cyan", UDim2.fromOffset(200, 50), UDim2.fromOffset(0, 0))
 local dashCover = new("Frame", { Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, ZIndex = 5, Parent = dashBtn })
 Kit.corner(dashCover, 12)
@@ -2075,6 +2263,17 @@ dashBtn.MouseButton1Click:Connect(doDash)
 -- the move buttons only show in a run, or in the lobby when no menu panel is open
 RunServiceC.Heartbeat:Connect(function()
 	moveBar.Visible = hud.Visible or state.screen == nil
+	-- the lobby's coin/profile bar is not needed in a run and would cover the wave banner + menu button
+	top.Visible = not hud.Visible
+	-- jumping does nothing in the arena; turning it off also hides the mobile jump button there
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		if hud.Visible then
+			if hum.JumpHeight > 0 or hum.JumpPower > 0 then hum.JumpHeight, hum.JumpPower = 0, 0 end
+		elseif hum.JumpHeight == 0 and hum.JumpPower == 0 then
+			hum.JumpHeight, hum.JumpPower = 7.2, 50
+		end
+	end
 end)
 
 -- emotes: the default Roblox Animate script understands these names
@@ -2161,8 +2360,6 @@ function renderTutorial(page)
 		if not tutorialSeen then
 			tutorialSeen = true
 			task.spawn(req, "tutorialDone")
-			local okD, info = req("dailyInfo")
-			if okD and info and not info.claimed then renderDaily(info) end
 		end
 	end
 	local icon = Kit.text(p, { Size = UDim2.fromOffset(120, 120), Position = UDim2.fromOffset(30, 60), Text = t.icon, ZIndex = 42 })
@@ -2192,7 +2389,10 @@ function renderDaily(info)
 	local holder = new("Frame", { Name = "DailyPopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.35, ZIndex = 30, Parent = layers.FX })
 	local p = Kit.panel(holder, UDim2.fromOffset(860, 380), UDim2.fromScale(0.5, 0.5), "🎁 รางวัลล็อกอินรายวัน", { sparkles = 12 })
 	p.ZIndex = 31
-	Kit.text(p, { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 40), Text = "ล็อกอินต่อเนื่องวันที่ " .. info.streak .. " · ขาดวันเดียวเริ่มใหม่นะ!", TextColor3 = C.gold, ZIndex = 32 })
+	Kit.text(p, { Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 40), Text = "🔥 ต่อเนื่อง " .. info.streak .. " วัน · 🧊 กันสตรีคหาย " .. (info.freezes or 0) .. " อัน (ขาด 1 วันไม่รีเซ็ต · ครบ 7 วันได้เพิ่ม)" .. (info.usesFreeze and " · ใช้ 🧊 วันนี้" or ""), TextColor3 = C.gold, ZIndex = 32 })
+	if info.tomorrow and info.claimed then
+		Kit.text(p, { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.new(0, 20, 1, -100), Text = info.tomorrow, TextColor3 = C.cyan, Font = Kit.BODY, Stroke = false, ZIndex = 32 })
+	end
 	for i, r in ipairs(info.rewards) do
 		local got = i < info.day or (i == info.day and info.claimed)
 		local today = i == info.day
@@ -2209,6 +2409,7 @@ function renderDaily(info)
 		if info.claimed then holder:Destroy() return end
 		local ok = req("daily")
 		if ok then
+			if dailyDot then dailyDot.Visible = false end
 			Sounds.play("reveal")
 			FX.burst(UDim2.fromScale(0.5, 0.5), { C.gold, C.pink, C.cyan }, 30, 300)
 			holder:Destroy()
@@ -2344,9 +2545,10 @@ for _, c in ipairs(workspace:GetChildren()) do if c.Name:match("^Run_") then wat
 workspace.ChildAdded:Connect(function(c)
 	if c.Name == "RunFx" or c.Name:match("^Run_") then watchFxFolder(c) end
 end)
-local fxBtn = Kit.button(hud, "✨ เอฟเฟค: เปิด (T)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -366, 1, -244), function() toggleFx() end)
+local fxBtn = Kit.button(menuPanel, "✨ เอฟเฟค: เปิด (T)", "dark", UDim2.fromOffset(210, 44), UDim2.fromOffset(10, 66), function() toggleFx() end)
+fxBtn.ZIndex = 21
 local function applyFxLabel()
-	fxBtn.Label.Text = FX.reduced and "✨ เอฟเฟค: ปิด (T)" or "✨ เอฟเฟค: เปิด (T)"
+	fxBtn.Label.Text = Kit.hint(FX.reduced and "✨ เอฟเฟค: ปิด (T)" or "✨ เอฟเฟค: เปิด (T)")
 end
 function toggleFx(quiet)
 	FX.reduced = not FX.reduced
@@ -2365,10 +2567,10 @@ end)
 -- auto skills (R): cast every skill as soon as it is ready; heals only when HP is under 80%
 local autoSkill = false
 local offColor
-local autoBtn = Kit.button(hud, "🤖 สกิลออโต้: ปิด (R)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -366, 1, -196), function() toggleAutoSkill() end)
+local autoBtn = Kit.button(hud, "🤖 สกิลออโต้: ปิด (R)", "dark", UDim2.fromOffset(170, 46), UDim2.new(1, -186, 1, -404), function() toggleAutoSkill() end)
 function toggleAutoSkill()
 	autoSkill = not autoSkill
-	autoBtn.Label.Text = autoSkill and "🤖 สกิลออโต้: เปิด (R)" or "🤖 สกิลออโต้: ปิด (R)"
+	autoBtn.Label.Text = Kit.hint(autoSkill and "🤖 สกิลออโต้: เปิด (R)" or "🤖 สกิลออโต้: ปิด (R)")
 	local g = autoBtn:FindFirstChildOfClass("UIGradient")
 	if g then
 		offColor = offColor or g.Color
@@ -2464,7 +2666,7 @@ UIS.InputBegan:Connect(function(input, processed)
 end)
 
 ---------------------------------------------------------------- fast-forward (Solo / team runs): x1 -> x1.5 -> x2 (F)
-local speedBtn = Kit.button(hud, "⏩ x1 (F)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -186, 1, -244), function() cycleSpeed() end)
+local speedBtn = Kit.button(hud, "⏩ x1 (F)", "dark", UDim2.fromOffset(170, 46), UDim2.new(1, -186, 1, -300), function() cycleSpeed() end)
 speedBtn.Visible = false
 local SPEEDS = { 1, 1.5, 2 }
 function cycleSpeed()
@@ -2477,7 +2679,7 @@ end
 function renderSpeed(r)
 	speedBtn.Visible = r and r.canSpeed or false
 	local sp = r and r.speed or 1
-	speedBtn.Label.Text = (sp > 1 and "⏩⏩ x" or "⏩ x") .. sp .. " (F)"
+	speedBtn.Label.Text = Kit.hint((sp > 1 and "⏩⏩ x" or "⏩ x") .. sp .. " (F)")
 end
 
 -- after a run the character is respawned; make sure the normal camera follows the NEW humanoid
@@ -2498,10 +2700,10 @@ local camMode = "normal"
 local CAM_LABEL = { lock = "🎥 มุมล็อก (V)", top = "🎥 มุมสูง (V)", normal = "🎥 มุมปกติ Roblox (V)" }
 local CAM_TOAST = { lock = "มุมล็อก: กล้องตามตัวแบบเกมเอาตัวรอด เดินง่าย", top = "มุมสูง: เห็นทั้งสนาม หลบง่าย", normal = "มุมปกติ Roblox: หมุน/ซูมกล้องได้อิสระ" }
 local CAM_OFFSET = { lock = Vector3.new(0, 34, 22), top = Vector3.new(0, 58, 26) }
-local camBtn = Kit.button(hud, "🎥 มุมกล้อง (V)", "dark", UDim2.fromOffset(170, 40), UDim2.new(1, -186, 1, -196), function() toggleCamera() end)
+local camBtn = Kit.button(hud, "🎥 มุมกล้อง (V)", "dark", UDim2.fromOffset(170, 46), UDim2.new(1, -186, 1, -352), function() toggleCamera() end)
 local function setCamMode(mode, quiet)
 	camMode = mode
-	camBtn.Label.Text = CAM_LABEL[mode]
+	camBtn.Label.Text = Kit.hint(CAM_LABEL[mode])
 	local cam = workspace.CurrentCamera
 	if mode == "normal" then
 		cam.FieldOfView = 70
@@ -2525,7 +2727,7 @@ RunServiceC:BindToRenderStep("SparkTopCam", Enum.RenderPriority.Camera.Value + 1
 	if not hud.Visible then
 		-- back in the lobby: return to the normal camera
 		setCamMode("normal", true)
-		camBtn.Label.Text = "🎥 มุมกล้อง (V)"
+		camBtn.Label.Text = Kit.hint("🎥 มุมกล้อง (V)")
 		return
 	end
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -2595,16 +2797,10 @@ task.spawn(function()
 		local okC, chs = req("channels")
 		if okC and chs then state.channels = chs if state.screen == "Play" then refreshScreen() end end
 	end)
-	task.spawn(function()
-		task.wait(2)
-		if state.profile and not state.profile.tutorialDone then
-			renderTutorial(1) -- daily reward pops up after the tutorial is closed
-			return
-		end
-		tutorialSeen = true
-		local okD, info = req("dailyInfo")
-		if okD and info and not info.claimed then renderDaily(info) end
-	end)
+	-- nothing pops up over the screen at launch: new players get a pointer at the start button,
+	-- the daily gift waits on its button (red dot) and opens by itself after the first run
+	tutorialSeen = true
+	renderStreak(state.profile)
 	local okOpen, errOpen = pcall(openScreen, "Play")
 	if not okOpen then
 		warn("[Client] open Play failed:", errOpen)

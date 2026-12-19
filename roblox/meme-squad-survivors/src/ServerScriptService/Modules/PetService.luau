@@ -53,7 +53,9 @@ function PetService.hatch(player, eggId)
 		if d.coins < egg.price then return false, "เหรียญไม่พอ" end
 		d.coins -= egg.price
 	end
-	local tier = Pets.rollEgg(eggId)
+	d.pity = d.pity or {}
+	local tier = Pets.rollEgg(eggId, nil, d.pity[eggId] or 0)
+	d.pity[eggId] = Pets.isJackpot(eggId, tier) and 0 or (d.pity[eggId] or 0) + 1
 	local uid = DataService.newPet(d, tier)
 	local form = d.pets[uid].form
 	return true, "ได้ " .. Pets.nameOf(tier, form) .. "!", { uid = uid, tier = tier, form = form }

@@ -191,22 +191,49 @@ end
 
 -- egg odds (coins egg / premium egg). Premium is a paid random item: odds are shown in the UI.
 Pets.Eggs = {
-	Basic = { name = "ไข่ธรรมดา", price = 250, currency = "Coins", odds = { { 1, 40 }, { 2, 25 }, { 3, 15 }, { 4, 10 }, { 5, 6 }, { 6, 3 }, { 7, 1 } } },
-	Shiny = { name = "ไข่แวววาว", price = 1500, currency = "Coins", odds = { { 4, 30 }, { 5, 22 }, { 6, 16 }, { 7, 12 }, { 8, 9 }, { 9, 6 }, { 10, 4 }, { 11, 1 } } },
-	Star = { name = "ไข่ดาว (เติม)", price = 0, currency = "Robux", product = "StarEgg", odds = { { 8, 30 }, { 9, 22 }, { 10, 16 }, { 11, 12 }, { 12, 9 }, { 13, 6 }, { 14, 4 }, { 15, 1 } } },
+	Basic = { name = "ไข่ธรรมดา", price = 250, currency = "Coins", pity = { soft = 40, hard = 70 }, odds = { { 1, 40 }, { 2, 25 }, { 3, 15 }, { 4, 10 }, { 5, 6 }, { 6, 3 }, { 7, 1 } } },
+	Shiny = { name = "ไข่แวววาว", price = 1500, currency = "Coins", pity = { soft = 30, hard = 55 }, odds = { { 4, 30 }, { 5, 22 }, { 6, 16 }, { 7, 12 }, { 8, 9 }, { 9, 6 }, { 10, 4 }, { 11, 1 } } },
+	Star = { name = "ไข่ดาว (เติม)", price = 0, currency = "Robux", product = "StarEgg", pity = { soft = 20, hard = 40 }, odds = { { 8, 30 }, { 9, 22 }, { 10, 16 }, { 11, 12 }, { 12, 9 }, { 13, 6 }, { 14, 4 }, { 15, 1 } } },
 }
 
-function Pets.rollEgg(eggId, rng)
+-- Pity (bad-luck protection): the base odds never change; only the unlucky tail does.
+-- "Jackpot" = the two rarest tiers of an egg. After `soft` hatches in a row without one, each further
+-- hatch adds +3 percentage points to the jackpot chance, and hatch number `hard` is a guaranteed jackpot.
+Pets.PITY_STEP = 3
+function Pets.jackpotTier(eggId)
+	local odds = Pets.Eggs[eggId].odds
+	return odds[#odds - 1][1]
+end
+function Pets.isJackpot(eggId, tier) return tier >= Pets.jackpotTier(eggId) end
+function Pets.rollEgg(eggId, rng, misses)
 	rng = rng or Random.new()
 	local egg = Pets.Eggs[eggId]
-	local total = 0
-	for _, o in ipairs(egg.odds) do total += o[2] end
-	local r = rng:NextNumber() * total
+	misses = misses or 0
+	local list, total, jack = {}, 0, 0
+	local jt = Pets.jackpotTier(eggId)
 	for _, o in ipairs(egg.odds) do
-		r -= o[2]
-		if r <= 0 then return o[1] end
+		table.insert(list, { o[1], o[2] })
+		total += o[2]
+		if o[1] >= jt then jack += o[2] end
 	end
-	return egg.odds[1][1]
+	local pity = egg.pity
+	if pity and misses + 1 >= pity.hard then
+		-- guaranteed: only the jackpot tiers stay in the pool
+		for _, o in ipairs(list) do if o[1] < jt then o[2] = 0 end end
+	elseif pity and misses >= pity.soft then
+		local want = math.min(100, jack / total * 100 + (misses - pity.soft + 1) * Pets.PITY_STEP)
+		local k = want / 100 * total / jack -- scale jackpot weights, the rest keep their share of what is left
+		local rest = (total - jack * k) / (total - jack)
+		for _, o in ipairs(list) do o[2] *= (o[1] >= jt) and k or rest end
+	end
+	total = 0
+	for _, o in ipairs(list) do total += o[2] end
+	local r = rng:NextNumber() * total
+	for _, o in ipairs(list) do
+		r -= o[2]
+		if r <= 0 and o[2] > 0 then return o[1] end
+	end
+	return list[#list][1]
 end
 
 return Pets
