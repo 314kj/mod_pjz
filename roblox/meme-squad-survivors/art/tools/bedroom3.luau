@@ -10,21 +10,21 @@ for i = 0, 39 do
 	while z < 400 do
 		local len = rng:NextNumber(70, 130)
 		local t = rng:NextNumber(-1, 1)
-		P({ Size = Vector3.new(15.4, 0.4, len - 0.6), Position = O + Vector3.new(x, -0.25, z + len / 2), Color = C(150 + t * 14, 94 + t * 10, 56 + t * 6), Material = Enum.Material.SmoothPlastic })
+		P({ Size = Vector3.new(15.4, 0.4, len - 0.6), Position = O + Vector3.new(x, -0.25, z + len / 2), Color = C(156 + t * 12, 106 + t * 9, 64 + t * 6), Material = Enum.Material.SmoothPlastic })
 		z += len
 	end
 end
 -- muted navy rug with three tan border stripes
-local RUG, RX, RZ = Vector3.new(176, 0.3, 160), -4, 2
-P({ Size = RUG, Position = O + Vector3.new(RX, 0.05, RZ), Color = C(84, 98, 130), Material = Enum.Material.Fabric })
-for _, inset in ipairs({ 5, 10, 15 }) do
+local RUG, RX, RZ = Vector3.new(250, 0.3, 228), -4, 8
+P({ Size = RUG, Position = O + Vector3.new(RX, 0.05, RZ), Color = C(100, 126, 172), Material = Enum.Material.SmoothPlastic })
+for _, inset in ipairs({ 7, 14, 21 }) do
 	local w, d = RUG.X - inset * 2, RUG.Z - inset * 2
-	for _, s in ipairs({ { Vector3.new(w, 0.35, 1.8), Vector3.new(0, 0, d / 2) }, { Vector3.new(w, 0.35, 1.8), Vector3.new(0, 0, -d / 2) }, { Vector3.new(1.8, 0.35, d), Vector3.new(w / 2, 0, 0) }, { Vector3.new(1.8, 0.35, d), Vector3.new(-w / 2, 0, 0) } }) do
-		P({ Size = s[1], Position = O + Vector3.new(RX, 0.08, RZ) + s[2], Color = C(150, 116, 80), Material = Enum.Material.Fabric })
+	for _, s in ipairs({ { Vector3.new(w, 0.35, 3), Vector3.new(0, 0, d / 2) }, { Vector3.new(w, 0.35, 3), Vector3.new(0, 0, -d / 2) }, { Vector3.new(3, 0.35, d), Vector3.new(w / 2, 0, 0) }, { Vector3.new(3, 0.35, d), Vector3.new(-w / 2, 0, 0) } }) do
+		P({ Size = s[1], Position = O + Vector3.new(RX, 0.08, RZ) + s[2], Color = C(228, 178, 100), Material = Enum.Material.SmoothPlastic })
 	end
 end
 -- walls with tall skirting, dado rail and soft wallpaper stripes
-local WALL, WALL2 = C(96, 74, 70), C(104, 80, 76)
+local WALL, WALL2 = C(150, 116, 92), C(160, 126, 100)
 P({ Size = Vector3.new(640, 200, 4), Position = O + Vector3.new(0, 100, -160), Color = WALL, Material = Enum.Material.Plaster })
 P({ Size = Vector3.new(4, 200, 560), Position = O + Vector3.new(222, 100, 120), Color = WALL, Material = Enum.Material.Plaster })
 P({ Size = Vector3.new(4, 200, 560), Position = O + Vector3.new(-222, 100, 120), Color = WALL, Material = Enum.Material.Plaster })
@@ -35,18 +35,20 @@ P({ Size = Vector3.new(3, 12, 560), Position = O + Vector3.new(219, 6, 120), Col
 P({ Size = Vector3.new(640, 3, 3), Position = O + Vector3.new(0, 70, -157), Color = C(200, 180, 160), Material = Enum.Material.SmoothPlastic })
 P({ Size = Vector3.new(3, 3, 560), Position = O + Vector3.new(219, 70, 120), Color = C(200, 180, 160), Material = Enum.Material.SmoothPlastic })
 -- big furniture hugging the rug edge (hamster's-eye scale): bed spills out of the top-left corner
-place("cozy single bed with a patchwork", 120, Vector3.new(-176, 0, -104), 90, 260)
-place("BRT blue wooden bedside table", 64, Vector3.new(-56, 0, -118), 0)
-place("BRT small low wooden bookcase", 104, Vector3.new(36, 0, -126), 0)
-place("BRT warm brown plush teddy bear", 150, Vector3.new(118, 0, -100), 185)
+place("BRT2 cozy wooden single bed", 120, Vector3.new(-176, 0, -104), 90, 260)
+local ns = place("BRT blue wooden bedside table", 44, Vector3.new(-64, 0, -126), 0)
+if ns then for _, d in ipairs(ns:GetDescendants()) do if d:IsA("MeshPart") then d.TextureID = "" d.Color = C(74, 104, 146) d.Material = Enum.Material.Wood end end end
+place("BRT small low wooden bookcase", 88, Vector3.new(24, 0, -128), 0)
+local teddy = place("BRT2 soft honey tan plush teddy", 150, Vector3.new(124, 0, -116), 190)
+if teddy then for _, d in ipairs(teddy:GetDescendants()) do if d:IsA("BasePart") then d.CastShadow = false end end end
 local lamp = place("BRT blue metal desk lamp", 140, Vector3.new(172, 0, -40), 210)
 place("BRT pile of natural wooden toy blocks", 64, Vector3.new(-140, 0, -40), 20, 70)
 if lamp then for _, d in ipairs(lamp:GetDescendants()) do if d:IsA("BasePart") then d.CastShadow = false end end end
 -- wooden blocks, crayons, track and train built from parts (geometric, like the reference toys)
 local function T(cls, size, cf, color, mat)
-	return P({ ClassName = cls, Size = size, CFrame = CFrame.new(O) * cf, Color = color, Material = mat or Enum.Material.SmoothPlastic })
+	return P({ ClassName = cls, Size = size, CFrame = CFrame.new(O) * cf, Color = color, Material = mat or Enum.Material.Wood })
 end
-local WOOD, BLUE, RED, GREEN, YEL = C(196, 148, 98), C(66, 100, 146), C(168, 78, 60), C(92, 128, 88), C(214, 174, 80)
+local WOOD, BLUE, RED, GREEN, YEL = C(190, 140, 95), C(60, 80, 120), C(150, 75, 55), C(70, 110, 120), C(196, 160, 84)
 local function cube(s, x, y, z, col, yaw) return T("Part", Vector3.new(s, s, s), CFrame.new(x, y + s / 2, z) * CFrame.Angles(0, math.rad(yaw or 0), 0), col) end
 local function tri(w, h, x, y, z, col, yaw) return T("WedgePart", Vector3.new(w, h, w), CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, math.rad(yaw or 0), 0), col) end
 local function arch(w, h, x, y, z, col, yaw)
@@ -55,18 +57,18 @@ local function arch(w, h, x, y, z, col, yaw)
 	T("Part", Vector3.new(w * 0.28, h * 0.65, w * 0.5), cf * CFrame.new(-w * 0.36, h * 0.325, 0), col)
 	T("Part", Vector3.new(w * 0.28, h * 0.65, w * 0.5), cf * CFrame.new(w * 0.36, h * 0.325, 0), col)
 end
-cube(30, -132, 0, 40, BLUE, 12) cube(26, -104, 0, 66, WOOD, -8) cube(24, -132, 30, 40, WOOD, 30)
-tri(24, 20, -132, 54, 40, BLUE, 30) arch(36, 26, -140, 0, 104, RED, 80) cube(22, -104, 0, 118, YEL, 20)
-cube(20, -150, 0, 150, WOOD, 5) tri(20, 16, -150, 20, 150, RED, 5) cube(18, -100, 0, 20, WOOD, 40)
+cube(30, -150, 0, -20, BLUE, 12) cube(26, -146, 0, 14, WOOD, -8) cube(24, -150, 30, -20, WOOD, 30)
+tri(24, 20, -150, 54, -20, BLUE, 30) arch(40, 28, -150, 0, 52, RED, 90) cube(22, -146, 0, 92, YEL, 20)
+cube(20, -158, 0, 124, WOOD, 5) tri(20, 16, -158, 20, 124, RED, 5) cube(18, -140, 0, 150, GREEN, 40)
 local cols = { GREEN, C(214, 116, 58), C(116, 88, 164), C(192, 68, 68), YEL, C(68, 136, 88) }
-local spots = { { -90, 70, 40 }, { -84, 92, -10 }, { -104, 110, 15 }, { -80, 128, 70 }, { -98, 146, -25 }, { -86, 164, 10 } }
+local spots = { { -116, 96, 40 }, { -110, 116, -10 }, { -124, 134, 15 }, { -100, 150, 70 }, { -118, 166, -25 }, { -96, 176, 10 } }
 for i, sp in ipairs(spots) do
 	local cf = CFrame.new(sp[1], 2.7, sp[2]) * CFrame.Angles(0, math.rad(sp[3]), 0)
 	T("Part", Vector3.new(33, 5.4, 5.4), cf, cols[i]).Shape = Enum.PartType.Cylinder
 	T("Part", Vector3.new(3, 5.7, 5.7), cf * CFrame.new(-10.5, 0, 0), C(36, 36, 36)).Shape = Enum.PartType.Cylinder
 	T("Part", Vector3.new(6, 3.2, 3.2), cf * CFrame.new(19, 0, 0), cols[i]).Shape = Enum.PartType.Cylinder
 end
-local c, r = Vector3.new(214, 0, 170), 124
+local c, r = Vector3.new(236, 0, 196), 150
 local function onArc(a) return c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r) end
 local N = 28
 for i = 0, N - 1 do
@@ -107,8 +109,9 @@ local function L(cls, pos, range, bright, col, shadows, props)
 end
 local bulbPos = Vector3.new(174, 90, -22)
 P({ Shape = Enum.PartType.Ball, Size = Vector3.new(9, 9, 9), Position = O + bulbPos, Material = Enum.Material.Neon, Color = C(255, 210, 140), CanCollide = false, CastShadow = false })
-L("PointLight", Vector3.new(160, 80, -6), 60, 2.2, C(255, 176, 96), true)
-L("SpotLight", Vector3.new(160, 80, -6), 60, 2.5, C(255, 186, 110), true, { Face = Enum.NormalId.Bottom, Angle = 120 })
+L("PointLight", Vector3.new(160, 80, -6), 60, 3.5, C(255, 170, 90), true)
+do local a = P({ Size = Vector3.one, CFrame = CFrame.lookAt(O + Vector3.new(158, 80, -4), O + Vector3.new(70, 0, 10)), Transparency = 1, CanCollide = false, CastShadow = false })
+	local sp = Instance.new("SpotLight") sp.Face = Enum.NormalId.Front sp.Angle = 70 sp.Range = 60 sp.Brightness = 4 sp.Color = C(255, 164, 76) sp.Shadows = true sp.Parent = a end
 local WARM = C(255, 168, 92)
 L("PointLight", Vector3.new(108, 52, 30), 60, 1.2, WARM, true)
 L("PointLight", Vector3.new(66, 40, 34), 55, 0.8, WARM, false)
@@ -121,12 +124,13 @@ L("PointLight", Vector3.new(170, 100, -130), 60, 1, WARM, false)
 L("PointLight", Vector3.new(196, 80, -40), 60, 0.8, WARM, false)
 L("PointLight", Vector3.new(-40, 110, -130), 60, 0.5, C(200, 190, 220), false)
 L("PointLight", Vector3.new(-160, 110, -130), 60, 0.4, C(200, 190, 220), false)
+for _, gx in ipairs({ -84, -28, 28, 84 }) do for _, gz in ipairs({ -60, 0, 60 }) do L("PointLight", Vector3.new(gx, 60, gz), 60, 0.55, C(255, 222, 186), false) end end
 local COOL = C(110, 132, 255)
-L("PointLight", Vector3.new(-80, 50, -40), 60, 0.9, COOL)
-L("PointLight", Vector3.new(-50, 50, 60), 60, 0.8, COOL)
-L("PointLight", Vector3.new(10, 50, 90), 60, 0.7, COOL)
+L("PointLight", Vector3.new(-150, 30, -40), 60, 0.6, COOL)
+L("PointLight", Vector3.new(-150, 30, 80), 60, 0.6, COOL)
+L("PointLight", Vector3.new(-120, 60, 190), 60, 0.6, COOL)
 game.Lighting.LightingStyle = Enum.LightingStyle.Realistic -- local lights render properly (Soft washes them out)
-preset({ L_Clock = 21.5, L_Bright = 0.5, L_Exposure = 0.75, L_Ambient = C(72, 74, 102), L_Outdoor = C(80, 84, 114),
+preset({ L_Clock = 21.5, L_Bright = 1, L_Exposure = 0.6, L_Ambient = C(120, 100, 86), L_Outdoor = C(150, 126, 106),
 	A_Density = 0.05, A_Haze = 0.2, A_Color = C(70, 70, 100), A_Decay = C(30, 30, 50),
 	B_Int = 0.9, B_Thr = 0.9, R_Int = 0,
 	C_Tint = C(255, 242, 228), C_Sat = -0.12, C_Contrast = 0.15, C_Bright = 0 })
