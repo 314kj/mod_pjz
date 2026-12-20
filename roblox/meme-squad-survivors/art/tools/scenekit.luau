@@ -11,7 +11,11 @@ local function P(props)
 end
 -- place an AI mesh by prompt prefix, scaled to a target height (studs), standing on y
 local function place(prefix, height, pos, yaw, maxW)
-	for _, m in ipairs(workspace:GetChildren()) do
+	-- source meshes live in ServerStorage.MeshLibrary (kept out of workspace so they never show up in the lobby)
+	local pool = workspace:GetChildren()
+	local lib = game.ServerStorage:FindFirstChild("MeshLibrary")
+	if lib then for _, m in ipairs(lib:GetChildren()) do table.insert(pool, m) end end
+	for _, m in ipairs(pool) do
 		if m:IsA("Model") and m.Name:sub(1, #prefix) == prefix and CS:HasTag(m, "AssistantAIGeneratedAsset") then
 			local c = m:Clone()
 			local ext = c:GetExtentsSize()
