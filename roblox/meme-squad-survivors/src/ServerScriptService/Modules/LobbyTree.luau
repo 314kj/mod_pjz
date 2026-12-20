@@ -133,6 +133,15 @@ local function ground(f)
 		local len = (tgt - from).Magnitude
 		P(f, { Size = Vector3.new(10, 0.3, len), CFrame = CFrame.lookAt(from:Lerp(tgt, 0.5) + Vector3.new(0, 0.18, 0), tgt + Vector3.new(0, 0.18, 0)), Color = C3(190, 150, 104), Material = SMOOTH })
 	end
+	-- the village edge: a hedge ring you can see plus an invisible wall so nobody walks off and falls
+	local R = LobbyTree.RADIUS - 4
+	for i = 0, 47 do
+		local a = i / 48 * math.pi * 2
+		local seg = 2 * math.pi * R / 48 + 1
+		P(f, { Name = "EdgeWall", Size = Vector3.new(seg, 60, 2), CFrame = CFrame.new(math.cos(a) * R, 30, math.sin(a) * R) * CFrame.Angles(0, -a + math.pi / 2, 0), Transparency = 1, CanCollide = true, CastShadow = false })
+		local hedge = P(f, { Size = Vector3.new(seg * 1.3, 7 + (i % 3), 8), CFrame = CFrame.new(math.cos(a) * (R + 2), 2.5, math.sin(a) * (R + 2)) * CFrame.Angles(0, -a + math.pi / 2, 0), Color = (i % 2 == 0) and MOSS_DARK or C3(96, 136, 62), CanCollide = false })
+		local m = Instance.new("SpecialMesh") m.MeshType = Enum.MeshType.Sphere m.Parent = hedge
+	end
 	-- fallen leaves and pebbles
 	local leafCols = { C3(220, 140, 60), C3(200, 100, 50), C3(232, 180, 80), C3(150, 170, 70) }
 	for i = 1, 90 do
@@ -169,7 +178,7 @@ local function oak(f)
 			open(player, "Play")
 		end
 	end)
-	sign(f, CFrame.new(0, 13, -54) * CFrame.Angles(0, math.rad(180), 0) * CFrame.Angles(0, math.rad(180), 0), Vector2.new(22, 5), "ประตูผจญภัย  ▶  ACT 1-4")
+	sign(f, CFrame.lookAt(Vector3.new(0, 13, -54), Vector3.new(0, 13, 40)), Vector2.new(22, 5), "ประตูผจญภัย  ▶  ACT 1-4") -- front face looks at the plaza
 	for _, x in ipairs({ -11.5, 11.5 }) do P(f, { Size = Vector3.new(1.2, 13, 1.2), Position = Vector3.new(x, 6.5, -54.4), Color = BARK, Material = WOOD }) end
 end
 

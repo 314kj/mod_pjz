@@ -65,6 +65,8 @@ local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, scre
 local showHint, firstRunHints -- first-run hints, defined further down
 local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill, renderTutorial, toggleFx -- defined further down
 
+-- phones/tablets: keep the game in landscape (the HUD and the top-down camera are built for it)
+pcall(function() player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor end)
 local gui = new("ScreenGui", { Name = "HamsterHavocUI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 -- shrink the whole UI on small screens (phones, small Studio windows)
 local layers
@@ -119,7 +121,7 @@ end
 
 ---------------------------------------------------------------- top bar (always visible)
 local top = new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Parent = layers.Lobby })
-local plaque = new("Frame", { Size = UDim2.fromOffset(340, 116), Position = UDim2.fromOffset(14, 10), BackgroundColor3 = Color3.new(1, 1, 1), Parent = top })
+local plaque = new("Frame", { Size = UDim2.fromOffset(340, 116), Position = UDim2.fromOffset(14, 70), BackgroundColor3 = Color3.new(1, 1, 1), Parent = top })
 Kit.corner(plaque, 18)
 Kit.gradient(plaque, Color3.fromRGB(150, 102, 62), Color3.fromRGB(96, 62, 36), 100)
 new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 4, Parent = plaque })
@@ -149,18 +151,31 @@ local profXp = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C
 Kit.corner(profXp, 5)
 Kit.gradient(profXp, Color3.fromRGB(255, 220, 110), Color3.fromRGB(240, 170, 60), 0)
 
-local rightCol = new("Frame", { Name = "RightColumn", Size = UDim2.fromOffset(188, 640), Position = UDim2.new(1, -14, 0.5, 20), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = layers.Lobby })
-new("UIGridLayout", { CellSize = UDim2.fromOffset(88, 88), CellPadding = UDim2.fromOffset(10, 10), FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, SortOrder = Enum.SortOrder.LayoutOrder, Parent = rightCol })
--- one round carved-wood icon button with a small cream label under the icon
+-- mobile-friendly: only 5 round buttons on the right (top, clear of the jump button), the rest live in a "More" drawer
+local rightCol = new("Frame", { Name = "RightColumn", Size = UDim2.fromOffset(88, 5 * 96), Position = UDim2.new(1, -14, 0, 70), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, Parent = layers.Lobby })
+new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = rightCol })
+local drawer = new("Frame", { Name = "MoreDrawer", Size = UDim2.fromOffset(3 * 96 + 28, 3 * 96 + 28), Position = UDim2.new(1, -116, 0, 70), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 10, Parent = layers.Lobby })
+Kit.corner(drawer, 20)
+Kit.gradient(drawer, Color3.fromRGB(132, 90, 56), Color3.fromRGB(86, 56, 34), 100)
+new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 4, Parent = drawer })
+new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingTop = UDim.new(0, 14), Parent = drawer })
+new("UIGridLayout", { CellSize = UDim2.fromOffset(88, 88), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = drawer })
+-- one round carved-wood icon button with a small cream label under the icon (in the column, or in the drawer when order >= 10)
 local function iconBtn(icon, label, style, order, onClick)
-	local b = Kit.button(rightCol, icon, style or "dark", UDim2.fromOffset(88, 88), nil, onClick)
+	local holder = order >= 10 and drawer or rightCol
+	local b = Kit.button(holder, icon, style or "dark", UDim2.fromOffset(88, 88), nil, function()
+		if holder == drawer then drawer.Visible = false end
+		onClick()
+	end)
+	b.ZIndex = holder == drawer and 11 or 1
 	b.LayoutOrder = order
 	for _, cc in ipairs(b:GetDescendants()) do if cc:IsA("UICorner") then cc.CornerRadius = UDim.new(1, 0) end end
 	local l = b:FindFirstChild("Label")
 	if l then l.Size = UDim2.new(1, -20, 0.5, 0) l.Position = UDim2.new(0, 10, 0, 10) end
-	local cap = Kit.text(b, { Size = UDim2.new(1, 8, 0, 22), Position = UDim2.new(0, -4, 1, -30), Text = label, TextColor3 = C.cream, ZIndex = 4 })
+	local cap = Kit.text(b, { Size = UDim2.new(1, 8, 0, 22), Position = UDim2.new(0, -4, 1, -30), Text = label, TextColor3 = C.cream, ZIndex = holder == drawer and 12 or 4 })
 	return b
 end
+iconBtn("➕", "เพิ่มเติม", "dark", 5, function() drawer.Visible = not drawer.Visible end)
 local dailyBtn = iconBtn("🎁", "รายวัน", "gold", 3, function()
 	local okD, info = req("dailyInfo")
 	if okD and info then renderDaily(info) end
@@ -180,7 +195,7 @@ local function renderStreak(prof)
 	streakTag.Text = n > 0 and ("🔥" .. n) or ""
 	dailyDot.Visible = not claimed
 end
-iconBtn("❓", "วิธีเล่น", "dark", 20, function() renderTutorial(1) end)
+iconBtn("❓", "วิธีเล่น", "dark", 18, function() renderTutorial(1) end)
 -- redeem code popup
 local function openRedeem()
 	local old = layers.FX:FindFirstChild("RedeemPopup")
@@ -200,12 +215,27 @@ local function openRedeem()
 		end
 	end).ZIndex = 42
 end
-iconBtn("🎟", "ใส่โค้ด", "dark", 19, openRedeem)
+iconBtn("🎟", "ใส่โค้ด", "dark", 17, openRedeem)
 
 ---------------------------------------------------------------- lobby: nav + panels
 -- nav = everything that only shows in the lobby: the right icon column and the big PLAY sign
 local nav = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = layers.Lobby })
 rightCol.Parent = nav
+drawer.Parent = nav
+-- keep the plaque, icon column and drawer just under Roblox's own top bar on every device (the inset is in real
+-- screen pixels, our layers are scaled, so convert)
+local GuiService = game:GetService("GuiService")
+local moveBarRef -- set once the Dash/Dance bar exists
+local function placeUnderTopbar()
+	local s = layers.Lobby.UIScale.Scale
+	local y = math.floor(GuiService:GetGuiInset().Y / math.max(s, 0.01)) + 10
+	plaque.Position = UDim2.fromOffset(14, y)
+	rightCol.Position = UDim2.new(1, -14, 0, y)
+	drawer.Position = UDim2.new(1, -116, 0, y)
+	if moveBarRef then moveBarRef.Position = UDim2.fromOffset(14, y + 128) end
+end
+placeUnderTopbar()
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() task.defer(placeUnderTopbar) end)
 local panelHolder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = layers.Lobby })
 
 local screens = {}
@@ -224,7 +254,7 @@ end
 local function closeBtn() return function() clear(panelHolder) state.screen = nil end end
 
 for i, n in ipairs({ { "Store", "💎", "ร้านค้า", "pink" }, { "Pets", "🐾", "สัตว์เลี้ยง", "cyan" }, { "Ranks", "🏆", "อันดับ", "gold" }, { "HamsterPass", "🐹", "แฮมพาส", "dark" }, { "Collection", "📖", "สมุดสะสม", "dark" }, { "Nursery", "🥚", "อนุบาล", "dark" }, { "Talent", "⭐", "อัปไอดี", "dark" }, { "Maps", "🗺", "แมพ", "dark" }, { "Market", "🏪", "ตลาด", "dark" }, { "Card", "🎴", "การ์ดฉัน", "dark" } }) do
-	iconBtn(n[2], n[3], n[4], ({ 1, 2, 4, 5, 6, 7, 8, 9, 10, 11 })[i], function()
+	iconBtn(n[2], n[3], n[4], ({ 1, 2, 4, 10, 11, 12, 13, 14, 15, 16 })[i], function()
 		if n[1] == "Pets" then state.resetPets = true end -- open on the overview (auto-fuse buttons), not the last selected pet
 		openScreen(n[1])
 	end)
@@ -2210,11 +2240,13 @@ local RunServiceC = game:GetService("RunService")
 local DASH_CD = 2.2
 local lastDash = 0
 
-local moveBar = new("Frame", { Size = UDim2.fromOffset(200, 90), Position = UDim2.new(1, -220, 1, -560), BackgroundTransparency = 1, Parent = layers.Lobby })
-local dashBtn = Kit.button(moveBar, "💨 Dash (Q)", "cyan", UDim2.fromOffset(200, 50), UDim2.fromOffset(0, 0))
+local moveBar = new("Frame", { Size = UDim2.fromOffset(260, 54), Position = UDim2.fromOffset(14, 198), BackgroundTransparency = 1, Parent = layers.Lobby }) -- under the player plaque: clear of the thumbstick, jump button and icon column
+moveBarRef = moveBar
+placeUnderTopbar()
+local dashBtn = Kit.button(moveBar, "💨 Dash (Q)", "cyan", UDim2.fromOffset(150, 54), UDim2.fromOffset(0, 0))
 local dashCover = new("Frame", { Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, ZIndex = 5, Parent = dashBtn })
 Kit.corner(dashCover, 12)
-local emoteBtn = Kit.button(moveBar, "💃 เต้น (G)", "pink", UDim2.fromOffset(200, 34), UDim2.fromOffset(0, 56))
+local emoteBtn = Kit.button(moveBar, "💃 เต้น (G)", "pink", UDim2.fromOffset(102, 54), UDim2.fromOffset(158, 0))
 
 local function shake(strength, duration)
 	local cam = workspace.CurrentCamera
@@ -2287,7 +2319,7 @@ end)
 
 -- emotes: the default Roblox Animate script understands these names
 local EMOTES = { { "dance", "💃 เต้น 1" }, { "dance2", "🕺 เต้น 2" }, { "dance3", "🪩 เต้น 3" }, { "cheer", "🎉 เชียร์" }, { "laugh", "😂 หัวเราะ" }, { "wave", "👋 โบกมือ" } }
-local emoteMenu = new("Frame", { Size = UDim2.fromOffset(200, #EMOTES * 42 + 10), Position = UDim2.new(0, 0, 0, -(#EMOTES * 42 + 16)), BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Visible = false, Parent = moveBar })
+local emoteMenu = new("Frame", { Size = UDim2.fromOffset(200, #EMOTES * 42 + 10), Position = UDim2.new(0, 0, 0, 62), BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Visible = false, Parent = moveBar })
 Kit.corner(emoteMenu, 14)
 Kit.glowStroke(emoteMenu, 2)
 new("UIListLayout", { Padding = UDim.new(0, 4), Parent = emoteMenu })
