@@ -90,21 +90,24 @@ local function exhibit(parent, m, pos, onTouch)
 	local f = Instance.new("Model")
 	f.Name = m.id
 	local face = CFrame.lookAt(pos, Vector3.new(0, pos.Y, 0)) -- front faces the plaza
-	local H = MapGallery.PED_HEIGHT
+	local H, R = MapGallery.PED_HEIGHT, 3.6
 	local ped = lib("GalPedestal")
 	if ped then
-		placeMesh(f, ped, face, { height = H })
+		local pm = placeMesh(f, ped, face, { width = 7.6, maxHeight = 5.2 })
+		local ext = pm:GetExtentsSize()
+		H, R = ext.Y - 0.15, math.min(ext.X, ext.Z) / 2
 	else
-		disc(f, face * CFrame.new(0, H / 2, 0), H, 3.6, C3(150, 100, 60), WOOD)
+		disc(f, face * CFrame.new(0, H / 2, 0), H, R, C3(150, 100, 60), WOOD)
 	end
+	local domeD = math.clamp(R * 2.1, 6, MapGallery.DOME)
 	local top = face * CFrame.new(0, H, 0)
-	disc(f, top * CFrame.new(0, 0.2, 0), 0.4, 3.9, BRASS, Enum.Material.Metal, { CanCollide = false })
-	disc(f, top * CFrame.new(0, 0.45, 0), 0.1, 3.5, m.floor, SMOOTH, { CanCollide = false })
+	disc(f, top * CFrame.new(0, 0.2, 0), 0.4, domeD / 2 + 0.25, BRASS, Enum.Material.Metal, { CanCollide = false })
+	disc(f, top * CFrame.new(0, 0.45, 0), 0.1, domeD / 2 - 0.2, m.floor, SMOOTH, { CanCollide = false })
 	local seat = top * CFrame.new(0, 0.5, 0)
 	local mini = lib("Mini" .. m.id)
 	local miniModel
 	if mini then
-		miniModel = placeMesh(f, mini, seat, { width = 5.2, maxHeight = 3.4 })
+		miniModel = placeMesh(f, mini, seat, { width = domeD * 0.7, maxHeight = domeD * 0.46 })
 	else
 		miniModel = Instance.new("Model")
 		disc(miniModel, seat * CFrame.new(0, 0.3, 0), 0.6, 2.4, m.floor, SMOOTH, { CanCollide = false })
@@ -114,13 +117,13 @@ local function exhibit(parent, m, pos, onTouch)
 	end
 	miniModel.Name = "Mini"
 	miniModel:SetAttribute("Spin", 14) -- the client turns it slowly (no network cost)
-	local dome = P(f, { Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * MapGallery.DOME, CFrame = top * CFrame.new(0, 0.4, 0), Color = C3(214, 236, 255), Material = Enum.Material.Glass, Transparency = 0.6, Reflectance = 0.08, CanCollide = false, CastShadow = false })
+	local dome = P(f, { Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * domeD, CFrame = top * CFrame.new(0, 0.4, 0), Color = C3(214, 236, 255), Material = Enum.Material.Glass, Transparency = 0.68, Reflectance = 0.05, CanCollide = false, CastShadow = false })
 	-- a solid invisible block so players don't walk through the glass
 	P(f, { Name = "Block", Size = Vector3.new(7.2, H + 4, 7.2), CFrame = face * CFrame.new(0, (H + 4) / 2, 0), Transparency = 1, CanCollide = true, CastShadow = false })
 	local glow = Instance.new("PointLight")
 	glow.Color, glow.Range, glow.Brightness = m.accent:Lerp(Color3.new(1, 1, 1), 0.5), 11, 1.1
 	glow.Parent = dome
-	plaque(f, face * CFrame.new(0, H * 0.55, -4.3), m)
+	plaque(f, face * CFrame.new(0, H * 0.5, -(R + 0.35)) * CFrame.Angles(math.rad(-8), 0, 0), m)
 	-- the glowing ring on the ground in front: walk in = open the card
 	local ringCf = face * CFrame.new(0, 0, -7.5)
 	disc(f, ringCf * CFrame.new(0, 0.42, 0), 0.12, 2.7, C3(255, 206, 96), Enum.Material.Neon, { CanCollide = false, Transparency = 0.15, CastShadow = false })

@@ -1195,15 +1195,15 @@ screens.MapCard = function(holder)
 		local mini = miniSrc:Clone()
 		mini:SetAttribute("Spin", nil)
 		local ext = mini:GetExtentsSize()
-		mini:ScaleTo(mini:GetScale() * math.min(24 / math.max(ext.X, ext.Z, 0.1), 16 / math.max(ext.Y, 0.1)))
+		mini:ScaleTo(mini:GetScale() * math.min(27 / math.max(ext.X, ext.Z, 0.1), 18 / math.max(ext.Y, 0.1)))
 		placeOnGround(mini, CFrame.new(0, 0, 0))
 		mini.Parent = world
 	end
 	local mons = {} -- { model, base CFrame, angle, boss }
 	local playing, angle = false, 0.6
 	local function placeCam()
-		local dist = playing and 54 or 58
-		cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(angle) * dist, 24, -math.cos(angle) * dist), Vector3.new(0, 4, 0))
+		local dist = playing and 40 or 44
+		cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(angle) * dist, 17, -math.cos(angle) * dist), Vector3.new(0, 3.5, 0))
 	end
 	placeCam()
 	new("TextLabel", { Size = UDim2.fromOffset(96, 26), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C.ink, Text = "PREVIEW", Font = Kit.FONT, TextSize = 16, TextColor3 = C.cream, ZIndex = 3, Parent = vp }, { new("UICorner", { CornerRadius = UDim.new(0, 8) }) })
@@ -1290,7 +1290,8 @@ screens.MapCard = function(holder)
 		if not isBoss then nMon += 1 end
 		local holderF = new("Frame", { Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset(xPos, isBoss and 330 or 343), BackgroundColor3 = isBoss and Color3.fromRGB(236, 116, 88) or Color3.fromRGB(241, 223, 192), Parent = inner })
 		Kit.corner(holderF, isBoss and 16 or 99)
-		Kit.viewport(holderF, src:Clone(), UDim2.fromScale(1, 1), UDim2.new(), false)
+		local pv = Kit.viewport(holderF, src:Clone(), UDim2.fromScale(1, 1), UDim2.new(), false)
+		pv.Ambient, pv.LightColor = Color3.fromRGB(205, 192, 172), Color3.fromRGB(255, 248, 236) -- warm, so fur colours read true
 		local hit = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3, Parent = holderF })
 		hit.MouseButton1Click:Connect(function()
 			Sounds.play("click")

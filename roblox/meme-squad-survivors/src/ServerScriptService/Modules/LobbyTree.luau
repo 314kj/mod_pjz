@@ -256,7 +256,7 @@ local function dressing(f)
 		local b = P(f, { Size = Vector3.new(sz * 1.3, sz, sz * 1.3), Position = Vector3.new(v[1], sz * 0.35, v[2]), Color = greens[(#tostring(v[1]) % 3) + 1], CanCollide = false })
 		local m = Instance.new("SpecialMesh") m.MeshType = Enum.MeshType.Sphere m.Parent = b
 	end
-	for _, v in ipairs({ { 26, 88, 0 }, { -26, 88, 0 }, { 90, -10, 90 }, { -92, -4, 90 } }) do
+	for _, v in ipairs({ { 26, 88, 0 }, { -26, 88, 0 }, { 90, -10, 90 } }) do -- (the west fence went: it stood in front of the Map Gallery)
 		prop(f, "fence", 6, Vector3.new(v[1], 0, v[2]), nil, v[3])
 	end
 	-- round forest trees behind and beside the village (none in front of the spawn view)
