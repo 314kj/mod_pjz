@@ -1126,6 +1126,220 @@ screens.Maps = function(holder)
 	end
 end
 
+-- MAP CARD: the Map Gallery popup (walk into a dome's ring in Acorn Hollow). Collectible-card look (Pie's pick B):
+-- frame colour by price tier, a Preview viewport (mini map + that map's monsters, press Preview to play it),
+-- coin multiplier, monster set + signature boss, skip / buy with coins / Robux, arrows to flip through maps.
+local CARD_TIERS = {
+	{ max = 0, name = "ฟรี", c1 = Color3.fromRGB(176, 124, 76), c2 = Color3.fromRGB(116, 76, 44) },
+	{ max = 3500, name = "ระดับเงิน", c1 = Color3.fromRGB(224, 230, 238), c2 = Color3.fromRGB(140, 150, 166) },
+	{ max = 9000, name = "ระดับทอง", c1 = Color3.fromRGB(255, 206, 96), c2 = Color3.fromRGB(196, 124, 42) },
+	{ max = math.huge, name = "ระดับรุ้ง", rainbow = true },
+}
+local function cardTier(price)
+	for _, t in ipairs(CARD_TIERS) do if price <= t.max then return t end end
+	return CARD_TIERS[#CARD_TIERS]
+end
+local function placeOnGround(model, cf)
+	model:PivotTo(cf)
+	local bcf, size = model:GetBoundingBox()
+	model:PivotTo(model:GetPivot() + Vector3.new(0, cf.Position.Y - (bcf.Position.Y - size.Y / 2), 0))
+end
+
+screens.MapCard = function(holder)
+	local prof = state.profile
+	local idx = 1
+	for i, mm in ipairs(Meta.Maps) do if mm.id == state.mapCardId then idx = i end end
+	local m = Meta.Maps[idx]
+	if not (prof and m) then return end
+	local owned = m.price <= 0 or (prof.maps and prof.maps[m.id])
+	local tier = cardTier(m.price)
+	local RS = game:GetService("RunService")
+
+	local card = new("Frame", { Size = UDim2.fromOffset(640, 560), Position = UDim2.fromScale(0.5, 0.53), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), Parent = holder })
+	Kit.corner(card, 24)
+	if tier.rainbow then
+		new("UIGradient", { Rotation = 35, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 170)), ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 214, 96)),
+			ColorSequenceKeypoint.new(0.7, Color3.fromRGB(120, 220, 200)), ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 130, 255)) }), Parent = card })
+	else
+		Kit.gradient(card, tier.c1, tier.c2, 90)
+	end
+	new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
+	local inner = new("Frame", { Size = UDim2.new(1, -16, 1, -16), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = C.cream, Parent = card })
+	Kit.corner(inner, 18)
+	local close = closeBtn()
+	local x = Kit.button(card, "X", "red", UDim2.fromOffset(48, 48), UDim2.new(1, 16, 0, -16), close)
+	x.AnchorPoint = Vector2.new(1, 0)
+	x.ZIndex = 8
+
+	-- arrows: flip through the other maps without walking
+	local function flip(d)
+		state.mapCardId = Meta.Maps[(idx - 1 + d) % #Meta.Maps + 1].id
+		refreshScreen()
+	end
+	local prevB = Kit.button(holder, "<", "dark", UDim2.fromOffset(56, 56), UDim2.new(0.5, -380, 0.53, -28), function() flip(-1) end)
+	local nextB = Kit.button(holder, ">", "dark", UDim2.fromOffset(56, 56), UDim2.new(0.5, 324, 0.53, -28), function() flip(1) end)
+
+	---------------------------------------------------------------- preview
+	local vp = new("ViewportFrame", { Size = UDim2.new(1, -16, 0, 250), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = m.sky, LightColor = Color3.fromRGB(255, 244, 226), LightDirection = Vector3.new(-0.4, -1, -0.3), Ambient = Color3.fromRGB(170, 160, 150), Parent = inner })
+	Kit.corner(vp, 14)
+	new("UIStroke", { Color = Color3.fromRGB(96, 64, 40), Thickness = 3, Parent = vp })
+	local cam = new("Camera", { FieldOfView = 40, Parent = vp })
+	vp.CurrentCamera = cam
+	local world = new("Model", { Parent = vp })
+	local ground = new("Part", { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 46, 46), CFrame = CFrame.new(0, -0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = m.floor, Anchored = true, Parent = world })
+	new("Part", { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 48, 48), CFrame = CFrame.new(0, -0.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = m.accent, Anchored = true, Parent = world })
+	local minis = ReplicatedStorage:FindFirstChild("GalleryMinis")
+	local miniSrc = minis and minis:FindFirstChild(m.id)
+	if miniSrc then
+		local mini = miniSrc:Clone()
+		mini:SetAttribute("Spin", nil)
+		local ext = mini:GetExtentsSize()
+		mini:ScaleTo(mini:GetScale() * math.min(24 / math.max(ext.X, ext.Z, 0.1), 16 / math.max(ext.Y, 0.1)))
+		placeOnGround(mini, CFrame.new(0, 0, 0))
+		mini.Parent = world
+	end
+	local mons = {} -- { model, base CFrame, angle, boss }
+	local playing, angle = false, 0.6
+	local function placeCam()
+		local dist = playing and 54 or 58
+		cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(angle) * dist, 24, -math.cos(angle) * dist), Vector3.new(0, 4, 0))
+	end
+	placeCam()
+	new("TextLabel", { Size = UDim2.fromOffset(96, 26), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C.ink, Text = "PREVIEW", Font = Kit.FONT, TextSize = 16, TextColor3 = C.cream, ZIndex = 3, Parent = vp }, { new("UICorner", { CornerRadius = UDim.new(0, 8) }) })
+	local tierTag = new("TextLabel", { Size = UDim2.fromOffset(110, 26), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = tier.c1 or Color3.fromRGB(255, 214, 96), Text = tier.name, Font = Kit.BODY, TextSize = 16, TextColor3 = C.ink, ZIndex = 3, Parent = vp }, { new("UICorner", { CornerRadius = UDim.new(0, 8) }) })
+	local playBtn
+	playBtn = Kit.button(vp, "▶ Preview", "gold", UDim2.fromOffset(170, 50), UDim2.new(0.5, -85, 1, -62), function()
+		if playing then return end
+		playing = true
+		playBtn.Visible = false
+		task.delay(9, function()
+			playing = false
+			if playBtn.Parent then playBtn.Visible = true end
+		end)
+		Sounds.play("reveal")
+	end)
+	playBtn.ZIndex = 4
+
+	-- monsters: built by the server on first request (ReplicatedStorage.GalleryMons.<MapId>)
+	local monRow
+	task.spawn(function()
+		req("galleryMons", m.id)
+		local root = ReplicatedStorage:WaitForChild("GalleryMons", 5)
+		local f = root and root:WaitForChild(m.id, 5)
+		if not (f and vp.Parent) then return end
+		local list = f:GetChildren()
+		table.sort(list, function(a, b) return a.Name < b.Name end)
+		local nMons = 0
+		for _, src in ipairs(list) do if not src:GetAttribute("Boss") then nMons += 1 end end
+		local k = 0
+		for _, src in ipairs(list) do
+			local mdl = src:Clone()
+			local boss = mdl:GetAttribute("Boss")
+			if boss then
+				mdl:ScaleTo(1.8)
+				placeOnGround(mdl, CFrame.lookAt(Vector3.new(0, 0, -15), Vector3.new(0, 0, -40)))
+				table.insert(mons, { model = mdl, base = mdl:GetPivot(), boss = true })
+			else
+				local a = (k / math.max(1, nMons)) * math.pi * 2 + 0.4
+				k += 1
+				local pos = Vector3.new(math.sin(a) * 18, 0, -math.cos(a) * 18)
+				placeOnGround(mdl, CFrame.lookAt(pos, Vector3.new(pos.X * 2, 0, pos.Z * 2)))
+				table.insert(mons, { model = mdl, base = mdl:GetPivot(), a = a })
+			end
+			mdl.Parent = world
+			if monRow then monRow(src) end
+		end
+	end)
+	local conn
+	conn = RS.RenderStepped:Connect(function(dt)
+		if not vp.Parent then conn:Disconnect() return end
+		angle += dt * (playing and 0.7 or 0.12)
+		placeCam()
+		local t = os.clock()
+		for i, e in ipairs(mons) do
+			if e.boss then
+				local s = playing and math.abs(math.sin(t * 3)) * 1.2 or 0
+				e.model:PivotTo(e.base + Vector3.new(0, s, 0))
+			elseif playing then
+				e.a += dt * 0.6
+				local pos = Vector3.new(math.sin(e.a) * 18, e.base.Position.Y + math.abs(math.sin(t * 9 + i)) * 0.9, -math.cos(e.a) * 18)
+				e.model:PivotTo(CFrame.lookAt(pos, pos + Vector3.new(math.cos(e.a), 0, math.sin(e.a))))
+			end
+		end
+	end)
+
+	---------------------------------------------------------------- name banner
+	local banner = new("Frame", { Size = UDim2.new(1, 0, 0, 54), Position = UDim2.fromOffset(0, 266), BackgroundColor3 = Color3.fromRGB(107, 69, 38), BorderSizePixel = 0, Parent = inner })
+	Kit.text(banner, { Size = UDim2.new(0.55, 0, 0, 34), Position = UDim2.fromOffset(16, 4), Text = m.name, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.cream })
+	Kit.text(banner, { Size = UDim2.new(0.55, 0, 0, 16), Position = UDim2.fromOffset(16, 36), Text = m.th, Font = Kit.BODY, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.dim, Stroke = false })
+	Kit.text(banner, { Size = UDim2.fromOffset(90, 24), Position = UDim2.new(1, -16, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Text = idx .. " / " .. #Meta.Maps, TextColor3 = C.dim, Stroke = false })
+
+	---------------------------------------------------------------- coin multiplier + monster set
+	local badge = new("Frame", { Size = UDim2.fromOffset(100, 88), Position = UDim2.fromOffset(12, 330), BackgroundColor3 = C.gold, Parent = inner })
+	Kit.corner(badge, 14)
+	new("UIStroke", { Color = Color3.fromRGB(150, 100, 40), Thickness = 2, Parent = badge })
+	Kit.text(badge, { Size = UDim2.new(1, -8, 0, 44), Position = UDim2.fromOffset(4, 10), Text = "x" .. string.format("%.2f", m.coinMult or 1), TextColor3 = C.ink, Stroke = false })
+	Kit.text(badge, { Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 56), Text = "เหรียญ", Font = Kit.BODY, TextColor3 = C.ink, Stroke = false })
+	local info = Kit.text(inner, { Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 426), Text = m.blurb or "", Font = Kit.BODY, TextColor3 = C.ink, TextXAlignment = Enum.TextXAlignment.Left, Stroke = false })
+	local nMon = 0
+	monRow = function(src)
+		local isBoss = src:GetAttribute("Boss")
+		local size = isBoss and 88 or 62
+		local xPos = isBoss and 524 or (122 + nMon * 66)
+		if not isBoss then nMon += 1 end
+		local holderF = new("Frame", { Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset(xPos, isBoss and 330 or 343), BackgroundColor3 = isBoss and Color3.fromRGB(236, 116, 88) or Color3.fromRGB(241, 223, 192), Parent = inner })
+		Kit.corner(holderF, isBoss and 16 or 99)
+		Kit.viewport(holderF, src:Clone(), UDim2.fromScale(1, 1), UDim2.new(), false)
+		local hit = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3, Parent = holderF })
+		hit.MouseButton1Click:Connect(function()
+			Sounds.play("click")
+			local w = src:GetAttribute("Wave") or 0
+			info.Text = isBoss and ("บอสประจำแมพ: " .. src:GetAttribute("DisplayName") .. " (โผล่ 30% ของคลื่นบอส)") or (src:GetAttribute("DisplayName") .. " · มาตั้งแต่ wave " .. w .. " ใส่ชุดของแมพนี้")
+		end)
+	end
+
+	---------------------------------------------------------------- buttons
+	local by = 470
+	if owned then
+		Kit.button(inner, "ข้าม", "dark", UDim2.fromOffset(130, 58), UDim2.fromOffset(12, by), close)
+		if prof.mapSelected == m.id then
+			Kit.button(inner, "เลือกอยู่ ✓", "cyan", UDim2.new(1, -166, 0, 58), UDim2.fromOffset(154, by), close)
+		else
+			Kit.button(inner, "เลือกแมพนี้", "cyan", UDim2.new(1, -166, 0, 58), UDim2.fromOffset(154, by), function() req("selectMap", m.id) end)
+		end
+	else
+		Kit.button(inner, "ข้าม", "dark", UDim2.fromOffset(120, 58), UDim2.fromOffset(12, by), close)
+		Kit.button(inner, "ซื้อ " .. Num.short(m.price) .. " เหรียญ", "gold", UDim2.new(1, -312, 0, 58), UDim2.fromOffset(144, by), function()
+			local ok = req("buyMap", m.id)
+			if ok then Sounds.play("cash") end
+		end)
+		local prod = m.product and Meta.Products[m.product]
+		if prod then Kit.button(inner, "R$ " .. prod.robux, "green", UDim2.fromOffset(150, 58), UDim2.new(1, -162, 0, by), function() req("buy", m.product) end) end
+	end
+
+	-- walked away from the dome it was opened at -> close by itself
+	local fromId = state.mapCardFrom
+	task.spawn(function()
+		local lobby = workspace:FindFirstChild("Lobby")
+		local g = lobby and lobby:FindFirstChild("MapGallery", true)
+		local ex = g and fromId and g:FindFirstChild(fromId)
+		local trig = ex and ex:FindFirstChild("Trigger")
+		if not trig then return end
+		while card.Parent and state.screen == "MapCard" do
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and (hrp.Position - trig.Position).Magnitude > 26 then
+				close()
+				break
+			end
+			task.wait(0.5)
+		end
+	end)
+	-- pop in
+	local sc = new("UIScale", { Scale = 0.85, Parent = card })
+	TweenService:Create(sc, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+end
+
 -- MARKET
 screens.Market = function(holder)
 	local p = Kit.panel(holder, UDim2.fromOffset(900, 540), UDim2.fromScale(0.55, 0.54), "ตลาดสัตว์เลี้ยง", { close = closeBtn() })
@@ -2045,7 +2259,15 @@ Push.OnClientEvent:Connect(function(topic, data)
 		state.channels = data
 		if state.screen == "Play" then refreshScreen() end
 	elseif topic == "OpenScreen" then
-		if data == "Daily" then
+		local galleryId = type(data) == "string" and data:match("^MapCard:(.+)$")
+		if galleryId then
+			-- walking into a Map Gallery dome; standing in the ring again must not toggle the card shut
+			if not state.run and not (state.screen == "MapCard" and state.mapCardId == galleryId) then
+				state.mapCardId, state.mapCardFrom = galleryId, galleryId
+				state.screen = nil
+				openScreen("MapCard")
+			end
+		elseif data == "Daily" then
 			local okD, info = req("dailyInfo")
 			if okD and info then renderDaily(info) end
 		elseif not state.run then

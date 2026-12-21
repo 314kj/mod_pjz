@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 
 local Build = require(ReplicatedStorage.Shared.Build)
 local HamsterBuilder = require(script.Parent.HamsterBuilder)
+local MapGallery = require(script.Parent.MapGallery)
 
 local LobbyTree = {}
 LobbyTree.RADIUS = 120
@@ -127,7 +128,7 @@ local function ground(f)
 		local m = Instance.new("SpecialMesh") m.MeshType = Enum.MeshType.Sphere m.Parent = leaf
 	end
 	-- dirt paths from the plaza to each place (and south to the spawn)
-	for _, tgt in ipairs({ Vector3.new(0, 0, -62), Vector3.new(-56, 0, -26), Vector3.new(56, 0, -30), Vector3.new(-58, 0, 24), Vector3.new(36, 0, 50), Vector3.new(-34, 0, 54), Vector3.new(0, 0, 84) }) do
+	for _, tgt in ipairs({ Vector3.new(0, 0, -62), Vector3.new(-56, 0, -26), Vector3.new(56, 0, -30), Vector3.new(-58, 0, 24), Vector3.new(36, 0, 50), Vector3.new(-34, 0, 54), Vector3.new(0, 0, 84), Vector3.new(-84, 0, 0) }) do
 		local dir = Vector3.new(tgt.X, 0, tgt.Z).Unit
 		local from = dir * 32
 		local len = (tgt - from).Magnitude
@@ -240,7 +241,7 @@ local function dressing(f)
 	for i = 1, 26 do
 		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(66, 108)
 		local pos = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-		if pos.Z > -60 and pos.Z < 70 then
+		if pos.Z > -60 and pos.Z < 70 and not (pos.X < -74 and math.abs(pos.Z) < 54) then -- keep the map gallery clear
 			prop(f, "minishroom", rng:NextNumber(4, 7), pos, nil, rng:NextNumber(0, 360))
 			local g = P(f, { Size = Vector3.one, Position = pos + Vector3.new(0, 3, 0), Transparency = 1, CanCollide = false })
 			light(g, C3(255, 230, 170), 12, 0.8)
@@ -250,7 +251,7 @@ local function dressing(f)
 		prop(f, "bridge", 7, Vector3.new(v[1], 0, v[2]), nil, v[3])
 	end
 	-- bushes hugging the houses so the village feels lived in
-	for _, v in ipairs({ { -76, -14 }, { -70, -46 }, { -44, -44 }, { 74, -16 }, { 72, -50 }, { 42, -48 }, { -74, 36 }, { -48, 40 }, { -52, 68 }, { 54, 64 }, { 20, -66 }, { -20, -66 } }) do
+	for _, v in ipairs({ { -70, -46 }, { -44, -44 }, { 74, -16 }, { 72, -50 }, { 42, -48 }, { -48, 40 }, { -52, 68 }, { 54, 64 }, { 20, -66 }, { -20, -66 } }) do
 		local sz = rng:NextNumber(7, 12)
 		local b = P(f, { Size = Vector3.new(sz * 1.3, sz, sz * 1.3), Position = Vector3.new(v[1], sz * 0.35, v[2]), Color = greens[(#tostring(v[1]) % 3) + 1], CanCollide = false })
 		local m = Instance.new("SpecialMesh") m.MeshType = Enum.MeshType.Sphere m.Parent = b
@@ -307,6 +308,7 @@ function LobbyTree.build(f)
 	oak(world)
 	stations(world)
 	dressing(world)
+	MapGallery.build(world, function(player, mapId) open(player, "MapCard:" .. mapId) end)
 	LobbyTree.lighting()
 	return world
 end

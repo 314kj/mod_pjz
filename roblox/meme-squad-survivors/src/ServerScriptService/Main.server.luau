@@ -8,6 +8,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local DataService = require(Modules.DataService)
 local RunManager = require(Modules.RunManager)
 local LobbyService = require(Modules.LobbyService)
+local MapGallery = require(Modules.MapGallery)
 local PetService = require(Modules.PetService)
 local Monetization = require(Modules.Monetization)
 local Leaderboard = require(Modules.Leaderboard)
@@ -264,6 +265,11 @@ handlers.buyMap = function(player, id)
 	d.maps[id] = true
 	d.mapSelected = id
 	return true, "ปลดล็อก " .. m.name .. " แล้ว!"
+end
+
+-- Map Gallery card: build that map's monster set into ReplicatedStorage.GalleryMons for the Preview
+handlers.galleryMons = function(player, id)
+	return MapGallery.ensureMons(id)
 end
 
 handlers.selectMap = function(player, id)
@@ -538,7 +544,7 @@ Request.OnServerInvoke = function(player, kind, arg)
 		warn("[Request]", kind, a)
 		return false, "เกิดข้อผิดพลาด"
 	end
-	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" and kind ~= "skill" and kind ~= "inviteInfo" and kind ~= "speed" and kind ~= "setting" then
+	if kind ~= "shop" and kind ~= "levelUp" and kind ~= "getProfile" and kind ~= "leaderboard" and kind ~= "dash" and kind ~= "dailyInfo" and kind ~= "channels" and kind ~= "skill" and kind ~= "inviteInfo" and kind ~= "speed" and kind ~= "setting" and kind ~= "galleryMons" then
 		pushProfile(player)
 		if kind == "pet" then LobbyService.refreshPet(player) end
 	end

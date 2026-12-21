@@ -36,17 +36,18 @@ end
 
 ---------------------------------------------------------------- maps (10 themed boards)
 -- price: Coins price (0 = free). product: Robux developer product key that also unlocks it.
+-- coinMult: end-of-run coins multiplier on that map (2026-12-21; each paid map pays itself back in ~25-42 runs).
 Meta.Maps = {
-	{ id = "Stage", icon = "🎤", name = "Spark Stage", th = "เวทีคอนเสิร์ต", price = 0, floor = Color3.fromRGB(60, 30, 90), accent = Color3.fromRGB(255, 80, 200), sky = Color3.fromRGB(40, 10, 70) },
-	{ id = "Candy", icon = "🍭", name = "Sugar Rush", th = "อาณาจักรขนม", price = 1500, product = "MapCandy", floor = Color3.fromRGB(255, 190, 220), accent = Color3.fromRGB(255, 90, 150), sky = Color3.fromRGB(255, 200, 230) },
-	{ id = "Arcade", icon = "🕹", name = "Pixel Arcade", th = "ตู้เกมนีออน", price = 2500, product = "MapArcade", floor = Color3.fromRGB(15, 15, 40), accent = Color3.fromRGB(0, 255, 230), sky = Color3.fromRGB(10, 0, 40) },
-	{ id = "Bedroom", icon = "🧸", name = "Toy Bedroom", th = "ห้องนอนของเล่นยักษ์", price = 3500, product = "MapBedroom", floor = Color3.fromRGB(170, 200, 255), accent = Color3.fromRGB(255, 220, 90), sky = Color3.fromRGB(255, 240, 220) },
-	{ id = "Kitchen", icon = "🧀", name = "Cheese Kitchen", th = "ครัวชีสยักษ์", price = 5000, product = "MapKitchen", floor = Color3.fromRGB(240, 230, 210), accent = Color3.fromRGB(255, 200, 60), sky = Color3.fromRGB(255, 245, 225) },
-	{ id = "Cloud", icon = "☁", name = "Cloud Garden", th = "สวนบนเมฆ", price = 7000, product = "MapCloud", floor = Color3.fromRGB(235, 245, 255), accent = Color3.fromRGB(160, 220, 255), sky = Color3.fromRGB(180, 220, 255) },
-	{ id = "Pumpkin", icon = "🎃", name = "Spooky Patch", th = "ไร่ฟักทองผีหลอก", price = 9000, product = "MapPumpkin", floor = Color3.fromRGB(50, 35, 60), accent = Color3.fromRGB(255, 140, 30), sky = Color3.fromRGB(30, 15, 45) },
-	{ id = "Frost", icon = "❄", name = "Frozen Disco", th = "ลานน้ำแข็งดิสโก้", price = 12000, product = "MapFrost", floor = Color3.fromRGB(200, 235, 255), accent = Color3.fromRGB(120, 200, 255), sky = Color3.fromRGB(150, 190, 240) },
-	{ id = "Sushi", icon = "🍣", name = "Lava Sushi Bar", th = "ร้านซูชิลาวา", price = 15000, product = "MapSushi", floor = Color3.fromRGB(60, 30, 25), accent = Color3.fromRGB(255, 90, 30), sky = Color3.fromRGB(60, 15, 10) },
-	{ id = "Galaxy", icon = "🌌", name = "Galaxy Wheel", th = "วงล้อกาแล็กซี", price = 20000, product = "MapGalaxy", floor = Color3.fromRGB(20, 10, 45), accent = Color3.fromRGB(180, 120, 255), sky = Color3.fromRGB(5, 0, 20) },
+	{ id = "Stage", coinMult = 1.00, blurb = "เวทีไอดอลแสงสี จุดเริ่มต้นของทุกแฮมสเตอร์", icon = "🎤", name = "Spark Stage", th = "เวทีคอนเสิร์ต", price = 0, floor = Color3.fromRGB(60, 30, 90), accent = Color3.fromRGB(255, 80, 200), sky = Color3.fromRGB(40, 10, 70) },
+	{ id = "Candy", coinMult = 1.10, blurb = "อาณาจักรขนมหวาน พื้นลื่นเหนียวหนึบ", icon = "🍭", name = "Sugar Rush", th = "อาณาจักรขนม", price = 1500, product = "MapCandy", floor = Color3.fromRGB(255, 190, 220), accent = Color3.fromRGB(255, 90, 150), sky = Color3.fromRGB(255, 200, 230) },
+	{ id = "Arcade", coinMult = 1.15, blurb = "ตู้เกมนีออน มอนกระโดดออกจากจอ", icon = "🕹", name = "Pixel Arcade", th = "ตู้เกมนีออน", price = 2500, product = "MapArcade", floor = Color3.fromRGB(15, 15, 40), accent = Color3.fromRGB(0, 255, 230), sky = Color3.fromRGB(10, 0, 40) },
+	{ id = "Bedroom", coinMult = 1.20, blurb = "ห้องนอนของเล่นยักษ์ ระวังตัวต่อหล่นใส่", icon = "🧸", name = "Toy Bedroom", th = "ห้องนอนของเล่นยักษ์", price = 3500, product = "MapBedroom", floor = Color3.fromRGB(170, 200, 255), accent = Color3.fromRGB(255, 220, 90), sky = Color3.fromRGB(255, 240, 220) },
+	{ id = "Kitchen", coinMult = 1.30, blurb = "ครัวชีสยักษ์ ระวังชีสกลิ้งตอนคลื่นบอส", icon = "🧀", name = "Cheese Kitchen", th = "ครัวชีสยักษ์", price = 5000, product = "MapKitchen", floor = Color3.fromRGB(240, 230, 210), accent = Color3.fromRGB(255, 200, 60), sky = Color3.fromRGB(255, 245, 225) },
+	{ id = "Cloud", coinMult = 1.35, blurb = "สวนบนเมฆ เกาะลอยฟ้าเต็มไปหมด", icon = "☁", name = "Cloud Garden", th = "สวนบนเมฆ", price = 7000, product = "MapCloud", floor = Color3.fromRGB(235, 245, 255), accent = Color3.fromRGB(160, 220, 255), sky = Color3.fromRGB(180, 220, 255) },
+	{ id = "Pumpkin", coinMult = 1.45, blurb = "ไร่ฟักทองผีหลอกยามค่ำคืน", icon = "🎃", name = "Spooky Patch", th = "ไร่ฟักทองผีหลอก", price = 9000, product = "MapPumpkin", floor = Color3.fromRGB(50, 35, 60), accent = Color3.fromRGB(255, 140, 30), sky = Color3.fromRGB(30, 15, 45) },
+	{ id = "Frost", coinMult = 1.55, blurb = "ลานน้ำแข็งดิสโก้ ลื่นแต่มันส์", icon = "❄", name = "Frozen Disco", th = "ลานน้ำแข็งดิสโก้", price = 12000, product = "MapFrost", floor = Color3.fromRGB(200, 235, 255), accent = Color3.fromRGB(120, 200, 255), sky = Color3.fromRGB(150, 190, 240) },
+	{ id = "Sushi", coinMult = 1.65, blurb = "ร้านซูชิบนภูเขาไฟ ร้อนทั้งร้าน", icon = "🍣", name = "Lava Sushi Bar", th = "ร้านซูชิลาวา", price = 15000, product = "MapSushi", floor = Color3.fromRGB(60, 30, 25), accent = Color3.fromRGB(255, 90, 30), sky = Color3.fromRGB(60, 15, 10) },
+	{ id = "Galaxy", coinMult = 1.80, blurb = "วงล้อแฮมสเตอร์กลางอวกาศ ด่านสุดท้าย", icon = "🌌", name = "Galaxy Wheel", th = "วงล้อกาแล็กซี", price = 20000, product = "MapGalaxy", floor = Color3.fromRGB(20, 10, 45), accent = Color3.fromRGB(180, 120, 255), sky = Color3.fromRGB(5, 0, 20) },
 }
 Meta.MapById = {}
 for i, m in ipairs(Meta.Maps) do

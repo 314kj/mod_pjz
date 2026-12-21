@@ -1751,7 +1751,7 @@ local function rewardPlayer(run, p, ps, reason, mult)
 	local count = 0
 	for _ in pairs(run.players) do count += 1 end
 	local friendBonus = (run.mode == "Friends" and count > 1) and 1.2 or 1
-	local coins = math.floor((wave * 18 + ps.kills * 0.5) * run.modeDef.reward * (RunManager.isVIP(p) and 1.25 or 1) * (RunManager.isSub(p) and 1.5 or 1) * friendBonus * mult)
+	local coins = math.floor((wave * 18 + ps.kills * 0.5) * run.modeDef.reward * (RunManager.isVIP(p) and 1.25 or 1) * (RunManager.isSub(p) and 1.5 or 1) * friendBonus * (run.map.coinMult or 1) * mult)
 	local d = DataService.get(p)
 	local ups, petUps, passXP, passUps = 0, 0, 0, 0
 	if d then
@@ -1790,7 +1790,7 @@ local function rewardPlayer(run, p, ps, reason, mult)
 		end
 	end
 	local tomorrow = RunManager.dailyPeek and RunManager.dailyPeek(p) or nil
-	return { goal = goal, tomorrow = tomorrow, wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps, early = mult < 1, victory = reason == "victory", maxWave = (not run.endless) and Meta.Difficulties[run.difficulty].maxWave or nil }
+	return { goal = goal, tomorrow = tomorrow, wave = wave, kills = ps.kills, xp = xp, coins = coins, levelUps = ups, petLevelUps = petUps, damage = math.floor(ps.damageDealt), mode = run.mode, reason = reason, difficulty = run.difficulty, cleared = wave > Meta.CLEAR_WAVE, passXP = passXP, passUps = passUps, early = mult < 1, victory = reason == "victory", mapMult = run.map.coinMult or 1, maxWave = (not run.endless) and Meta.Difficulties[run.difficulty].maxWave or nil }
 end
 RunManager.LEAVE_REWARD = 0.75 -- leaving a run early still pays 75% of what you earned so far
 
