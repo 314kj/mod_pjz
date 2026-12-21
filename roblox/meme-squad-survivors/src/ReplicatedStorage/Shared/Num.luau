@@ -12,7 +12,7 @@ function Num.short(n)
 		if a >= u[1] then
 			local v = a / u[1]
 			local s = v >= 100 and string.format("%d", math.floor(v)) or (v >= 10 and string.format("%.1f", math.floor(v * 10) / 10) or string.format("%.2f", math.floor(v * 100) / 100))
-			s = s:gsub("%.?0+$", "")
+			if s:find("%.") then s = s:gsub("0+$", ""):gsub("%.$", "") end -- 1.50 -> 1.5, but 100 stays 100
 			return sign .. s .. u[2]
 		end
 	end

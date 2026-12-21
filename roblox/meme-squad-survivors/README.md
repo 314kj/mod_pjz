@@ -23,6 +23,7 @@ Look: neon idol-stage (deep purple, magenta/cyan glow, sparkles). Plan doc: http
 | Pets | 32 tiers chick -> round dragon, each built from different parts, help in runs, feed to level, fuse 3 -> 1, gift, market | `Shared/Pets.luau`, `Shared/PetBuilder.luau`, `Modules/PetService.luau` |
 | Maps | 10 themed boards, unlock with coins or Robux | `Modules/MapBuilder.luau` |
 | Robux | rare item packs 5/10/20 (used at next run start), coins, Star egg (odds shown, PolicyService check), revive, map unlocks, VIP + profile slot passes | `Modules/Monetization.luau` |
+| Launch reward | first 500 players (global DataStore counter, UpdateAsync): 100 Shiny eggs, 100,000 coins, 1 random unowned map (25,000 coins if they own all); "You are player #N" popup + map unbox. Studio uses a separate counter key | `Modules/Pioneer.luau` |
 | UI | lobby screens, HUD, trait badges, item cards with per-family patterns | `StarterPlayerScripts/Client.client.luau`, `UI/Kit.luau` |
 
 ## Before publishing

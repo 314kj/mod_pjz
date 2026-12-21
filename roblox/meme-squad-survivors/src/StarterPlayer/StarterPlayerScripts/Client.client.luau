@@ -63,7 +63,7 @@ Remotes:WaitForChild("Hits").OnClientEvent:Connect(Hits.onBatch)
 
 local state = { profile = nil, run = nil, me = nil, shop = nil, rooms = {}, screen = nil, leaderboard = nil }
 local showHint, firstRunHints -- first-run hints, defined further down
-local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill, renderTutorial, toggleFx -- defined further down
+local revealItems, revealPet, renderDaily, showInvite, renderCard, renderSkills, toggleCamera, renderInvites, revealStar, cycleSpeed, renderSpeed, toggleAutoSkill, renderTutorial, toggleFx, renderPioneer -- defined further down
 
 -- phones/tablets: keep the game in landscape (the HUD and the top-down camera are built for it)
 pcall(function() player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor end)
@@ -2710,6 +2710,227 @@ function renderDaily(info)
 	x.ZIndex = 34
 end
 
+---------------------------------------------------------------- first-500-players reward ("You are player #N") + map unbox
+-- info from the server: n, limit, eggs, eggName, best {tier, form}, coins, extraCoins, map (id or nil), allMaps, pool (map ids)
+function renderPioneer(info)
+	local old = layers.FX:FindFirstChild("PioneerPopup")
+	if old then old:Destroy() end
+	local holder = new("Frame", { Name = "PioneerPopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 0, 25), BackgroundTransparency = 0.3, ZIndex = 30, Parent = layers.FX })
+	local function finish()
+		holder:Destroy()
+		task.spawn(function() Request:InvokeServer("pioneerSeen") end)
+	end
+	local function z(obj, k)
+		obj.ZIndex = k
+		for _, d in ipairs(obj:GetDescendants()) do if d:IsA("GuiObject") then d.ZIndex = math.max(d.ZIndex, k) end end
+		return obj
+	end
+	local function mapById(id)
+		for _, m in ipairs(Meta.Maps) do if m.id == id then return m end end
+	end
+
+	---------------------------------------------------------------- page 1: player number + reward list
+	local p = Kit.panel(holder, UDim2.fromOffset(780, 500), UDim2.fromScale(0.5, 0.5), "ผู้เล่นรุ่นบุกเบิก", { sparkles = 12 })
+	p.ZIndex = 31
+	local pop = new("UIScale", { Scale = 0.6, Parent = p })
+	FX.tween(pop, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	Sounds.play("reveal")
+	z(Kit.text(p, { Size = UDim2.new(1, -60, 0, 34), Position = UDim2.fromOffset(30, 40), Text = "You are player", TextColor3 = C.cream }), 32)
+	local num = z(Kit.text(p, { Size = UDim2.new(1, -60, 0, 96), Position = UDim2.fromOffset(30, 74), Text = "#1", TextColor3 = C.gold }), 33)
+	local left = math.max(0, info.limit - info.n)
+	z(Kit.text(p, { Size = UDim2.new(1, -60, 0, 26), Position = UDim2.fromOffset(30, 172), Text = "คุณคือ 1 ใน " .. info.limit .. " คนแรกของเกมนี้! " .. (left > 0 and ("(เหลืออีก " .. left .. " ที่)") or "(คนสุดท้ายพอดี!)"), Font = Kit.BODY, TextColor3 = C.dim, Stroke = false }), 32)
+	-- the number ticks up like a counter, then slams
+	task.spawn(function()
+		local t0, dur = os.clock(), math.clamp(info.n / 150, 0.6, 1.6)
+		local last = 0
+		while os.clock() - t0 < dur and num.Parent do
+			local k = (os.clock() - t0) / dur
+			local v = math.max(1, math.floor(info.n * (1 - (1 - k) ^ 3)))
+			if v ~= last then num.Text = "#" .. v last = v end
+			RunServiceC.RenderStepped:Wait()
+		end
+		if not num.Parent then return end
+		num.Text = "#" .. info.n
+		FX.punch(num, 0.5)
+		Sounds.play("cash")
+		FX.burst(UDim2.fromScale(0.5, 0.36), { C.gold, C.pink, C.cream }, 24, 260)
+	end)
+
+	-- three reward tiles drop in one by one
+	local tiles = {}
+	local function tile(i, icon, title, sub, iconColor)
+		local box = new("Frame", { Size = UDim2.fromOffset(220, 190), Position = UDim2.new(0.5, (i - 2) * 236, 0, 306), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.cream, Parent = p })
+		Kit.corner(box, 16)
+		new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 3, Parent = box })
+		if type(icon) == "string" then
+			Kit.text(box, { Size = UDim2.fromOffset(80, 64), Position = UDim2.new(0.5, -40, 0, 10), Text = icon, TextColor3 = iconColor or C.ink, Stroke = false })
+		else
+			icon(box)
+		end
+		Kit.text(box, { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 80), Text = title, TextColor3 = C.ink, Stroke = false })
+		Kit.text(box, { Size = UDim2.new(1, -16, 0, 66), Position = UDim2.fromOffset(8, 116), Text = sub, TextWrapped = true, TextScaled = false, TextSize = 20, TextYAlignment = Enum.TextYAlignment.Top, Font = Kit.BODY, TextColor3 = Color3.fromRGB(110, 80, 50), Stroke = false })
+		z(box, 33)
+		box.Visible = false
+		tiles[i] = box
+	end
+	local bestTxt = info.best and ("ตัวที่ดีที่สุด: " .. Pets.nameOf(info.best.tier, info.best.form) .. " (ขั้น " .. info.best.tier .. ")") or "ฟักให้แล้ว ดูในหน้าสัตว์เลี้ยง"
+	tile(1, "🥚", (info.eggName or "ไข่") .. " x" .. info.eggs, bestTxt)
+	local coinSub = "เข้ากระเป๋าแล้ว"
+	if (info.extraCoins or 0) > 0 then coinSub = "+ โบนัส " .. Num.short(info.extraCoins) .. (info.allMaps and " (มีแมพครบแล้ว)" or "") end
+	tile(2, function(box) Kit.coin(box, 60, UDim2.new(0.5, -30, 0, 12)) end, Num.short(info.coins) .. " เหรียญ", coinSub)
+	if info.allMaps then
+		tile(3, "🗺", "แมพครบแล้ว!", "มีครบทุกแมพ เลยได้เหรียญโบนัสแทน")
+	else
+		tile(3, "🎁", "แมพสุ่ม 1 แมพ", "แมพที่ยังไม่มี กดเปิดกล่องด้านล่าง")
+	end
+	for i, box in ipairs(tiles) do
+		task.delay(0.9 + i * 0.35, function()
+			if not box.Parent then return end
+			box.Visible = true
+			FX.punch(box, 0.4)
+			Sounds.play("coin", 1 + i * 0.1)
+		end)
+	end
+
+	local function unbox()
+		p:Destroy()
+		local m = mapById(info.map)
+		if not m then finish() return end
+		local stage = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 31, Parent = holder })
+		FX.glow(stage, C.gold, 31)
+		z(Kit.text(stage, { Size = UDim2.fromOffset(700, 44), Position = UDim2.new(0.5, 0, 0.16, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "กล่องแมพบุกเบิก", TextColor3 = C.gold }), 34)
+
+		-- 1) the gift box shakes harder and harder, then pops
+		local box = z(Kit.text(stage, { Size = UDim2.fromOffset(200, 200), Position = UDim2.fromScale(0.5, 0.46), AnchorPoint = Vector2.new(0.5, 0.5), Text = "🎁", Stroke = false }), 33)
+		for k = 1, 10 do
+			local amp = 6 + k * 2
+			FX.tween(box, 0.08, { Rotation = (k % 2 == 0) and amp or -amp, Size = UDim2.fromOffset(200 + k * 6, 200 + k * 6) })
+			if k % 3 == 0 then Sounds.play("click", 0.8 + k * 0.05) end
+			task.wait(0.09)
+		end
+		box:Destroy()
+		FX.flash(Color3.new(1, 1, 1), 0.7)
+		FX.burst(UDim2.fromScale(0.5, 0.46), { C.gold, C.pink, C.cream }, 30, 320)
+		Sounds.play("hatch")
+
+		-- 2) roulette strip of map cards that slows down and stops on the prize
+		local W, STEP = 700, 168
+		local win = new("Frame", { Size = UDim2.fromOffset(W, 210), Position = UDim2.fromScale(0.5, 0.46), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(70, 46, 28), ClipsDescendants = true, ZIndex = 33, Parent = stage })
+		Kit.corner(win, 18)
+		new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 5, Parent = win })
+		local strip = new("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 34, Parent = win })
+		local pool = (info.pool and #info.pool > 0) and info.pool or { m.id }
+		local prizeAt = 1
+		for i, id in ipairs(pool) do if id == m.id then prizeAt = i end end
+		local ROUNDS = 5
+		local target = ROUNDS * #pool + prizeAt - 1 -- 0-based card index the strip stops on
+		for i = 0, target + 3 do
+			local mm = mapById(pool[i % #pool + 1]) or m
+			local tier = cardTier(mm.price)
+			local card = new("Frame", { Size = UDim2.fromOffset(STEP - 14, 180), Position = UDim2.fromOffset(i * STEP + 7, 15), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 35, Parent = strip })
+			Kit.corner(card, 14)
+			if tier.rainbow then
+				new("UIGradient", { Rotation = 35, Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 170)), ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 214, 96)),
+					ColorSequenceKeypoint.new(0.7, Color3.fromRGB(120, 220, 200)), ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 130, 255)) }), Parent = card })
+			else
+				Kit.gradient(card, tier.c1, tier.c2, 90)
+			end
+			local inner = new("Frame", { Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.cream, ZIndex = 36, Parent = card })
+			Kit.corner(inner, 11)
+			local sky = new("Frame", { Size = UDim2.new(1, -10, 0, 96), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = mm.sky, ZIndex = 37, Parent = inner })
+			Kit.corner(sky, 9)
+			Kit.text(sky, { Size = UDim2.fromScale(0.7, 0.8), Position = UDim2.fromScale(0.15, 0.1), Text = mm.icon, Stroke = false, ZIndex = 38 })
+			Kit.text(inner, { Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 106), Text = mm.name, TextColor3 = C.ink, Stroke = false, ZIndex = 37 })
+			Kit.text(inner, { Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 138), Text = "x" .. string.format("%.2f", mm.coinMult or 1) .. " เหรียญ", Font = Kit.BODY, TextColor3 = Color3.fromRGB(110, 80, 50), Stroke = false, ZIndex = 37 })
+		end
+		-- centre marker
+		local mark = new("Frame", { Size = UDim2.new(0, 6, 1, 0), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.pink, BorderSizePixel = 0, ZIndex = 40, Parent = win })
+		new("UIStroke", { Color = Color3.fromRGB(58, 36, 20), Thickness = 2, Parent = mark })
+		for _, top in ipairs({ true, false }) do
+			z(Kit.text(win, { Size = UDim2.fromOffset(40, 30), Position = UDim2.new(0.5, 0, top and 0 or 1, top and -4 or 4), AnchorPoint = Vector2.new(0.5, top and 0 or 1), Text = top and "▼" or "▲", TextColor3 = C.pink }), 41)
+		end
+		local jitter = Random.new():NextInteger(-50, 50)
+		local endX = W / 2 - (target * STEP + STEP / 2) + jitter
+		strip.Position = UDim2.fromOffset(W / 2 - STEP / 2, 0)
+		local spinT = 4
+		FX.tween(strip, spinT, { Position = UDim2.fromOffset(endX, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		local lastCard = -1
+		local t0 = os.clock()
+		while os.clock() - t0 < spinT + 0.05 and strip.Parent do
+			local under = math.floor((W / 2 - strip.Position.X.Offset) / STEP)
+			if under ~= lastCard then
+				lastCard = under
+				Sounds.play("click", 1.1)
+			end
+			RunServiceC.RenderStepped:Wait()
+		end
+		if not stage.Parent then return end
+		task.wait(0.35)
+		win:Destroy()
+
+		-- 3) the prize: spinning mini map under light rays
+		FX.flash(Color3.new(1, 1, 1), 0.8)
+		if FX.shake then FX.shake(1, 0.4) end
+		FX.burst(UDim2.fromScale(0.5, 0.44), { C.gold, C.pink, C.cyan, C.cream }, 40, 380)
+		Sounds.play("reveal")
+		local hero = new("Frame", { Size = UDim2.fromOffset(380, 300), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 32, Parent = stage })
+		FX.rays(hero, C.gold, 640, 32)
+		local minis = ReplicatedStorage:FindFirstChild("GalleryMinis")
+		local miniSrc = minis and minis:FindFirstChild(m.id)
+		if miniSrc then
+			local vp = new("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, LightColor = Color3.fromRGB(255, 244, 226), LightDirection = Vector3.new(-0.4, -1, -0.3), Ambient = Color3.fromRGB(170, 160, 150), ZIndex = 34, Parent = hero })
+			local cam = new("Camera", { FieldOfView = 40, Parent = vp })
+			vp.CurrentCamera = cam
+			local world = new("Model", { Parent = vp })
+			new("Part", { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 34, 34), CFrame = CFrame.new(0, -0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = m.floor, Anchored = true, Parent = world })
+			new("Part", { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 36, 36), CFrame = CFrame.new(0, -0.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = m.accent, Anchored = true, Parent = world })
+			local mini = miniSrc:Clone()
+			mini:SetAttribute("Spin", nil)
+			local ext = mini:GetExtentsSize()
+			mini:ScaleTo(mini:GetScale() * math.min(27 / math.max(ext.X, ext.Z, 0.1), 18 / math.max(ext.Y, 0.1)))
+			placeOnGround(mini, CFrame.new(0, 0, 0))
+			mini.Parent = world
+			local a = 0
+			local conn
+			conn = RunServiceC.RenderStepped:Connect(function(dt)
+				if not vp.Parent then conn:Disconnect() return end
+				a += dt * 0.5
+				cam.CFrame = CFrame.lookAt(Vector3.new(math.sin(a) * 42, 17, -math.cos(a) * 42), Vector3.new(0, 4, 0))
+			end)
+		else
+			z(Kit.text(hero, { Size = UDim2.fromOffset(200, 200), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Text = m.icon, Stroke = false }), 34)
+		end
+		FX.punch(hero, 0.7)
+		z(Kit.text(stage, { Size = UDim2.fromOffset(700, 30), Position = UDim2.new(0.5, 0, 0.42, 160), AnchorPoint = Vector2.new(0.5, 0), Text = "ได้แมพใหม่!", TextColor3 = C.cream }), 34)
+		z(Kit.text(stage, { Size = UDim2.fromOffset(700, 58), Position = UDim2.new(0.5, 0, 0.42, 192), AnchorPoint = Vector2.new(0.5, 0), Text = m.icon .. " " .. m.name, TextColor3 = C.gold }), 34)
+		z(Kit.text(stage, { Size = UDim2.fromOffset(700, 26), Position = UDim2.new(0.5, 0, 0.42, 252), AnchorPoint = Vector2.new(0.5, 0), Text = m.th .. " · เหรียญ x" .. string.format("%.2f", m.coinMult or 1), Font = Kit.BODY, TextColor3 = C.dim, Stroke = false }), 34)
+		local use = Kit.button(stage, "เลือกแมพนี้เลย", "cyan", UDim2.fromOffset(240, 56), UDim2.new(0.5, -250, 1, -96), function()
+			task.spawn(req, "selectMap", m.id)
+			finish()
+		end)
+		z(use, 35)
+		FX.bob(use, 3)
+		z(Kit.button(stage, "เย้!", "gold", UDim2.fromOffset(240, 56), UDim2.new(0.5, 10, 1, -96), finish), 35)
+	end
+
+	local go
+	if info.allMaps then
+		go = Kit.button(p, "เย้! รับรางวัล", "gold", UDim2.fromOffset(300, 58), UDim2.new(0.5, -150, 1, -76), finish)
+	else
+		go = Kit.button(p, "เปิดกล่องแมพ!", "gold", UDim2.fromOffset(300, 58), UDim2.new(0.5, -150, 1, -76), function() task.spawn(unbox) end)
+	end
+	go.Name = "PioneerGo"
+	z(go, 34)
+	go.Visible = false
+	task.delay(2.2, function()
+		if not go.Parent then return end
+		go.Visible = true
+		FX.punch(go, 0.4)
+		FX.bob(go, 3)
+	end)
+end
+
 ---------------------------------------------------------------- active skill bar (1/2/3) with cast animation
 local skillBar = new("Frame", { Size = UDim2.fromOffset(3 * 96, 100), Position = UDim2.new(0.5, 0, 1, -200), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Parent = hud })
 new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = skillBar })
@@ -3142,6 +3363,24 @@ task.spawn(function()
 	if not okOpen then
 		warn("[Client] open Play failed:", errOpen)
 		player:SetAttribute("ClientError", tostring(errOpen))
+	end
+	-- first-500-players reward: the server pays it on the first ask and keeps returning it until the popup is closed
+	local function askPioneer()
+		for _ = 1, 5 do
+			local okP, _, info = Request:InvokeServer("pioneer")
+			if okP then
+				if info and not state.run then
+					local okR, errR = pcall(renderPioneer, info)
+					if not okR then warn("[Client] pioneer popup failed:", errR) player:SetAttribute("ClientError", tostring(errR)) end
+				end
+				return
+			end
+			task.wait(3) -- data still loading or another request busy
+		end
+	end
+	task.delay(2.5, askPioneer)
+	if game:GetService("RunService"):IsStudio() then -- Studio test: re-ask after the debug hook reset the reward
+		player:GetAttributeChangedSignal("DebugPioneer"):Connect(function() task.spawn(askPioneer) end)
 	end
 	-- Studio-only hook so automated playtests can open screens
 	if game:GetService("RunService"):IsStudio() then

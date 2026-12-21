@@ -17,6 +17,7 @@ local PenService = require(Modules.PenService)
 local Codes = require(Modules.Codes)
 local Badges = require(Modules.Badges)
 local Analytics = require(Modules.Analytics)
+local Pioneer = require(Modules.Pioneer)
 
 Players.CharacterAutoLoads = false
 
@@ -105,6 +106,8 @@ end
 -- badges
 Badges.DataService = DataService
 Analytics.DataService = DataService
+Pioneer.DataService = DataService
+Pioneer.PetService = PetService
 Badges.onAwarded = function(player, key, def)
 	push(player, "Toast", { text = "🏅 ได้เหรียญตรา: " .. def.th, color = Color3.fromRGB(255, 215, 90) })
 end
@@ -382,6 +385,15 @@ handlers.redeem = function(player, code)
 		table.insert(got, "ไข่ " .. hatched .. " ฟอง")
 	end
 	return true, "🎟 " .. (def.label or "โค้ด") .. ": " .. table.concat(got, ", "), { got = got }
+end
+
+-- first-500-players reward: the client asks once after it loads; returns the popup data while unseen
+handlers.pioneer = function(player)
+	return true, nil, Pioneer.claim(player)
+end
+handlers.pioneerSeen = function(player)
+	Pioneer.seen(player)
+	return true
 end
 
 handlers.tutorialDone = function(player)
@@ -689,6 +701,12 @@ if game:GetService("RunService"):IsStudio() then
 			return "ok"
 		end
 		if cmd == "spawn" then return tostring(RunManager.debugSpawn(p, a)) end
+		if cmd == "pioneerReset" then -- forget this session's first-500 reward so the popup can be tested again
+			if not DataService.noSave[p] then return "refused: turn on workspace StudioNoSave first" end
+			d.pioneer = nil
+			if a == "dropMaps" then d.maps = { Stage = true } end -- test the map unbox (memory only, never saved)
+			return "ok"
+		end
 		if cmd == "startMap" then -- Studio test: start a solo run on map a
 			if RunManager.byPlayer[p] then return "already in run" end
 			task.spawn(RunManager.start, { p }, "Solo", a, 1)
