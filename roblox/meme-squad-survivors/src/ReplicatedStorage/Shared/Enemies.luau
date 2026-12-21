@@ -110,7 +110,8 @@ Enemies.Bosses = {
 Enemies.BossById = {}
 for _, b in ipairs(Enemies.Bosses) do Enemies.BossById[b.id] = b end
 
--- map skins: every enemy on a map gets tinted towards the map's colour and wears a themed piece
+-- map skins: every enemy on a map wears a themed piece. (They used to be tinted 35% towards the map's
+-- colour too, which made them melt into the floor; now the colours are pushed AWAY from the floor instead.)
 Enemies.MapSkins = {
 	Stage = { hat = "shades", tint = Color3.fromRGB(255, 120, 220), boss = "DivaSqueaks" },
 	Candy = { hat = "partyhat", tint = Color3.fromRGB(255, 160, 210), boss = "KingChonk" },
@@ -124,20 +125,39 @@ Enemies.MapSkins = {
 	Galaxy = { hat = "antenna", tint = Color3.fromRGB(180, 130, 255), boss = "MechaHam" },
 }
 local skinCache = {}
--- a copy of an enemy def wearing the map's skin
-function Enemies.skinned(def, mapId)
+-- Readable colours: enemies must separate from the floor on every map.
+-- Bright floor -> darker, more saturated fur. Dark floor -> light, saturated fur. Greys stay grey.
+local function lum(c) return c.R * 0.299 + c.G * 0.587 + c.B * 0.114 end
+local function readable(c, bright, belly)
+	local h, s, v = c:ToHSV()
+	local grey = s < 0.1
+	if bright then
+		if belly then
+			return Color3.fromHSV(h, grey and s or math.max(s, 0.2), math.min(v, 0.84))
+		end
+		return Color3.fromHSV(h, grey and s or math.clamp(s * 1.2, 0.42, 0.8), math.min(v, grey and 0.6 or 0.7))
+	end
+	if belly then return Color3.fromHSV(h, s, math.min(v, 0.95)) end
+	return Color3.fromHSV(h, grey and s or math.clamp(s * 1.25, 0.4, 0.85), math.clamp(v, 0.7, 0.95))
+end
+-- a copy of an enemy def wearing the map's themed piece, recoloured to stand out from `floor` (Color3, optional)
+function Enemies.skinned(def, mapId, floor)
 	local skin = Enemies.MapSkins[mapId]
-	if not skin then return def end
-	local key = mapId .. "/" .. (def.id or def.name)
+	local bright = floor ~= nil and lum(floor) > 0.5
+	local key = mapId .. "/" .. (def.id or def.name) .. (floor and (bright and "/b" or "/d") or "")
 	if skinCache[key] then return skinCache[key] end
 	local c = table.clone(def)
-	c.fur = def.fur:Lerp(skin.tint, 0.35)
+	c.fur = readable(def.fur, bright, false)
+	c.belly = readable(def.belly, bright, true)
+	c.outline = true -- blob shadow under the feet (HamsterBuilder)
 	c.outfit = table.clone(def.outfit or {})
-	local hasHead = false
-	for _, o in ipairs(c.outfit) do
-		if o == "crown" or o == "helmet" or o == "cowboy" or o == "wizardhat" or o == "chefhat" or o == "pirate" or o == "partyhat" or o == "beanie" or o == "nursecap" or o == "tiara" or o == "afro" or o == "topknot" or o == "robot" then hasHead = true end
+	if skin then
+		local hasHead = false
+		for _, o in ipairs(c.outfit) do
+			if o == "crown" or o == "helmet" or o == "cowboy" or o == "wizardhat" or o == "chefhat" or o == "pirate" or o == "partyhat" or o == "beanie" or o == "nursecap" or o == "tiara" or o == "afro" or o == "topknot" or o == "robot" then hasHead = true end
+		end
+		if not hasHead or skin.hat == "shades" or skin.hat == "scarf" or skin.hat == "bowtie" or skin.hat == "antenna" then table.insert(c.outfit, skin.hat) end
 	end
-	if not hasHead or skin.hat == "shades" or skin.hat == "scarf" or skin.hat == "bowtie" or skin.hat == "antenna" then table.insert(c.outfit, skin.hat) end
 	skinCache[key] = c
 	return c
 end

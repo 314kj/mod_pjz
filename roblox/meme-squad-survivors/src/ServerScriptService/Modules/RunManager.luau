@@ -324,7 +324,7 @@ local function spawnEnemy(run, typeId, opts)
 			if ok then break end
 		end
 	end
-	local model, root = HamsterBuilder.build(Enemies.skinned(def, run.map.id), scale, run.enemyFolder, elite)
+	local model, root = HamsterBuilder.build(Enemies.skinned(def, run.map.id, run.enemyBg or run.map.floor), scale, run.enemyFolder, elite)
 	root.CFrame = CFrame.new(pos)
 	local sc = Enemies.scale(run.wave) * run.modeDef.enemyHP * run.playerScale * ENEMY_HP_MULT
 	local hp = def.hp * sc * (elite and 4 or 1) * (opts.boss and (1 + run.bossCycle * 0.8) or 1)
@@ -483,7 +483,7 @@ function RunManager.damageEnemy(run, e, dmg, ps, canCrit, procs, element)
 		e.speed *= 1.25
 		local c = e.root.Position
 		fxRing(Vector3.new(c.X, run.origin.Y + 0.3, c.Z), 16, DANGER_EDGE, 0.5, 0.2)
-		local aura = Build.light(e.root, DANGER, 22, 3)
+		local aura = Build.light(e.root, DANGER, 16, 1.2)
 		if aura then aura.Name = "RageLight" end
 		local hl = Instance.new("Highlight")
 		hl.Name = "Rage"
@@ -1857,7 +1857,12 @@ function RunManager.start(playerList, mode, mapId, difficulty)
 	run.folder = Instance.new("Folder")
 	run.folder.Name = "Run_" .. run.id
 	run.folder.Parent = workspace
-	if mode == "Endless" then EndlessMap.start(run) else MapBuilder.build(mapDef, run.origin, run.folder) end
+	if mode == "Endless" then
+		EndlessMap.start(run)
+	else
+		local arena = MapBuilder.build(mapDef, run.origin, run.folder)
+		run.enemyBg = arena and arena:GetAttribute("F_Color") -- hand-dressed scenes can state their real floor colour
+	end
 	run.enemyFolder = Instance.new("Folder")
 	run.enemyFolder.Name = "Enemies"
 	run.enemyFolder.Parent = run.folder
@@ -1999,8 +2004,10 @@ function RunManager.debugSpawn(player, id)
 		spawnEnemy(run, boss.id, { boss = boss, force = true })
 		return true
 	end
+	local elite = type(id) == "string" and id:match("^Elite:(.+)$")
+	if elite then id = elite end
 	if not Enemies.Types[id] then return false end
-	spawnEnemy(run, id, { force = true })
+	spawnEnemy(run, id, { force = true, elite = elite ~= nil })
 	return true
 end
 

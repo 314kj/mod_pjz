@@ -6,9 +6,12 @@ local HamsterBuilder = {}
 
 local PINK = Color3.fromRGB(255, 160, 180)
 local BLACK = Color3.fromRGB(25, 20, 30)
-local WHITE = Color3.fromRGB(255, 255, 255)
+local WHITE = Color3.fromRGB(240, 236, 228) -- off-white: pure white clips to a glowing blob under bright map lighting
+local EYE = Color3.fromRGB(255, 255, 255)
 local GOLD = Color3.fromRGB(255, 200, 60)
-local NEON = Enum.Material.Neon
+-- Accessories used to be Neon. Neon + bloom on 40 enemies at once made them smear into the map, so enemy
+-- trim is plain plastic now; glow is reserved for attacks and pickups (things the player must react to).
+local NEON = Enum.Material.SmoothPlastic
 
 local function C(x, y, z, rx, ry, rz)
 	return CFrame.new(x, y, z) * CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0))
@@ -156,8 +159,7 @@ function Outfit.robot(m, s)
 end
 function Outfit.antenna(m, s)
 	Build.piece(m, "cyl", Vector3.new(0.15, 1.6, 0.15) * s, C(0, 4.2 * s, 0), Color3.fromRGB(80, 80, 90))
-	local tip = Build.piece(m, "ball", Vector3.new(0.6, 0.6, 0.6) * s, C(0, 5.1 * s, 0), Color3.fromRGB(255, 50, 50), { material = NEON })
-	Build.light(tip, Color3.fromRGB(255, 50, 50), 6, 2)
+	Build.piece(m, "ball", Vector3.new(0.6, 0.6, 0.6) * s, C(0, 5.1 * s, 0), Color3.fromRGB(255, 50, 50), { material = NEON })
 end
 function Outfit.tiara(m, s)
 	Build.piece(m, "cyl", Vector3.new(2.6, 0.25, 2.6) * s, C(0, 3.5 * s, 0), Color3.fromRGB(230, 230, 255), { material = Enum.Material.Metal })
@@ -172,6 +174,10 @@ function HamsterBuilder.build(def, scale, parent, elite)
 
 	-- body: one big chubby blob (hamsters have no neck)
 	Build.piece(model, "ball", Vector3.new(4.4, 3.8, 4.2) * s, C(0, 1.95 * s, 0), fur, { name = "Body" })
+	if def.outline then
+		-- soft blob shadow so they sit on the floor instead of floating in it
+		Build.piece(model, "cyl", Vector3.new(4.9, 0.06, 4.9) * s, C(0, 0.12, 0), Color3.new(0, 0, 0), { name = "Shadow", transparency = 0.62 })
+	end
 	Build.piece(model, "ball", Vector3.new(3.2, 2.6, 1.4) * s, C(0, 1.5 * s, -1.55 * s), belly)
 	-- puffy cheeks (stuffed with seeds)
 	for _, x in ipairs({ -1.45, 1.45 }) do
@@ -179,11 +185,11 @@ function HamsterBuilder.build(def, scale, parent, elite)
 		Build.piece(model, "ball", Vector3.new(0.6, 0.35, 0.2) * s, C(x * 1.05 * s, 2.25 * s, -1.95 * s), PINK, { transparency = 0.3 })
 	end
 	-- derpy eyes: different sizes, pupils looking different ways
-	Build.piece(model, "ball", Vector3.new(0.95, 1.05, 0.5) * s, C(-0.75 * s, 2.75 * s, -1.75 * s), WHITE)
-	Build.piece(model, "ball", Vector3.new(0.7, 0.75, 0.45) * s, C(0.75 * s, 2.7 * s, -1.75 * s), WHITE)
+	Build.piece(model, "ball", Vector3.new(0.95, 1.05, 0.5) * s, C(-0.75 * s, 2.75 * s, -1.75 * s), EYE)
+	Build.piece(model, "ball", Vector3.new(0.7, 0.75, 0.45) * s, C(0.75 * s, 2.7 * s, -1.75 * s), EYE)
 	Build.piece(model, "ball", Vector3.new(0.45, 0.5, 0.3) * s, C(-0.62 * s, 2.7 * s, -1.98 * s), BLACK)
 	Build.piece(model, "ball", Vector3.new(0.35, 0.4, 0.3) * s, C(0.88 * s, 2.78 * s, -1.95 * s), BLACK)
-	Build.piece(model, "ball", Vector3.new(0.14, 0.14, 0.1) * s, C(-0.55 * s, 2.85 * s, -2.1 * s), WHITE, { material = NEON })
+	Build.piece(model, "ball", Vector3.new(0.14, 0.14, 0.1) * s, C(-0.55 * s, 2.85 * s, -2.1 * s), EYE)
 	-- nose + goofy buck teeth + tongue
 	Build.piece(model, "ball", Vector3.new(0.45, 0.35, 0.35) * s, C(0, 2.3 * s, -2.05 * s), PINK)
 	Build.piece(model, "block", Vector3.new(0.22, 0.4, 0.12) * s, C(-0.13 * s, 1.95 * s, -2.04 * s), WHITE)
@@ -207,8 +213,12 @@ function HamsterBuilder.build(def, scale, parent, elite)
 	end
 	if elite then
 		Outfit.crown(model, s)
-		local aura = Build.piece(model, "ball", Vector3.new(5.5, 5, 5.5) * s, C(0, 2 * s, 0), Color3.fromRGB(255, 60, 200), { transparency = 0.85, material = NEON })
-		Build.sparkles(aura, Color3.fromRGB(255, 120, 220))
+		-- elite marker: a pink ring on the floor + a few sparkles (was a see-through neon bubble that hid the hamster)
+		local ring = Build.piece(model, "cyl", Vector3.new(6.4, 0.1, 6.4) * s, C(0, 0.16, 0), Color3.fromRGB(255, 70, 190), { name = "EliteRing", transparency = 0.25 })
+		Build.piece(model, "cyl", Vector3.new(5.3, 0.12, 5.3) * s, C(0, 0.17, 0), Color3.fromRGB(60, 20, 70), { name = "EliteRingIn", transparency = 0.45 })
+		local sp = Build.sparkles(ring, Color3.fromRGB(255, 150, 230))
+		sp.Rate = 4
+		sp.LightEmission = 0.4
 	end
 	return model, root
 end

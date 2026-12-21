@@ -1682,6 +1682,9 @@ local function arenaLighting(on, m)
 	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
 	local bloom = Lighting:FindFirstChild("SparkBloom")
 	local rays = Lighting:FindFirstChild("ArenaRays") or new("SunRaysEffect", { Name = "ArenaRays", Intensity = 0, Spread = 0.6, Parent = Lighting })
+	-- the art tools' preview grade is still in the place; in a run SparkTint already carries the map's grade, so don't apply both
+	local preview = Lighting:FindFirstChild("PreviewCC")
+	if preview then preview.Enabled = not on end
 	if on then
 		if not lobbyLight then
 			lobbyLight = { clock = Lighting.ClockTime, bright = Lighting.Brightness, shadows = Lighting.GlobalShadows }
@@ -1706,6 +1709,9 @@ local function arenaLighting(on, m)
 			if bloom then bloom.Intensity, bloom.Threshold = a("B_Int", bloom.Intensity), a("B_Thr", bloom.Threshold) end
 			rays.Intensity = a("R_Int", rays.Intensity)
 		end
+		-- readability floor: only real light sources (neon, lamps) may bloom. With a threshold under ~1.3 every
+		-- pale surface glows, and a crowd of light-coloured enemies turns into white blobs on the map.
+		if bloom then bloom.Threshold, bloom.Intensity = math.max(bloom.Threshold, 1.35), math.min(bloom.Intensity, 0.45) end
 	elseif lobbyLight then
 		Lighting.ClockTime, Lighting.Brightness, Lighting.GlobalShadows = lobbyLight.clock, lobbyLight.bright, lobbyLight.shadows
 		if atm and lobbyLight.atm then atm.Density, atm.Haze, atm.Color, atm.Decay = table.unpack(lobbyLight.atm) end
@@ -1734,8 +1740,19 @@ local function applyMapLighting(mapId)
 			cc.Contrast = m.preset:GetAttribute("C_Contrast") or cc.Contrast
 			cc.Brightness = m.preset:GetAttribute("C_Bright") or cc.Brightness
 		end
-		Lighting.Ambient = m.sky:Lerp(Color3.new(1, 1, 1), 0.3)
-		Lighting.OutdoorAmbient = m.sky:Lerp(Color3.new(1, 1, 1), 0.4)
+		-- hand-dressed scenes set their own ambient in arenaLighting; only the old procedural maps derive it from the sky colour
+		-- (overwriting it here lit every scene map almost pure white, so pale enemies bloomed into the background)
+		if not (m.preset and m.preset:GetAttribute("L_Ambient")) then
+			-- cap the ambient: on pale maps (Frost, Cloud) the full value burned the floor to pure white and pale enemies vanished
+			local function cap(c, top)
+				local k = math.min(1, top / math.max(c.R, c.G, c.B, 0.01))
+				return Color3.new(c.R * k, c.G * k, c.B * k)
+			end
+			Lighting.Ambient = cap(m.sky:Lerp(Color3.new(1, 1, 1), 0.3), 0.55)
+			Lighting.OutdoorAmbient = cap(m.sky:Lerp(Color3.new(1, 1, 1), 0.4), 0.62)
+			local f = m.floor
+			if f and f.R * 0.299 + f.G * 0.587 + f.B * 0.114 > 0.7 then Lighting.Brightness = 1.4 end
+		end
 	else
 		-- Wheelhouse Island: warm early-morning sun over a sea of clouds
 		cc.TintColor = Color3.fromRGB(255, 248, 236)
@@ -2048,7 +2065,15 @@ Push.OnClientEvent:Connect(function(topic, data)
 			if state.run and state.profile and state.profile.daily and state.profile.daily.last ~= state.profile.daily.today and not state.dailyAutoShown then
 				state.dailyAutoShown = true
 				task.delay(1.5, function()
-					if state.run then return end
+					-- wait for the run summary (or any other popup) to be closed first, so two panels never stack
+					local waited = 0
+					local function busy() -- the layer always holds its UIScale
+						for _, c in ipairs(modal:GetChildren()) do if c:IsA("GuiObject") then return true end end
+						return false
+					end
+					while busy() and waited < 120 do waited += task.wait(0.5) end
+					if state.run or busy() then return end
+					task.wait(0.4)
 					local okD, info = req("dailyInfo")
 					if okD and info and not info.claimed then renderDaily(info) end
 				end)
