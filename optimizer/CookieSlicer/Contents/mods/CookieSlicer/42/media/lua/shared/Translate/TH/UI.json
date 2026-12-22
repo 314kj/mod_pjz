@@ -394,7 +394,7 @@
     "UI_CookieSlicer_Hl_errNone": "error ของม็อดตั้งแต่เปิดเกม: %1 ครั้ง",
     "UI_CookieSlicer_Hl_err": "error ของม็อดตั้งแต่เปิดเกม: %1 ครั้ง ใน 1 นาทีล่าสุด: %2 ครั้ง",
     "UI_CookieSlicer_Hl_errSpam": "%1 error รัวไม่หยุด (%2 ครั้งต่อนาที, %3 บรรทัด %4) ทำให้เกมกระตุก แจ้งแอดมินได้เลย (ไฟล์: Zomboid/Lua/CookieSlicer_errors.txt)",
-    "UI_CookieSlicer_Err_halo": "%1 error รัวไม่หยุด เกมอาจกระตุก (F8 > Speed Slicer)",
+    "UI_CookieSlicer_Err_halo": "%1 error รัวไม่หยุด เกมอาจกระตุก (Cookie Slicer > Speed Slicer)",
     "UI_CookieSlicer_Hl_minute": "งานรายนาทีของม็อด: ดูแล %1 ตัว เลื่อนไปเฟรมถัดไป %2 จาก %3 ครั้ง เฟรมหนักสุดก่อนเลื่อน: %4 ms",
     "UI_CookieSlicer_Hl_minuteIdle": "งานรายนาทีของม็อด: ตอนนี้ไม่ได้กระจาย (%1)",
     "UI_CookieSlicer_Hl_idle_sandbox": "เซิฟปิดไว้ใน sandbox",

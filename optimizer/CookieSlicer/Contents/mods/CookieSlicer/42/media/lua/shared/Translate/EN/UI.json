@@ -394,7 +394,7 @@
     "UI_CookieSlicer_Hl_errNone": "Mod errors since the game started: %1.",
     "UI_CookieSlicer_Hl_err": "Mod errors since the game started: %1, in the last minute: %2.",
     "UI_CookieSlicer_Hl_errSpam": "%1 raises errors all the time (%2 a minute, %3 line %4). This makes the game choppy. Tell the admins (file: Zomboid/Lua/CookieSlicer_errors.txt).",
-    "UI_CookieSlicer_Err_halo": "%1 keeps raising errors: the game may be choppy (F8 > Speed Slicer)",
+    "UI_CookieSlicer_Err_halo": "%1 keeps raising errors: the game may be choppy (Cookie Slicer > Speed Slicer)",
     "UI_CookieSlicer_Hl_minute": "Per-minute work of mods: %1 handlers looked after, %2 of %3 calls moved to a later frame; heaviest frame before that: %4 ms.",
     "UI_CookieSlicer_Hl_minuteIdle": "Per-minute work of mods: not spread right now (%1).",
     "UI_CookieSlicer_Hl_idle_sandbox": "switched off in the server's sandbox",

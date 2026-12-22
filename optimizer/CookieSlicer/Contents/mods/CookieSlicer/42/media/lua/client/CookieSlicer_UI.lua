@@ -1,5 +1,5 @@
 -- Cookie Slicer (client): the window (black / mint), the "Cookie Slicer" button on the
--- MAIN MENU and the in-game key (F8 by default, Options > Mods to change it).
+-- MAIN MENU and the in-game key (End by default, Options > Mods to change it).
 -- Left: menu (Performance / Shader / Version Slicer).
 -- Performance: "your PC now" (point at a number to see what it means and how yours
 -- looks) + what the chosen settings should save, and the settings (levels + switches).
@@ -46,7 +46,7 @@ local FONTS_BIG = { title = UIFont.Large, body = UIFont.Medium, small = UIFont.S
 local FONTS_SMALL = { title = UIFont.Medium, body = UIFont.Small, small = UIFont.Small, num = UIFont.Large }
 
 local function keyName()
-    local name = "F8"
+    local name = "End"
     pcall(function() name = Keyboard.getKeyName(CS.openKey()) end)
     return name
 end
@@ -1900,6 +1900,7 @@ function CookieSlicerButton:onMouseUpOutside(x, y) self:finish() end
 -- shown only on the main menu itself (not in its sub-screens, not in game)
 local function onMainMenu()
     local core = getCore()
+    pcall(CS.moveOldKey)
     if CookieSlicerButton.instance then
         CookieSlicerButton.instance:removeFromUIManager()
         CookieSlicerButton.instance = nil
@@ -1949,17 +1950,7 @@ end
 
 -- ================================================================ in game: key
 
--- Options > Mods > Cookie Slicer: the key (F8; F1-F7, F9-F11 are taken by the game / mods)
-if PZAPI and PZAPI.ModOptions then
-    local opts = PZAPI.ModOptions:create("CookieSlicer", "Cookie Slicer")
-    CS.keyOption = opts:addKeyBind("openKey", T("Key"), Keyboard.KEY_F8)
-end
-
-function CS.openKey()
-    local k = CS.keyOption and CS.keyOption:getValue()
-    if type(k) ~= "number" then k = Keyboard.KEY_F8 end
-    return k
-end
+-- the key itself: CookieSlicer_Key.lua (CS.openKey, CS.moveOldKey)
 
 local function onKeyPressed(key)
     if not getPlayer() or key ~= CS.openKey() or key == 0 then return end
@@ -1967,6 +1958,7 @@ local function onKeyPressed(key)
 end
 
 local function onGameStart()
+    pcall(CS.moveOldKey)
     if CookieSlicerWindow.instance then CookieSlicerWindow.instance:onClose() end
     if CookieSlicerButton.instance then
         CookieSlicerButton.instance:removeFromUIManager()
