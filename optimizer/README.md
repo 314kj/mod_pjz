@@ -1,6 +1,6 @@
 # Cookie Slicer: ตัวช่วยให้เกมลื่น ของเซิฟ Cookie Cheetah
 
-**[⬇ ดาวน์โหลดตัวติดตั้ง (CookieSlicer-Setup.bat)](https://github.com/314kj/mod_pjz/releases/download/cookie-slicer-setup/CookieSlicer-Setup.bat)**  ·  ม็อด v1.4.2 · ตัวช่วย v1.5.0 · ฝั่งเซิฟ v4 · Project Zomboid Build 42.22.2
+**[⬇ ดาวน์โหลดตัวติดตั้ง (CookieSlicer-Setup.bat)](https://github.com/314kj/mod_pjz/releases/download/cookie-slicer-setup/CookieSlicer-Setup.bat)**  ·  ม็อด v1.8.0 · ตัวช่วย v1.7.0 · ตัวฝั่งเซิฟ v7 · ฝั่งเซิฟ v4 · Project Zomboid Build 42.22.2
 
 > [!WARNING]
 > **ทำมาเพื่อใช้กับเซิฟ Cookie Cheetah (dedicated server) เท่านั้น**
@@ -52,7 +52,7 @@ Cookie Slicer มี 3 ส่วน:
 ## 1. ใช้ได้ทันที ไม่ต้องลงอะไร
 
 1. เข้าเซิฟ Cookie Cheetah
-2. กด **F8** (เปลี่ยนปุ่มได้ที่ Options > Mods > Cookie Slicer)
+2. กด **End** (เปลี่ยนปุ่มได้ที่ Options > Mods > Cookie Slicer) หน้าต่าง (ม็อด v1.8.0) มีแท็บด้านบน: ภาพรวม / ทำให้ลื่น / RAM / ภาพ / เช็คปัญหา / เกี่ยวกับ และย่อเป็นแถบจิ๋วได้
 3. หน้า **ประสิทธิภาพ** → กด **ลื่น** (ปรับ 6 อย่างที่กินเครื่องแต่ตาแทบไม่เห็น ตัวละครหน้าตาเหมือนเดิม)
 4. คอมอ่อน / โน้ตบุ๊ก → กด **ลื่นสุด** แล้วปิดเกมเปิดใหม่ 1 ครั้ง
 5. ไม่ชอบ → กด **คืนค่าเดิม** ได้ตลอด (กลับเป็นค่าที่เราตั้งไว้เองก่อนหน้า)
@@ -105,7 +105,7 @@ ZombieBuddy เป็นม็อด Java ที่แก้โค้ดเก�
 
 ## 3. ใช้ Shader
 
-1. เข้าเซิฟ → กด **F8** → หน้า **Shader**
+1. เข้าเซิฟ → กด **End** → หน้า **Shader**
 2. ดูกล่อง **"ใช้ได้กับเครื่องนี้ไหม"** (เช็คครบตอนอยู่ในเกม)
    - 🟩 เขียวทุกข้อ = ใช้ได้เลย
    - 🟨 เหลือง = ใช้ได้ แต่ให้กด **แนะนำให้เข้ากับคอม**
@@ -166,7 +166,7 @@ ZombieBuddy เป็นม็อด Java ที่แก้โค้ดเก�
 มีตัวเลขทุกนาทีใน log (tick ต่อนาที, tick ที่ช้าเกิน 1 วินาที ฯลฯ) และเปิด/ปิดได้โดยไม่ต้องรีสตาร์ท
 
 **ม็อด Cookie Slicer (Lua)**
-หน้าต่าง F8 / ปุ่มเมนูหลัก, การตั้งค่าเกมให้ลื่น, โทนภาพพื้นฐาน, คิวงานโหลดแผนที่ฝั่งผู้เล่น (Cookie Square Queue), เมนูคลิกขวาวัดความกว้างตัวหนังสือแต่ละบรรทัดครั้งเดียว (ม็อด v1.4.0), ตัวช่วย v1.4.0: ขับรถลื่น (ทำแมพชิ้นใหม่ไม่เกิน 4 ms ต่อเฟรม) และเลือกจำนวนซอมบี้ 3D (510 ค่าเกม / 300 / 200 / 150) ในหน้า Speed Slicer, ตัววัดเวลา Lua ของแต่ละม็อด (Cookie Profiler, เปิดเฉพาะตอนแอดมินสั่ง)
+หน้าต่าง End / ปุ่มเมนูหลัก, การตั้งค่าเกมให้ลื่น, โทนภาพพื้นฐาน, คิวงานโหลดแผนที่ฝั่งผู้เล่น (Cookie Square Queue), เมนูคลิกขวาวัดความกว้างตัวหนังสือแต่ละบรรทัดครั้งเดียว (ม็อด v1.4.0), ตัวช่วย v1.4.0: ขับรถลื่น (ทำแมพชิ้นใหม่ไม่เกิน 4 ms ต่อเฟรม) และเลือกจำนวนซอมบี้ 3D (510 ค่าเกม / 300 / 200 / 150) ในหน้า Speed Slicer, ตัววัดเวลา Lua ของแต่ละม็อด (Cookie Profiler, เปิดเฉพาะตอนแอดมินสั่ง)
 
 **Cookie Pace (ชะลอลูปของม็อดอื่นแบบไม่แตะไฟล์เขา)**
 ม็อดบางตัวรันโค้ดทุกเฟรมหรือทุกซอมบี้ตลอดเวลา Pace ให้ตัวที่เราอ่านโค้ดแล้วว่าปลอดภัยทำงานห่างลง (ซอมบี้ใกล้ผู้เล่นทำงานเหมือนเดิม) โดยไม่แก้ไฟล์ม็อดนั้นเลย
@@ -238,7 +238,7 @@ Cookie Slicer ทำมาสำหรับเซิฟเราเซิฟเ
 > **Made only for the Cookie Cheetah dedicated server.** Not a general mod, not meant to be used on other servers, modified or built upon.
 > Parts of it change how the game itself works at points that depend on the exact game build (42.22.2), the server's mod list and settings measured on our machines. On another game version it may switch itself off or do nothing; with mods we do not run it may quietly break them (timing of map-load events changes). The player helper changes the game in memory and the Steam launch option, so a modified copy can stop the game from starting and nobody using it can tell whether it is safe. There is no compatibility promise and no support outside Cookie Cheetah. The code is public so our players can see what runs on their PC, not for reuse.
 
-Cookie Slicer is the Cookie Cheetah server's own performance mod. In game press **F8**: *Performance* (levels Undo all / Balanced / Smooth / Max, one switch per setting, what to expect, FPS before / after, live PC numbers with explanations) and *Shader*.
+Cookie Slicer is the Cookie Cheetah server's own performance mod. In game press **End**: *Performance* (levels Undo all / Balanced / Smooth / Max, one switch per setting, what to expect, FPS before / after, live PC numbers with explanations) and *Shader*.
 The optional **Helper** adds a real screen shader (8 styles, sliders, "Fit my PC", before / after compare), live RAM / CPU / GPU numbers and more RAM for the game.
 
 Install: close the game, run **[CookieSlicer-Setup.bat](https://github.com/314kj/mod_pjz/releases/download/cookie-slicer-setup/CookieSlicer-Setup.bat)**, press **1** (update: 1 again, remove: 2, check: 3). It shows the helper version it installed, then asks the mode: **1 Full** (default) or **2 Compatible with ZombieBuddy / Viewpoint** (game RAM only, the helper is not started; suggested when ZombieBuddy is found). With ZombieBuddy: try 1 first; if the game closes right after Play, run it again and pick 2. If Windows shows "Windows protected your PC", click *More info* then *Run anyway*. Only download it from this page or the server's Discord.

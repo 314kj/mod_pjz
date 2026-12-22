@@ -97,6 +97,21 @@ try {
         $jo += '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+UseCompactObjectHeaders', '-XX:+UseStringDeduplication', '-XX:ZUncommitDelay=60'
         if ($mb -gt 0) { $jo += "-XX:SoftMaxHeapSize=$([math]::Floor($mb * 4 / 5))m" }
     }
+    # memory cleaner chosen in the Slicer window (gc.txt "gc=g1"): G1 in place of the game's own.
+    # "-XX:-UseZGC" first: a plain +UseG1GC next to the game's +UseZGC stops Java from starting.
+    # gc_try.txt is removed by the helper once Java runs; still there = the last start with G1
+    # did not work, so go back to the game's own cleaner. Only with the helper (it removes the file).
+    $gf = Join-Path $here 'gc.txt'
+    if (-not $compat -and $env:JAVA_TOOL_OPTIONS -like '*CookieSlicerHelper.jar*' -and (Test-Path -LiteralPath $gf) -and ([System.IO.File]::ReadAllText($gf) -match '(?m)^gc=g1\s*$')) {
+        $tf = Join-Path $here 'gc_try.txt'
+        if (Test-Path -LiteralPath $tf) {
+            [System.IO.File]::WriteAllText($gf, "gc=default`nnote=failed`n")
+            Remove-Item -LiteralPath $tf -Force -ErrorAction SilentlyContinue
+        } else {
+            [System.IO.File]::WriteAllText($tf, "try=g1`n")
+            $jo += '-XX:-UseZGC', '-XX:+UseG1GC', '-XX:MaxGCPauseMillis=40'
+        }
+    }
     if ($jo.Count -gt 0) { $env:_JAVA_OPTIONS = (($env:_JAVA_OPTIONS + ' ' + ($jo -join ' ')).Trim()) }
 } catch { }
 & $exe @rest

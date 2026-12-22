@@ -26,8 +26,16 @@ final class Config {
     static boolean runBeforeUnload;
     /** Run all waiting square work before the world is saved (default no). */
     static boolean runBeforeSave;
-    /** Game revision this was tested on; "any" skips the check. */
+    /** Game revisions this was tested on, separated by commas; "any" skips the check. */
     static String revision;
+
+    /** True when the running game revision is one of the listed ones (or the check is off). */
+    static boolean revisionOk(String rev) {
+        if ("any".equalsIgnoreCase(revision)) return true;
+        if (rev == null) return false;
+        for (String r : revision.split(",")) if (r.trim().equals(rev)) return true;
+        return false;
+    }
     /** Seconds between status lines in the log. */
     static int logEverySec;
     /** While this file exists next to the jar, everything runs the game's own way (checked every 5 s). */
@@ -47,6 +55,14 @@ final class Config {
     static boolean fastEvents;
     /** v6: the same error printed in full 3 times, then a line every 100 (quiet_repeated_errors=false = print all). */
     static boolean quietErrors;
+    /** v7: containers are filled with loot when a player first opens them, not while the chunk is added
+     *  (lazy_loot=true; default false = the game's own). Read while the server runs too, but the game
+     *  class is only set up for it when it was true at start. */
+    static boolean lazyLoot;
+    /** lazy_loot as it was when the server started (the game class was set up or not) */
+    static boolean lazyLootAtStart;
+    /** Discord webhook address that gets one message when the agent cannot work (empty = none). */
+    static String alertWebhook;
 
     static File dir;
     private static long stamp = Long.MIN_VALUE;
@@ -63,7 +79,7 @@ final class Config {
         sendFlushNs = ms(25);
         runBeforeUnload = false;
         runBeforeSave = false;
-        revision = "3d39148846";
+        revision = "3d39148846,bda9fe80f6"; // 42.22.2, 42.23.0
         logEverySec = 60;
         offFile = "CookieSlicer.off";
         modeFile = "CookieSlicer.mode";
@@ -73,6 +89,8 @@ final class Config {
         fastEntities = true;
         fastEvents = true;
         quietErrors = true;
+        lazyLoot = false;
+        alertWebhook = "";
     }
 
     private static File file() {
@@ -94,6 +112,7 @@ final class Config {
         apply(p);
         revision = p.getProperty("revision", revision).trim();
         enabled = !"false".equalsIgnoreCase(p.getProperty("enabled", "true").trim());
+        lazyLootAtStart = lazyLoot;
     }
 
     /** Called every few seconds while the server runs: reads the file again if it changed. */
@@ -141,6 +160,8 @@ final class Config {
         fastEntities = !"false".equalsIgnoreCase(p.getProperty("fast_entity_remove", "true").trim());
         fastEvents = !"false".equalsIgnoreCase(p.getProperty("fast_events", "true").trim());
         quietErrors = !"false".equalsIgnoreCase(p.getProperty("quiet_repeated_errors", "true").trim());
+        lazyLoot = "true".equalsIgnoreCase(p.getProperty("lazy_loot", "false").trim());
+        alertWebhook = p.getProperty("alert_webhook", "").trim();
     }
 
     /** name inside base, or name itself when it is a full path; null when there is nothing to use. */
@@ -158,7 +179,8 @@ final class Config {
             + (runBeforeSave ? ", run everything before a save" : "")
             + ", entity lists " + (fastEntities ? "fast removal" : "the game's own search")
             + ", event loop " + (fastEvents ? "checks in place" : "the game's own search")
-            + ", repeated errors " + (quietErrors ? "shown 3 times then counted" : "all printed");
+            + ", repeated errors " + (quietErrors ? "shown 3 times then counted" : "all printed")
+            + (lazyLoot ? lazyLootAtStart ? ", loot filled when a container is first opened" : ", lazy_loot=true needs a server restart" : "");
     }
 
     private static long ms(double v) { return (long) (v * 1_000_000L); }

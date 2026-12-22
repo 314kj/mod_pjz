@@ -16,8 +16,8 @@ if isServer() then return end
 
 CookieSlicer = CookieSlicer or {}
 local CS = CookieSlicer
-CS.VERSION = "1.4.1"
-CS.HELPER_LATEST = "1.5.0" -- the helper shipped in this mod's helper/ folder
+CS.VERSION = "1.8.0"
+CS.HELPER_LATEST = "1.7.0" -- the helper shipped in this mod's helper/ folder
 CS.SHADER_HELPER_MIN = "1.1.0" -- first helper that draws the shader
 CS.JOIN_HELPER_MIN = "1.2.0" -- first helper that reads the game's log and has the RAM savers
 CS.RAM_HELPER_MIN = "1.2.1" -- first helper that suggests game RAM from real use and keeps the heap near it
@@ -30,12 +30,65 @@ local REQUEST_FILE = "CookieSlicer_request.txt"
 
 -- ---------------------------------------------------------------- settings
 
-CS.settings = { look = "natural", bright = 0, bx = -1, by = -1, seen = 0, keyhint = 0, page = "perf", glass = 1, jopen = 0 }
-local NUMBERS = { bright = true, bx = true, by = true, seen = true, keyhint = true, glass = true, jopen = true }
+CS.settings = { look = "natural", bright = 0, bx = -1, by = -1, seen = 0, keyhint = 0, page = "ov", lang = "auto", glass = 1, jopen = 0, mini = 0, mx = -1, my = -1 }
+local NUMBERS = { bright = true, bx = true, by = true, seen = true, keyhint = true, glass = true, jopen = true, mini = true, mx = true, my = true }
 
 local function parseLine(line)
     local k, v = string.match(line or "", "^%s*([%w_]+)%s*=%s*(.-)%s*$")
     return k, v
+end
+
+-- ---------------------------------------------------------------- texts
+-- Every text of the mod comes through here. Normally it is the game's own text (the game's
+-- language). The window's TH | EN switch can ask for English while the game is in Thai:
+-- those come from CS.TEXTS_EN (CookieSlicer_Texts.lua, made from Translate/EN/UI.json).
+-- Thai inside an English game is not possible: the game's English fonts have no Thai letters.
+local function fill(s, a, b, c, d)
+    local args = { a, b, c, d }
+    return (string.gsub(s, "%%([%d%%])", function(n)
+        if n == "%" then return "%" end
+        local v = args[tonumber(n)]
+        if v == nil then return "%" .. n end
+        return tostring(v)
+    end))
+end
+
+local function gameText(key, a, b, c, d)
+    key = "UI_CookieSlicer_" .. key
+    if d ~= nil then return getText(key, a, b, c, d) end
+    if c ~= nil then return getText(key, a, b, c) end
+    if b ~= nil then return getText(key, a, b) end
+    if a ~= nil then return getText(key, a) end
+    return getText(key)
+end
+
+-- is the game itself showing our Thai texts (so its fonts have Thai letters)?
+function CS.gameIsThai()
+    if CS.gameThai == nil then
+        local en = CS.TEXTS_EN and CS.TEXTS_EN.Sub
+        if not en then return false end -- the English table is not loaded yet: ask again later
+        CS.gameThai = gameText("Sub") ~= en
+    end
+    return CS.gameThai
+end
+
+-- the language the window shows: "TH" or "EN"
+function CS.langShown()
+    if not CS.gameIsThai() then return "EN" end
+    return CS.settings.lang == "EN" and "EN" or "TH"
+end
+
+function CS.setLang(lang)
+    CS.settings.lang = (lang == "EN" or lang == "TH") and lang or "auto"
+    CS.saveSettings()
+end
+
+function CS.text(key, a, b, c, d)
+    if CS.settings.lang == "EN" and CS.TEXTS_EN and CS.gameIsThai() then
+        local s = CS.TEXTS_EN[key]
+        if s then return fill(s, a, b, c, d) end
+    end
+    return gameText(key, a, b, c, d)
 end
 
 function CS.loadSettings()
@@ -65,7 +118,7 @@ function CS.saveSettings()
     pcall(function()
         local w = getFileWriter(SETTINGS_FILE, true, false)
         if not w then return end
-        for _, k in ipairs({ "look", "bright", "bx", "by", "seen", "keyhint", "page", "glass", "jopen" }) do
+        for _, k in ipairs({ "look", "bright", "bx", "by", "seen", "keyhint", "page", "lang", "glass", "jopen", "mini", "mx", "my" }) do
             w:write(k .. "=" .. tostring(CS.settings[k]) .. "\n")
         end
         for k, v in pairs(CS.settings) do

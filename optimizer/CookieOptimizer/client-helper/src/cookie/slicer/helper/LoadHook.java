@@ -29,6 +29,7 @@ public final class LoadHook {
     static final int MAX_PROBLEMS = 2;
 
     private static volatile boolean off;
+    static volatile boolean aside; // another optimizer draws on the loading screen: ours stays away (Others)
     private static long lastCall, loadStart;
     private static Field unexpectedField;
     private static String lastKick;
@@ -36,7 +37,7 @@ public final class LoadHook {
     private LoadHook() {}
 
     public static void endFrameUI(Core core) {
-        if (!off) {
+        if (!off && !aside) {
             try {
                 draw(core);
             } catch (Throwable t) {

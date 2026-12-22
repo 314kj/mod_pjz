@@ -27,12 +27,31 @@ final class Patcher implements ClassFileTransformer {
     static final String LUA_EVENT = "zombie/Lua/Event";
     static final String KAHLUA = "se/krka/kahlua/vm/KahluaThread";
     static final String EXCEPTIONS = "zombie/core/logger/ExceptionLogger";
+    static final String PICKER = "zombie/LoadGridsquarePerformanceWorkaround$ItemPicker";
+    static final String CONTAINER = "zombie/inventory/ItemContainer";
 
     private static final String EVENT = "(Ljava/lang/String;Ljava/lang/Object;)V";
 
     private final Map<String, List<ClassPatch.Redirect>> plan = new HashMap<>();
+    /** Calls that are only measured. When one is not found the class is patched without them. */
+    private final Map<String, List<ClassPatch.Redirect>> measure = new HashMap<>();
+    /** Classes whose measuring calls were left out (for the log and the check command). */
+    static final java.util.Set<String> unmeasured = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     Patcher() {
+        this(false);
+    }
+
+    /** withLoot: also the class that fills containers while a chunk is added (lazy_loot=true at start, and the check command) */
+    Patcher(boolean withLoot) {
+        // v7: "is this container filled already?", asked once per container object of a square that is
+        // added. With lazy loot the answer for a not-yet-filled one is "yes": the game leaves it as it
+        // is, still marked not explored, and fills it through its own path when a player first opens it
+        // (RequestItemsForContainerPacket). The class is only touched when lazy_loot was true at start.
+        if (withLoot) {
+            add(PICKER, new ClassPatch.Redirect("checkObject", "(Lzombie/iso/IsoObject;)V", ClassPatch.INVOKEVIRTUAL,
+                CONTAINER, "isExplored", "()Z", null, 1, "lootExplored", "(L" + CONTAINER + ";)Z"));
+        }
         // The square and chunk events a chunk fires while it is added to the world.
         add(CHUNK, new ClassPatch.Redirect("doLoadGridsquare", "()V", ClassPatch.INVOKESTATIC,
             "zombie/Lua/LuaEventManager", "triggerEvent", EVENT, "LoadGridsquare", 1, "event", EVENT));
@@ -40,6 +59,10 @@ final class Patcher implements ClassFileTransformer {
             "zombie/Lua/LuaEventManager", "triggerEvent", EVENT, "LoadChunk", 1, "event", EVENT));
         add(CHUNK, new ClassPatch.Redirect("doLoadGridsquare", "()V", ClassPatch.INVOKESTATIC,
             "zombie/globalObjects/SGlobalObjects", "chunkLoaded", "(II)V", null, 1, "globalObjectsChunkLoaded", "(II)V"));
+        // Measured only: the game fills the containers of a square (loot) while the chunk is added.
+        addMeasure(CHUNK, new ClassPatch.Redirect("loadGridSquareIfNeeded", "(Lzombie/iso/IsoGridSquare;)V", ClassPatch.INVOKESTATIC,
+            "zombie/LoadGridsquarePerformanceWorkaround", "LoadGridsquare", "(Lzombie/iso/IsoGridSquare;)V", null, 1,
+            "fillSquare", "(Lzombie/iso/IsoGridSquare;)V"));
         // A server cell adds its chunks to the world.
         add(CELL, new ClassPatch.Redirect("RecalcAll2", "()V", ClassPatch.INVOKEVIRTUAL,
             CHUNK, "doLoadGridsquare", "()V", null, 1, "doLoadGridsquare", "(L" + CHUNK + ";)V"));
@@ -83,6 +106,10 @@ final class Patcher implements ClassFileTransformer {
             "printException", "(Lzombie/debug/DebugLogStream;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/String;Lzombie/debug/LogSeverity;)V"));
     }
 
+    private void addMeasure(String cls, ClassPatch.Redirect r) {
+        measure.computeIfAbsent(cls, k -> new ArrayList<>()).add(r);
+    }
+
     private void add(String cls, ClassPatch.Redirect r) {
         plan.computeIfAbsent(cls, k -> new ArrayList<>()).add(r);
     }
@@ -93,12 +120,28 @@ final class Patcher implements ClassFileTransformer {
     byte[] patch(String className, byte[] bytes) {
         List<ClassPatch.Redirect> rs = plan.get(className);
         if (rs == null) return null;
+        List<ClassPatch.Redirect> more = measure.get(className);
+        if (more != null) {
+            List<ClassPatch.Redirect> all = new ArrayList<>(rs);
+            all.addAll(more);
+            try {
+                byte[] out = new ClassPatch(bytes).apply(fresh(all), HOOKS);
+                unmeasured.remove(className);
+                return out;
+            } catch (RuntimeException e) {
+                unmeasured.add(className); // the measuring call moved: go on without it
+            }
+        }
+        return new ClassPatch(bytes).apply(fresh(rs), HOOKS);
+    }
+
+    private static List<ClassPatch.Redirect> fresh(List<ClassPatch.Redirect> rs) {
         List<ClassPatch.Redirect> fresh = new ArrayList<>();
         for (ClassPatch.Redirect r : rs) {
             fresh.add(new ClassPatch.Redirect(r.inMethod, r.inDesc, r.opcode, r.owner, r.name, r.desc,
                 r.ldc, r.expected, r.newName, r.newDesc));
         }
-        return new ClassPatch(bytes).apply(fresh, HOOKS);
+        return fresh;
     }
 
     @Override
@@ -109,7 +152,8 @@ final class Patcher implements ClassFileTransformer {
             byte[] out = patch(className, bytes);
             State.patched(className);
             Log.line("patched " + className.substring(className.lastIndexOf('/') + 1)
-                + " (" + plan.get(className).size() + " calls)");
+                + " (" + plan.get(className).size() + " calls"
+                + (measure.containsKey(className) ? unmeasured.contains(className) ? ", loot time not measured" : " + loot time measured" : "") + ")");
             return out;
         } catch (Throwable t) {
             State.failed(className, String.valueOf(t.getMessage()));
@@ -120,6 +164,6 @@ final class Patcher implements ClassFileTransformer {
     }
 
     static String describe() {
-        return Arrays.toString(new String[] { CHUNK, CELL, MAP, SERVER, DOWNLOAD, BUCKET, ENTITIES, LUA_EVENT, KAHLUA, EXCEPTIONS });
+        return Arrays.toString(new String[] { CHUNK, CELL, MAP, SERVER, DOWNLOAD, BUCKET, ENTITIES, LUA_EVENT, KAHLUA, EXCEPTIONS, PICKER });
     }
 }

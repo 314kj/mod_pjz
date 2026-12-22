@@ -544,7 +544,7 @@ try {
             }
             Remove-Item -LiteralPath $jc -Force
         }
-        foreach ($n in $JarName, 'heap.txt', 'ramsave.txt', 'mode.txt') {
+        foreach ($n in $JarName, 'heap.txt', 'ramsave.txt', 'mode.txt', 'gc.txt', 'gc_try.txt', 'logo.txt') {
             $f = Join-Path $AppDir $n
             if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
         }

@@ -33,6 +33,7 @@ public final class SmoothHooks {
     static final int DEFAULT_CHUNK_MS = 4;
 
     static volatile int chunkMs = DEFAULT_CHUNK_MS;   // 0 = the game's way
+    static volatile boolean aside;                    // another optimizer does these jobs: the game's way (Others)
     static volatile int limit3d = GAME_3D;
     static volatile int forceInGame = -1;              // tests: 1 / 0; -1 = ask the game
 
@@ -54,7 +55,7 @@ public final class SmoothHooks {
         frameStart = System.nanoTime();
         frameTaken = 0;
         cutThisFrame = false;
-        frameBudget = chunkMs > 0 && inGame();
+        frameBudget = chunkMs > 0 && !aside && inGame();
         return q.size();
     }
 
@@ -79,6 +80,7 @@ public final class SmoothHooks {
 
     /** IsoWorld.sceneCullZombies: the most zombies with a full 3D model (the game: 510) */
     public static int zombies3d() {
+        if (aside) return GAME_3D; // another optimizer does this job (Others)
         return limit3d;
     }
 
