@@ -16,3 +16,13 @@ python3 -I run.py
 PZ_JAR=<projectzomboid.jar ที่ลบลายเซ็นแล้ว> PZ_COMPILE_JAR=<ดู client-helper/build.sh> \
 JAVA25=<java 25> PZ_STDLIB_DIR=<โฟลเดอร์ที่มี stdlib.lua ของเกม> python3 -I run.py
 ```
+
+## The window (mod 1.8.0)
+
+`test_ui.lua` loads the real client files on `ui_stubs.lua` (an `ISPanel` that records what is
+drawn) and checks every tab in five states on two screen sizes, the tabs, the rows, scrolling
+and the mini bar. To look at a layout change without the game:
+
+    python3 -I render_ui.py <a font with Thai letters .ttf> <out dir> [TH|EN]
+
+It writes one PNG per view. The game's fonts are not used, so sizes are close, not exact.

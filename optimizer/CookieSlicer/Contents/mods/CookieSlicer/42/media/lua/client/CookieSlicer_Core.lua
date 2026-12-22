@@ -16,7 +16,7 @@ if isServer() then return end
 
 CookieSlicer = CookieSlicer or {}
 local CS = CookieSlicer
-CS.VERSION = "1.7.1"
+CS.VERSION = "1.8.0"
 CS.HELPER_LATEST = "1.7.0" -- the helper shipped in this mod's helper/ folder
 CS.SHADER_HELPER_MIN = "1.1.0" -- first helper that draws the shader
 CS.JOIN_HELPER_MIN = "1.2.0" -- first helper that reads the game's log and has the RAM savers
@@ -30,8 +30,8 @@ local REQUEST_FILE = "CookieSlicer_request.txt"
 
 -- ---------------------------------------------------------------- settings
 
-CS.settings = { look = "natural", bright = 0, bx = -1, by = -1, seen = 0, keyhint = 0, page = "perf", glass = 1, jopen = 0 }
-local NUMBERS = { bright = true, bx = true, by = true, seen = true, keyhint = true, glass = true, jopen = true }
+CS.settings = { look = "natural", bright = 0, bx = -1, by = -1, seen = 0, keyhint = 0, page = "ov", glass = 1, jopen = 0, mini = 0, mx = -1, my = -1 }
+local NUMBERS = { bright = true, bx = true, by = true, seen = true, keyhint = true, glass = true, jopen = true, mini = true, mx = true, my = true }
 
 local function parseLine(line)
     local k, v = string.match(line or "", "^%s*([%w_]+)%s*=%s*(.-)%s*$")
@@ -65,7 +65,7 @@ function CS.saveSettings()
     pcall(function()
         local w = getFileWriter(SETTINGS_FILE, true, false)
         if not w then return end
-        for _, k in ipairs({ "look", "bright", "bx", "by", "seen", "keyhint", "page", "glass", "jopen" }) do
+        for _, k in ipairs({ "look", "bright", "bx", "by", "seen", "keyhint", "page", "glass", "jopen", "mini", "mx", "my" }) do
             w:write(k .. "=" .. tostring(CS.settings[k]) .. "\n")
         end
         for k, v in pairs(CS.settings) do

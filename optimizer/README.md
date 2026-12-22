@@ -1,6 +1,6 @@
 # Cookie Slicer: ตัวช่วยให้เกมลื่น ของเซิฟ Cookie Cheetah
 
-**[⬇ ดาวน์โหลดตัวติดตั้ง (CookieSlicer-Setup.bat)](https://github.com/314kj/mod_pjz/releases/download/cookie-slicer-setup/CookieSlicer-Setup.bat)**  ·  ม็อด v1.7.1 · ตัวช่วย v1.7.0 · ตัวฝั่งเซิฟ v7 · ฝั่งเซิฟ v4 · Project Zomboid Build 42.22.2
+**[⬇ ดาวน์โหลดตัวติดตั้ง (CookieSlicer-Setup.bat)](https://github.com/314kj/mod_pjz/releases/download/cookie-slicer-setup/CookieSlicer-Setup.bat)**  ·  ม็อด v1.8.0 · ตัวช่วย v1.7.0 · ตัวฝั่งเซิฟ v7 · ฝั่งเซิฟ v4 · Project Zomboid Build 42.22.2
 
 > [!WARNING]
 > **ทำมาเพื่อใช้กับเซิฟ Cookie Cheetah (dedicated server) เท่านั้น**
@@ -52,7 +52,7 @@ Cookie Slicer มี 3 ส่วน:
 ## 1. ใช้ได้ทันที ไม่ต้องลงอะไร
 
 1. เข้าเซิฟ Cookie Cheetah
-2. กด **End** (เปลี่ยนปุ่มได้ที่ Options > Mods > Cookie Slicer)
+2. กด **End** (เปลี่ยนปุ่มได้ที่ Options > Mods > Cookie Slicer) หน้าต่าง (ม็อด v1.8.0) มีแท็บด้านบน: ภาพรวม / ทำให้ลื่น / RAM / ภาพ / เช็คปัญหา / เกี่ยวกับ และย่อเป็นแถบจิ๋วได้
 3. หน้า **ประสิทธิภาพ** → กด **ลื่น** (ปรับ 6 อย่างที่กินเครื่องแต่ตาแทบไม่เห็น ตัวละครหน้าตาเหมือนเดิม)
 4. คอมอ่อน / โน้ตบุ๊ก → กด **ลื่นสุด** แล้วปิดเกมเปิดใหม่ 1 ครั้ง
 5. ไม่ชอบ → กด **คืนค่าเดิม** ได้ตลอด (กลับเป็นค่าที่เราตั้งไว้เองก่อนหน้า)

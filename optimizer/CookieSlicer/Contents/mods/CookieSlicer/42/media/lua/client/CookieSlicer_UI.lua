@@ -1,12 +1,13 @@
 -- Cookie Slicer (client): the window (black / mint), the "Cookie Slicer" button on the
 -- MAIN MENU and the in-game key (End by default, Options > Mods to change it).
--- Left: menu (Performance / Shader / Version Slicer).
--- Performance: "your PC now" (point at a number to see what it means and how yours
--- looks) + what the chosen settings should save, and the settings (levels + switches).
--- Sizes come from the game's fonts: big fonts when the window fits the screen, the
--- smaller set otherwise (1366x768). In game the window is see-through by default (the
--- switch in its header makes it solid); on the main menu it hides while the server list
--- or another menu screen is open (the "before you join" panel is CookieSlicer_Join.lua).
+-- Since 1.8.0: one compact size (about 1040 x 640), tabs on top (Overview / Make it smooth /
+-- RAM / Look / Check / About, and Admin for admins in game); a tab with more than fits
+-- scrolls. Overview: one line on how the game runs and why, with the button that fixes it,
+-- FPS and four numbers (point at one to see what it means). Every switch is one row: its
+-- name, one plain line, when it takes effect, and the long explanation under the mouse.
+-- In game the window is see-through by default (the switch in its header makes it solid)
+-- and can shrink to a mini bar; on the main menu it hides while the server list or another
+-- menu screen is open (the "before you join" panel is CookieSlicer_Join.lua).
 -- Text comes from Translate/<language>/UI.json (Thai and English).
 -- Copyright (c) AKA / Cookie Cheetah. See workshop.txt for the license.
 if isServer() then return end
@@ -44,6 +45,9 @@ local C = {
 
 local FONTS_BIG = { title = UIFont.Large, body = UIFont.Medium, small = UIFont.Small, num = UIFont.Massive }
 local FONTS_SMALL = { title = UIFont.Medium, body = UIFont.Small, small = UIFont.Small, num = UIFont.Large }
+-- the window since 1.8.0: small text, a big FPS number
+local FONTS_WIN = { title = UIFont.Medium, body = UIFont.Small, small = UIFont.Small, num = UIFont.Massive }
+local FONTS_WIN_BIG = { title = UIFont.Large, body = UIFont.Medium, small = UIFont.Small, num = UIFont.Massive }
 
 local function keyName()
     local name = "End"
@@ -69,19 +73,27 @@ end
 
 CookieSlicerWindow = ISPanel:derive("CookieSlicerWindow")
 
-function CookieSlicerWindow:new(x, y, fonts, screenW)
-    local width = math.min(1780, screenW - 40)
-    local o = ISPanel:new(x, y, width, 400)
+-- 1.8.0: one size on every tab (about 1040 x 640 with the game's normal font size, a third
+-- of a 1920 x 1080 screen); a tab with more than fits scrolls with the mouse wheel
+function CookieSlicerWindow:new(x, y, fonts, screenW, screenH)
+    local b = fh(fonts.body)
+    local width = math.min(math.max(1040, b * 58), screenW - 40)
+    local height = math.min(math.max(640, b * 36), (screenH or 720) - 40)
+    local o = ISPanel:new(x, y, width, height)
     setmetatable(o, self)
     self.__index = self
     o.F = fonts
-    o.pad = math.max(14, math.floor(fh(fonts.body) * 0.8))
-    o.gap = math.max(10, math.floor(fh(fonts.body) * 0.6))
-    o.headH = fh(fonts.title) + 22
-    o.navW = clamp(math.floor(width * 0.19), 220, 340)
-    o.colW = math.floor((width - 2 * o.pad - o.navW - 2 * o.gap) / 2)
-    o.page = CS.settings.page
-    if o.page ~= "shader" and o.page ~= "version" and o.page ~= "speed" then o.page = "perf" end
+    o.pad = math.max(12, math.floor(b * 0.7))
+    o.gap = math.max(10, math.floor(b * 0.55))
+    o.headH = fh(fonts.title) + 18
+    o.tabH = b + 18
+    local page = tostring(CS.settings.page)
+    page = CookieSlicerWindow.PAGE_OLD[page] or page
+    o.page = "ov"
+    for _, id in ipairs(CookieSlicerWindow.PAGES) do
+        if id == page then o.page = id end
+    end
+    o.scroll, o.maxScroll = {}, 0
     o.lastH = {}
     o.hits, o.tips = {}, {}
     o.backgroundColor = { r = C.bg[1], g = C.bg[2], b = C.bg[3], a = 0.97 }
@@ -91,7 +103,7 @@ function CookieSlicerWindow:new(x, y, fonts, screenW)
 end
 
 -- ---------------------------------------------------------------- drawing helpers
--- (self.dry = measure only: used once to pick the font size that fits the screen)
+-- (self.clip = { top, bottom }: while the scrolling part is drawn, nothing outside it reacts to the mouse)
 
 -- see-through in game: the window's surfaces let the game show through, text and bars do not
 local SURFACE = { [C.bg] = true, [C.head] = true, [C.nav] = true, [C.card] = true, [C.btn] = true,
@@ -190,14 +202,30 @@ end
 function CookieSlicerWindow:mouseIn(x, y, w, h)
     if self.dry then return false end
     local mx, my = self:getMouseX(), self:getMouseY()
+    local c = self.clip
+    if c and (my < c[1] or my >= c[2]) then return false end
     return mx >= x and mx < x + w and my >= y and my < y + h
 end
 
+-- the part of a row that is inside the scrolling part (nil: none of it)
+local function clipped(self, y, h)
+    local c = self.clip
+    if not c then return y, h end
+    local y1, y2 = math.max(y, c[1]), math.min(y + h, c[2])
+    if y2 <= y1 then return nil end
+    return y1, y2 - y1
+end
+
 function CookieSlicerWindow:hit(x, y, w, h, fn, arg)
+    y, h = clipped(self, y, h)
+    if not y then return end
     table.insert(self.hits, { x = x, y = y, w = w, h = h, fn = fn, arg = arg })
 end
 
+-- id: a name ("fps", "ram" ...: TipT_ / TipB_ texts) or { title, body, yours }
 function CookieSlicerWindow:tipAt(x, y, w, h, id)
+    y, h = clipped(self, y, h)
+    if not y then return end
     table.insert(self.tips, { x = x, y = y, w = w, h = h, id = id })
 end
 
@@ -291,224 +319,6 @@ local function metrics()
         if main >= 80 then m[4].vc = C.warn end
     end
     return m
-end
-
-function CookieSlicerWindow:drawLive(x, y0, w)
-    local F, p, gap = self.F, self.pad, self.gap
-    self:card(x, y0, w, self.lastH.live or 300)
-    local cx, cw = x + p, w - 2 * p
-    local y = y0 + p
-    -- title
-    self:text(T("Live"), cx, y, C.text, F.title)
-    local lx = cx + tw(T("Live"), F.title) + 12
-    local ty = y + fh(F.title) - fh(F.small) - 2
-    self:text("LIVE", lx, ty, C.faint, F.small)
-    local hint = T("LiveHint")
-    if lx + tw("LIVE", F.small) + 24 + tw(hint, F.small) <= cx + cw then
-        self:textR(hint, cx + cw, ty, C.dim, F.small)
-    end
-    y = y + fh(F.title) + gap
-
-    -- FPS and the one-word level
-    local level, tip = CS.verdict()
-    self.tip = tip
-    local f = CS.fps
-    local playing = getPlayer() ~= nil and f.n > 0
-    local num = playing and tostring(round(f.avg)) or "--"
-    self:text(num, cx, y, C.bright, F.num)
-    local nx = cx + tw(num, F.num) + 12
-    local sub = playing and T("FpsLine", tostring(round(f.min))) or T("FpsMenu")
-    local subY = y + fh(F.num) - fh(F.body) - 4
-    self:text(sub, nx, subY, C.dim, F.body)
-    local iw = self:info(nx + tw(sub, F.body) + 8, subY, F.body)
-    self:tipAt(cx, y, nx + tw(sub, F.body) + 8 + iw - cx, fh(F.num), "fps")
-    local word = T(level == "good" and "Good" or (level == "ok" and "Ok" or "Heavy"))
-    local lc = levelColor(level)
-    local pw, ph = tw(word, F.body) + 32, fh(F.body) + 12
-    local px, py = cx + cw - pw, y + math.floor((fh(F.num) - ph) / 2)
-    self:rect(px, py, pw, ph, lc, 0.12)
-    self:frame(px, py, pw, ph, lc, 1, 2)
-    self:textC(word, px + pw / 2, py + 6, lc, F.body)
-    self:tipAt(px, py, pw, ph, "state")
-    y = y + fh(F.num) + gap
-
-    -- the four numbers, two per row
-    local half = math.floor((cw - gap) / 2)
-    local cellH = fh(F.body) + 6 + 10
-    for i, it in ipairs(metrics()) do
-        local mx = cx + ((i - 1) % 2) * (half + gap)
-        local my = y + math.floor((i - 1) / 2) * (cellH + gap)
-        self:text(it.label, mx, my, C.text, F.body)
-        self:info(mx + tw(it.label, F.body) + 6, my, F.body)
-        self:textR(it.value, mx + half, my, it.vc or C.text, F.body)
-        self:rect(mx, my + fh(F.body) + 6, half, 10, C.track)
-        if it.frac2 then
-            self:rect(mx, my + fh(F.body) + 6, math.floor(half * clamp(it.frac2, 0, 1)), 10, it.color, 0.3)
-        end
-        if it.frac then
-            self:rect(mx, my + fh(F.body) + 6, math.floor(half * clamp(it.frac, 0, 1)), 10, it.color)
-        end
-        self:tipAt(mx, my, half, cellH, it.id)
-    end
-    y = y + 2 * cellH + gap + 4
-
-    local pc = CS.pc
-    if not pc.fresh then
-        y = self:para(T(pc.present and "HelperStopped" or "NoHelper"), cx, y, cw, C.dim, F.small) + gap - 2
-    end
-    -- more RAM for the game (only when the helper says the game is short of it)
-    if pc.heap_next_mb and tonumber(pc.heap_next_mb) then self.fixDone = T("RamQueued", gb(pc.heap_next_mb)) end
-    local rec, max = tonumber(pc.heap_recommend_mb), tonumber(pc.heap_max_mb) or 0
-    if self.fixDone then
-        y = self:para(self.fixDone, cx, y, cw, C.mint, F.small) + gap - 2
-    elseif tip == "ram_heap" and rec and rec > max then
-        local label = T("FixRam", gb(rec))
-        local bh = fh(F.body) + 14
-        self:button(cx, y, math.min(cw, tw(label, F.body) + 40), bh, label, F.body, CookieSlicerWindow.onFix, rec, "primary")
-        y = y + bh + gap
-    end
-
-    -- what the settings on the right should save
-    self:rect(cx, y, cw, 1, C.line)
-    y = y + gap
-    local tag = T("EstTag")
-    local tagW = tw(tag, F.small) + 20
-    self:text(fit(T("Est"), F.body, cw - tagW - 12), cx, y, C.text, F.body)
-    self:frame(cx + cw - tagW, y + 2, tagW, fh(F.small) + 4, C.line2, 1)
-    self:textC(tag, cx + cw - tagW / 2, y + 4, C.soft, F.small)
-    y = y + fh(F.body) + gap
-
-    local e = CS.tuneEstimate()
-    local ms = CS.measure
-    local function row(label, value, valueColor, before, after)
-        self:text(fit(label, F.body, cw - tw(value, F.body) - 16), cx, y, valueColor == C.dim and C.dim or C.text, F.body)
-        self:textR(value, cx + cw, y, valueColor or C.bright, F.body)
-        y = y + fh(F.body) + 4
-        if before and after then
-            self:rect(cx, y, cw, 12, C.track)
-            self:rect(cx, y, math.floor(cw * clamp(before, 0, 1)), 12, C.trackOld)
-            self:rect(cx, y, math.floor(cw * clamp(after, 0, 1)), 12, C.mint)
-            y = y + 12
-        end
-        y = y + gap - 2
-    end
-    if not e.changed then
-        y = self:para(T("EstNone"), cx, y, cw, C.dim, F.body) + gap - 2
-    else
-        local mb = ms and ms.mainBefore
-        if mb then
-            local after = round(mb * (1 - e.saving))
-            row(T("E_main"), T("E_mainFromTo", tostring(mb), tostring(after)), nil, mb / 100, after / 100)
-        else
-            row(T("E_main"), T("E_mainPct", tostring(math.max(1, round(e.saving * 100)))))
-        end
-        local fbo = false
-        pcall(function() fbo = getCore():getOptionUIFBO() end)
-        local ui = e.uifps
-        if ui and fbo and tonumber(ui.prev) and tonumber(ui.now) and tonumber(ui.prev) > 0 then
-            row(T("E_ui"), T("E_perSec", ui.prev, tostring(ui.now)), nil, 1, tonumber(ui.now) / tonumber(ui.prev))
-        end
-        local li = e.lighting
-        if li and tonumber(li.prev) and tonumber(li.now) and tonumber(li.prev) > 0 then
-            row(T("E_light"), T("E_perSec", li.prev, tostring(li.now)), nil, 1, tonumber(li.now) / tonumber(li.prev))
-        end
-        if e.clothes then row(T("E_clothes"), T("E_clothesV")) end
-        if e.vram then row(T("E_vram"), T("E_vramLess")) else row(T("E_vram"), T("E_vramSame"), C.dim) end
-    end
-
-    -- measured: FPS before / after
-    local mline
-    local inGame = getPlayer() ~= nil
-    if ms and ms.before and ms.after then
-        mline = T("MeasDone", tostring(round(ms.before)), tostring(round(ms.after)))
-    elseif ms and ms.before then
-        mline = T("MeasWait", tostring(round(ms.before)))
-    elseif ms and ms.after then
-        mline = T("MeasAfterOnly", tostring(round(ms.after)))
-    elseif not inGame then
-        mline = T("MeasMenu")
-    elseif ms then
-        mline = T("MeasNoBefore")
-    else
-        mline = T("MeasNone")
-    end
-    local label = T("Meas") .. " "
-    local lw = tw(label, F.body)
-    local ml = wrap(mline, F.body, cw - 28 - lw)
-    local nl = wrap(T("EstNote"), F.small, cw - 28)
-    local bh = 12 + #ml * (fh(F.body) + 2) + 4 + #nl * (fh(F.small) + 2) + 10
-    self:rect(cx, y, cw, bh, C.nav)
-    self:frame(cx, y, cw, bh, C.line)
-    self:text(label, cx + 14, y + 12, C.mint, F.body)
-    local yy = self:para(mline, cx + 14 + lw, y + 12, cw - 28 - lw, C.text, F.body)
-    self:para(T("EstNote"), cx + 14, yy + 4, cw - 28, C.dim, F.small)
-    y = y + bh + p
-    self.lastH.live = y - y0
-    return y
-end
-
--- ---------------------------------------------------------------- settings
-
-function CookieSlicerWindow:drawTune(x, y0, w)
-    local F, p, gap = self.F, self.pad, self.gap
-    self:card(x, y0, w, self.lastH.tune or 300)
-    local cx, cw = x + p, w - 2 * p
-    local y = self:heading(T("Tune"), "PRESET", cx, y0 + p)
-
-    -- levels
-    local cur = CS.tuneCurrentPreset()
-    local n = #CS.PRESETS
-    local segW = math.floor(cw / n)
-    local segH = fh(F.body) + 22
-    for i, id in ipairs(CS.PRESETS) do
-        local sx = cx + (i - 1) * segW
-        local sw = (i == n) and (cx + cw - sx) or segW
-        self:button(sx, y, sw, segH, T("P_" .. id), F.body, CookieSlicerWindow.onPreset, id, cur == id and "primary" or "normal")
-    end
-    y = y + segH + 8
-    y = self:para(T("PD_" .. cur), cx, y, cw, C.soft, F.small) + gap - 2
-
-    -- switches
-    local rowH = fh(F.body) + 18
-    local trackW, trackH = math.floor(fh(F.body) * 2.4), fh(F.body) + 4
-    local function group(weak)
-        self:text(T(weak and "AfterRestart" or "NowGroup"), cx, y, C.dim, F.small)
-        y = y + fh(F.small) + 6
-        self:rect(cx, y, cw, 1, C.track)
-        for _, item in ipairs(CS.TUNE) do
-            if (item.weak == true) == weak then
-                local good = CS.tuneIsGood(item)
-                local hover = self:mouseIn(cx, y, cw, rowH)
-                if hover and good ~= nil then self:rect(cx, y + 1, cw, rowH - 1, C.btnHover, 0.6) end
-                local ly = y + math.floor((rowH - fh(F.body)) / 2)
-                if good == nil then
-                    self:text(fit(T("Tune_" .. item.id), F.body, cw - tw(T("NA"), F.small) - 16), cx + 4, ly, C.dim, F.body)
-                    self:textR(T("NA"), cx + cw, y + math.floor((rowH - fh(F.small)) / 2), C.faint, F.small)
-                else
-                    local word = T(good and "On" or "Off")
-                    local tx = cx + cw - trackW
-                    local tyy = y + math.floor((rowH - trackH) / 2)
-                    self:text(fit(T("Tune_" .. item.id), F.body, cw - trackW - tw(word, F.body) - 28), cx + 4, ly, C.text, F.body)
-                    self:textR(word, tx - 10, ly, good and C.mint or C.dim, F.body)
-                    self:rect(tx, tyy, trackW, trackH, good and C.mintDark or C.off)
-                    local k = trackH - 6
-                    self:rect(good and (tx + trackW - k - 3) or (tx + 3), tyy + 3, k, k, good and C.knob or C.faint)
-                    self:hit(cx, y, cw, rowH, CookieSlicerWindow.onToggle, item.id)
-                end
-                y = y + rowH
-                self:rect(cx, y, cw, 1, C.track)
-            end
-        end
-        y = y + gap
-    end
-    group(false)
-    group(true)
-    if self.tuneMsg then
-        y = self:para(self.tuneMsg, cx, y, cw, C.mint, F.small) + gap - 2
-    end
-    y = y + p - gap
-    self.lastH.tune = y - y0
-    return y
 end
 
 -- ---------------------------------------------------------------- shader page
@@ -827,15 +637,18 @@ end
 
 -- ---------------------------------------------------------------- version page
 
-function CookieSlicerWindow:drawVersion(x, y0, w)
+-- page: about (versions, the key, where the helper comes from)
+function CookieSlicerWindow:drawAbout(x, y0, w)
     local F, p, gap = self.F, self.pad, self.gap
-    self:card(x, y0, w, self.lastH.version or 300)
+    self:card(x, y0, w, self.lastH.about or 300)
     local cx, cw = x + p, w - 2 * p
-    local y = self:heading("Version Slicer", nil, cx, y0 + p)
+    local y = y0 + p - gap
+    local firstRow = true
     local labelW = math.floor(cw * 0.3)
     local vx, vw = cx + labelW + gap, cw - labelW - gap
     local function row(label, value, color, note)
-        self:rect(cx, y, cw, 1, C.track)
+        if not firstRow then self:rect(cx, y, cw, 1, C.track) end
+        firstRow = false
         y = y + gap
         self:text(fit(label, F.body, labelW), cx, y, C.dim, F.body)
         -- long values break at " | "
@@ -871,27 +684,11 @@ function CookieSlicerWindow:drawVersion(x, y0, w)
     else
         row(T("Ver_helper"), T("Ver_helperNone"), C.dim)
     end
-    local max, nxt = tonumber(pc.heap_max_mb), tonumber(pc.heap_next_mb)
-    if CS.helperHas(CS.RAM_HELPER_MIN) and max then
-        y = self:drawHeapPick(cx, y, cw, labelW)
-    elseif pc.fresh and max then
-        row(T("Ver_heap"), nxt and T("Ver_heapNext", gb(max), gb(nxt)) or T("Ver_heapV", gb(max)))
-    else
-        row(T("Ver_heap"), "--", C.dim)
-    end
-    -- (row at a given y, for the RAM part below)
-    local function rowAt(yy, label, value, color, note)
-        y = yy
-        row(label, value, color, note)
-        return y
-    end
-    y = self:drawRam(cx, y, cw, labelW, rowAt)
     row(T("Ver_key"), T("Ver_keyV", keyName()))
     row(T("Ver_setup"), T("Ver_setupV"))
     row(T("Ver_file"), "Zomboid/Lua/CookieSlicer_client.txt")
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + p
-    self.lastH.version = y - y0
+    y = y + p - gap
+    self.lastH.about = y - y0
     return y
 end
 
@@ -918,10 +715,13 @@ function CookieSlicerWindow:drawHeapPick(cx, y, cw, labelW)
     local max = tonumber(pc.heap_max_mb)
     local rec, safe, peak = tonumber(pc.heap_recommend_mb), tonumber(pc.heap_safe_mb), tonumber(pc.heap_peak_mb)
     local pick = CS.heapPick or tonumber(pc.heap_next_mb) or max
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + gap
-    self:text(fit(T("Ver_heap"), F.body, labelW), cx, y, C.dim, F.body)
-    local vx, vw = cx + labelW + gap, cw - labelW - gap
+    local vx, vw = cx, cw -- labelW 0 (the RAM tab): no label column
+    if labelW > 0 then
+        self:rect(cx, y, cw, 1, C.track)
+        y = y + gap
+        self:text(fit(T("Ver_heap"), F.body, labelW), cx, y, C.dim, F.body)
+        vx, vw = cx + labelW + gap, cw - labelW - gap
+    end
     local bh = fh(F.body) + 10
     local sizes = {}
     for _, g in ipairs(CS.HEAP_SIZES) do
@@ -989,74 +789,6 @@ local function heapData(pc)
 end
 
 -- RAM savers (on / off from the next start), what Windows sees, what uses the RAM
-function CookieSlicerWindow:drawRam(cx, y, cw, labelW, rowAt)
-    local F, gap = self.F, self.gap
-    local pc = CS.pc
-    if not CS.helperHas(CS.JOIN_HELPER_MIN) then
-        return rowAt(y, T("Ver_ramsave"), T(pc.fresh and "Ver_ramsaveOld" or "Ver_ramsaveNone"), C.dim)
-    end
-    -- savers: what this game runs with, and what the next start will use
-    local now = tostring(pc.ramsave_now) == "1"
-    local nextOn = tostring(pc.ramsave_next) ~= "0"
-    if CS.ramsaveAsked ~= nil then nextOn = CS.ramsaveAsked == 1 end -- until the helper has read it
-    local state
-    if nextOn then state = T(now and "Ver_ramsaveOn" or "Ver_ramsaveNext")
-    else state = T(now and "Ver_ramsaveOffNext" or "Ver_ramsaveOff") end
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + gap
-    y = self:switchRow(cx, y, cw, T("Ver_ramsave") .. ": " .. state, nextOn, CookieSlicerWindow.onRamSave, not nextOn)
-    y = self:para(T("Ver_ramsaveNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + gap - 2
-    -- held for the game's data (Windows counts this) and really in use after the last clean-up
-    local held = tonumber(pc.heap_committed_mb)
-    local live = tonumber(pc.heap_live_mb)
-    if not live or live == 0 then live = tonumber(pc.heap_used_mb) end
-    local soft = tonumber(pc.soft_max_mb)
-    if held and live then
-        y = rowAt(y, T("Ver_ramWin"), soft and T("Ver_ramWinV2", gb(held), gb(live), gb(soft)) or T("Ver_ramWinV", gb(held), gb(live)))
-    end
-
-    -- what uses the RAM (on request; the game stops for a moment)
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + gap
-    local st = tostring(pc.heap_report or "idle")
-    local asked = CS.heapAskedT and (tonumber(pc.heap_report_t) or 0) < CS.heapAskedT and getTimestampMs() - CS.heapAskedT < 20000
-    local running = st == "running" or asked
-    self:text(fit(T("Ver_heapReport"), F.body, labelW), cx, y, C.dim, F.body)
-    local label = T(running and "Ver_heapRunning" or "Ver_heapBtn")
-    local bh = fh(F.body) + 10
-    local bx = cx + labelW + gap
-    self:button(bx, y - 4, math.min(cw - labelW - gap, tw(label, F.body) + 36), bh, label, F.body,
-        running and function() end or CookieSlicerWindow.onHeapReport, nil, "normal")
-    y = y + bh + gap - 2
-    if string.sub(st, 1, 6) == "failed" then
-        y = self:para(T("Ver_heapFailed", string.sub(st, 9)), bx, y, cw - labelW - gap, C.warn, F.small) + gap - 2
-        return y
-    end
-    local d = heapData(pc)
-    if not d then
-        self:text(T("Ver_heapNone"), bx, y, C.dim, F.small)
-        return y + fh(F.small) + gap
-    end
-    local objects = round1((tonumber(d.total_objects) or 0) / 1000000)
-    y = self:para(T("Ver_heapTotal", gb(tonumber(d.total_mb) or 0), tostring(objects)), bx, y, cw - labelW - gap, C.soft, F.small) + 4
-    -- the biggest groups, two columns
-    local colW = math.floor((cw - labelW - gap - gap) / 2)
-    local n = math.min(8, tonumber(d.gn) or 0)
-    local rows = math.ceil(n / 2)
-    for i = 1, n do
-        local bytes, name = string.match(tostring(d["g" .. i] or ""), "^(%d+)|(.+)$")
-        if bytes then
-            local col, r = math.floor((i - 1) / rows), (i - 1) % rows
-            local gx, gy = bx + col * (colW + gap), y + r * (fh(F.small) + 2)
-            local v = size(bytes)
-            self:text(fit(name, F.small, colW - tw(v, F.small) - 12), gx, gy, C.text, F.small)
-            self:textR(v, gx + colW, gy, C.mint, F.small)
-        end
-    end
-    y = y + rows * (fh(F.small) + 2) + gap
-    return y
-end
-
 -- ---------------------------------------------------------------- speed-ups + record (version page, helper 1.3.0+)
 
 local function pct(a, b)
@@ -1079,67 +811,23 @@ end
 
 -- page "Speed Slicer": the server's Cookie Slicer speed-ups on this PC (on / off at once), what
 -- they did since the game started; "record 3 minutes" and where the file is
-function CookieSlicerWindow:drawSpeedPage(x, y0, w)
-    local F, p, gap = self.F, self.pad, self.gap
-    self:card(x, y0, w, self.lastH.speed or 300)
-    local cx, cw = x + p, w - 2 * p
-    local y = self:heading("Speed Slicer", nil, cx, y0 + p)
-    local labelW = math.floor(cw * 0.3)
-    local pc = CS.pc
-    if CS.helperHas(CS.SPEED_HELPER_MIN) then
-        y = self:drawSpeed(cx, y, cw, labelW)
-    else
-        self:rect(cx, y, cw, 1, C.track)
-        y = y + gap
-        local need = pc.fresh and pc.helper and T("Ver_speedOld", tostring(pc.helper), CS.SPEED_HELPER_MIN)
-            or T(pc.present and "HelperStopped" or "Ver_speedNone", CS.SPEED_HELPER_MIN)
-        y = self:para(need, cx, y, cw, C.warn, F.body) + gap
-        y = self:para(T("Ver_speedNote"), cx, y, cw, C.dim, F.small) + gap
-    end
-    if CS.healthLines then
-        y = self:drawHealth(cx, y, cw)
-    end
-    if CookiePace and getPlayer() and CookiePace.isAdmin() then
-        y = self:drawPace(cx, y, cw)
-    end
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + p
-    self.lastH.speed = y - y0
-    return y
-end
-
--- "Game health" (CookieSlicer_Health.lua, mod 1.6.0): another optimizer in this game, what
--- froze the game, mods raising errors all the time, per-minute work. Everyone sees it.
-local HEALTH_COLOR = { soft = "soft", dim = "dim", warn = "warn", mint = "mint" }
-function CookieSlicerWindow:drawHealth(cx, y, cw)
-    local F, gap = self.F, self.gap
-    local ok, lines, keep, gc = pcall(CS.healthLines)
-    if not ok or not lines or (#lines == 0 and keep == nil) then return y end
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + gap
-    self:text(T("Hl_title"), cx, y, C.text, F.body)
-    y = y + fh(F.body) + 4
-    for i, l in ipairs(lines) do
-        local dx = l.indent and 12 or 4
-        y = self:para(l.text, cx + dx, y, cw - dx - 4, C[HEALTH_COLOR[l.level] or "soft"] or C.soft, F.small) + 2
-        if i == 1 and keep ~= nil then
-            y = self:switchRow(cx, y + 2, cw, T("Hl_keep"), keep, CookieSlicerWindow.onKeepMine, not keep)
-            y = self:para(T("Hl_keepNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + gap - 2
-        end
-    end
-    if gc ~= nil then
-        y = self:switchRow(cx, y + 2, cw, T("Hl_gcSwitch"), gc, CookieSlicerWindow.onGc, not gc)
-        y = self:para(T("Hl_gcNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + 2
-    end
-    return y + gap - 2
-end
-
 function CookieSlicerWindow:onGc(on)
     if CS.requestGc then CS.requestGc(on) end
+    self.hcache = nil
 end
 
 function CookieSlicerWindow:onKeepMine(on)
     if CS.requestKeepMine then CS.requestKeepMine(on) end
+    self.hcache = nil
+end
+
+function CookieSlicerWindow:onLogo(on)
+    if CS.requestLogo then CS.requestLogo(on) end
+end
+
+function CookieSlicerWindow:onCopy(text)
+    pcall(function() Clipboard.setClipboard(tostring(text)) end)
+    self.copied = text
 end
 
 -- Cookie Pace (shared/02_CookiePace.lua): admins, in game. The switch is for this game
@@ -1272,65 +960,6 @@ function CookieSlicerWindow:onMeasure(on)
     CookieSlicerWindow.measureCache = nil
 end
 
-function CookieSlicerWindow:drawSpeed(cx, y, cw, labelW)
-    local F, gap = self.F, self.gap
-    local pc = CS.pc
-    local setUp = pc.speed_classes ~= nil -- set up at this game start (off at start = next start)
-    local now = tostring(pc.speed_now) == "1"
-    local nextOn = tostring(pc.speed_next) ~= "0"
-    if CS.speedAsked ~= nil then -- until the helper has read it
-        nextOn = CS.speedAsked == 1
-        now = setUp and nextOn
-    end
-    local state
-    if nextOn then state = T(now and "Ver_ramsaveOn" or "Ver_ramsaveNext") else state = T("Ver_ramsaveOff") end
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + gap
-    y = self:switchRow(cx, y, cw, T("Ver_speed") .. ": " .. state, nextOn, CookieSlicerWindow.onSpeed, not nextOn)
-    y = self:para(T("Ver_speedNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + 2
-    if now then
-        local parts = {}
-        local ev = pct(pc.speed_ev_fast, pc.speed_ev_searched)
-        if ev then parts[#parts + 1] = T("Ver_speedEv", tostring(ev)) end
-        parts[#parts + 1] = T("Ver_speedErr", count(pc.speed_err_cut))
-        if tostring(pc.speed_main) == "1" then
-            parts[#parts + 1] = T("Ver_speedEnt", count(pc.speed_ent_fast))
-        end
-        y = self:para(T("Ver_speedSince") .. " " .. table.concat(parts, " | "), cx + 4, y, cw - 8, C.soft, F.small) + 2
-    end
-    if pc.speed_failed then
-        y = self:para(T("Ver_speedPart", tostring(pc.speed_failed)), cx + 4, y, cw - 8, C.warn, F.small) + 2
-    end
-    y = y + gap - 2
-    y = self:drawSmooth(cx, y, cw, labelW)
-
-    -- record a few minutes for the admins
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + gap
-    local st = tostring(pc.rec or "idle")
-    local starting = CS.recAskedT and st ~= "running" and getTimestampMs() - CS.recAskedT < 6000
-        and (tonumber(pc.rec_t) or 0) < CS.recAskedT
-    local running = st == "running" or starting
-    self:text(fit(T("Ver_rec"), F.body, labelW), cx, y, C.dim, F.body)
-    local label
-    if st == "running" then label = T("Ver_recRunning", mmss(pc.rec_left_s))
-    elseif starting then label = T("Ver_recStarting")
-    else label = T("Ver_recBtn") end
-    local bh = fh(F.body) + 10
-    local bx, bw = cx + labelW + gap, cw - labelW - gap
-    self:button(bx, y - 4, math.min(bw, tw(label, F.body) + 36), bh, label, F.body,
-        running and function() end or CookieSlicerWindow.onRecord, nil, running and "normal" or "primary")
-    y = y + bh + gap - 2
-    if string.sub(st, 1, 6) == "failed" then
-        y = self:para(T("Ver_recFailed", string.sub(st, 9)), bx, y, bw, C.warn, F.small) + gap - 2
-    elseif st == "done" and pc.rec_file and not running then
-        y = self:para(T("Ver_recDone", tostring(pc.rec_file), tostring(pc.rec_mb or 1)), bx, y, bw, C.mint, F.small) + gap - 2
-    else
-        y = self:para(T("Ver_recNote"), bx, y, bw, C.dim, F.small) + gap - 2
-    end
-    return y
-end
-
 -- smoother driving + zombies in 3D (helper 1.4.0): what the helper says now, or what was just asked
 local function smoothValue(pc, key, dflt)
     local asked = CS.smoothAsked and CS.smoothAsked[key]
@@ -1340,106 +969,697 @@ end
 
 CookieSlicerWindow.ZOMBIES_3D = { 510, 300, 200, 150 }
 
-function CookieSlicerWindow:drawSmooth(cx, y, cw, labelW)
-    local F, gap = self.F, self.gap
-    local pc = CS.pc
-    self:rect(cx, y, cw, 1, C.track)
-    y = y + gap
-    if not CS.helperHas(CS.SMOOTH_HELPER_MIN) then
-        return self:para(T("Ver_smoothOld", tostring(pc.helper), CS.SMOOTH_HELPER_MIN), cx, y, cw, C.warn, F.small) + gap
-    end
-    if pc.fresh and pc.aside and string.find("," .. tostring(pc.aside) .. ",", ",smooth,", 1, true) then
-        return y -- another optimizer does these jobs: "Game health" below says so (1.6.0)
-    end
-    if pc.fresh and pc.smooth_classes == nil then -- the helper could not set it up at this start
-        return self:para(T("Ver_smoothPart", "IsoChunkMap, IsoWorld"), cx, y, cw, C.warn, F.small) + gap
-    end
-    local on = smoothValue(pc, "chunk_ms", 4) > 0
-    y = self:switchRow(cx, y, cw, T("Ver_smoothDrive"), on, CookieSlicerWindow.onSmoothDrive, not on)
-    y = self:para(T("Ver_smoothDriveNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + 2
-    if on and pc.chunks_done then
-        y = self:para(T("Ver_smoothSince", count(pc.chunks_done), count(pc.chunks_waited)), cx + 4, y, cw - 8, C.soft, F.small) + 2
-    end
-    y = y + gap - 2
+-- ---------------------------------------------------------------- rows and cards (1.8.0)
 
-    local now3d = smoothValue(pc, "zombies3d", 510)
-    self:text(fit(T("Ver_smooth3d"), F.body, labelW), cx, y, C.dim, F.body)
-    local vx, vw = cx + labelW + gap, cw - labelW - gap
-    local bh = fh(F.body) + 10
-    local bw = tw(T("Ver_smooth3dGame", 510), F.body) + 20
-    local x, yy = vx, y - 4
-    for _, n in ipairs(CookieSlicerWindow.ZOMBIES_3D) do
-        local label = n == 510 and T("Ver_smooth3dGame", n) or tostring(n)
-        local w = math.max(tw(label, F.body) + 20, n == 510 and bw or 0, 56)
-        if x + w > vx + vw and x > vx then x, yy = vx, yy + bh + 6 end
-        self:button(x, yy, w, bh, label, F.body, CookieSlicerWindow.onZombies3d, n, n == now3d and "primary" or "normal")
-        x = x + w + 6
-    end
-    y = yy + bh + 6
-    y = self:para(T("Ver_smooth3dNote"), vx, y, vw, C.dim, F.small) + 2
-    if pc.smooth_failed then
-        y = self:para(T("Ver_smoothPart", tostring(pc.smooth_failed)), cx + 4, y, cw - 8, C.warn, F.small) + 2
-    end
-    return y + gap - 2
-end
-
--- ---------------------------------------------------------------- menu (left)
-
--- the Speed Slicer line in the menu: on / off / needs the helper
-local function speedNav()
-    local pc = CS.pc
-    if not CS.helperHas(CS.SPEED_HELPER_MIN) then return "NavSub_speedNeed" end
-    local now = tostring(pc.speed_now) == "1"
-    if CS.speedAsked ~= nil then now = pc.speed_classes ~= nil and CS.speedAsked == 1 end
-    if pc.rec == "running" then return "NavSub_speedRec" end
-    return now and "NavSub_speedOn" or "NavSub_speedOff"
-end
-
-function CookieSlicerWindow:drawNav(x, y0, w, h)
+-- small boxed word at the right of a row: when the switch takes effect
+function CookieSlicerWindow:tag(text, rx, y, warn)
     local F = self.F
-    self:rect(x, y0, w, h, C.nav)
-    self:frame(x, y0, w, h, C.line)
-    local y = y0 + 12
-    self:text("MENU", x + 14, y, C.faint, F.small)
-    y = y + fh(F.small) + 8
-    local look = CS.lookById and CS.lookById(CS.settings.look) or { id = "natural" }
-    local b = tonumber(CS.settings.bright) or 0
-    local helperOld = CS.pc.fresh and CS.pc.helper and verLess(CS.pc.helper, CS.HELPER_LATEST)
-    local items = {
-        { id = "perf", title = T("Nav_perf"), sub = T("NavSub_perf", T("P_" .. CS.tuneCurrentPreset())), sc = C.soft },
-        { id = "shader", title = "Shader", sc = CS.shaderActive() and C.mint or C.dim,
-          sub = CS.shaderActive() and T("NavSub_shaderOn", T("SLook_" .. CS.shaderLookId()))
-                or T("NavSub_shader", T("Look_" .. look.id), (b > 0 and "+" or "") .. tostring(b)) },
-        { id = "version", title = "Version Slicer", sub = helperOld and T("NavSub_versionUpdate") or T("NavSub_version", CS.VERSION), sc = helperOld and C.warn or C.mint },
-        { id = "speed", title = "Speed Slicer", sub = T(speedNav()), sc = speedNav() == "NavSub_speedOn" and C.mint or C.dim },
-    }
-    local ih = fh(F.title) + fh(F.small) + 26
-    for _, it in ipairs(items) do
-        local ix, iw = x + 10, w - 20
-        local sel = self.page == it.id
-        local hover = self:mouseIn(ix, y, iw, ih)
-        if sel then
-            self:rect(ix, y, iw, ih, C.mint, 0.10)
-            self:frame(ix, y, iw, ih, C.mint, 1, 2)
-        elseif hover then
-            self:rect(ix, y, iw, ih, C.btnHover)
-        end
-        self:rect(ix + 14, y + 11 + math.floor((fh(F.title) - 10) / 2), 10, 10, sel and C.mint or C.faint)
-        self:text(fit(it.title, F.title, iw - 50), ix + 34, y + 11, C.text, F.title)
-        self:text(fit(it.sub, F.small, iw - 44), ix + 34, y + 13 + fh(F.title), it.sc, F.small)
-        self:hit(ix, y, iw, ih, CookieSlicerWindow.onPage, it.id)
-        y = y + ih + 8
+    local w = tw(text, F.small) + 12
+    self:frame(rx - w, y, w, fh(F.small) + 2, warn and C.warn or C.line2, warn and 0.6 or 1)
+    self:textC(text, rx - w / 2, y + 1, warn and C.warn or C.dim, F.small)
+    return w
+end
+
+-- one option: its name, one line on what you get, when it takes effect, an "i" (the long
+-- explanation shows under the mouse) and a switch.
+-- o = { title, desc, when, whenWarn, tip = { title, body, yours }, on (nil = no switch),
+--       na (words instead of the switch), fn, arg, first }
+function CookieSlicerWindow:optRow(x, y, w, o)
+    local F = self.F
+    local trackW, trackH = math.floor(fh(F.body) * 2.2), fh(F.body) + 2
+    local infoS = math.max(12, fh(F.body) - 8)
+    local right = 0
+    if o.on ~= nil then right = right + trackW + 10 end
+    if o.na then right = right + tw(o.na, F.small) + 10 end
+    if o.tip then right = right + infoS + 10 end
+    if o.when then right = right + tw(o.when, F.small) + 22 end
+    local textW = w - right - 8
+    local lines = o.desc and wrap(o.desc, F.small, textW) or {}
+    local rowH = 8 + fh(F.body) + #lines * (fh(F.small) + 2) + 8
+    if not o.first then self:rect(x, y, w, 1, C.track) end
+    local can = o.fn ~= nil and o.on ~= nil
+    if can and self:mouseIn(x, y, w, rowH) then self:rect(x, y + 1, w, rowH - 1, C.btnHover, 0.6) end
+    self:text(fit(o.title, F.body, textW), x + 4, y + 8, o.na and C.dim or C.text, F.body)
+    local ly = y + 9 + fh(F.body)
+    for _, l in ipairs(lines) do
+        self:text(l, x + 4, ly, C.dim, F.small)
+        ly = ly + fh(F.small) + 2
     end
-    -- bottom: which key closes it
-    local ky = y0 + h - 14 - fh(F.small) * 2 - 10
-    self:rect(x + 10, ky - 10, w - 20, 1, C.line)
-    local k = keyName()
-    local kw = math.max(56, tw(k, F.small) + 16)
-    self:frame(x + 16, ky - 1, kw, fh(F.small) + 2, C.line2, 1)
-    self:textC(k, x + 16 + kw / 2, ky, C.text, F.small)
-    self:text(fit(T("NavKeyClose"), F.small, w - kw - 40), x + 16 + kw + 10, ky, C.soft, F.small)
-    self:text(fit(T("NavClick"), F.small, w - 32), x + 16, ky + fh(F.small) + 10, C.dim, F.small)
+    local rx = x + w
+    local my = y + math.floor(rowH / 2)
+    if o.on ~= nil then
+        local tx, ty = rx - trackW, my - math.floor(trackH / 2)
+        self:rect(tx, ty, trackW, trackH, o.on and C.mintDark or C.off)
+        local k = trackH - 6
+        self:rect(o.on and (tx + trackW - k - 3) or (tx + 3), ty + 3, k, k, o.on and C.knob or C.faint)
+        rx = tx - 10
+    end
+    if o.na then
+        self:textR(o.na, rx, my - math.floor(fh(F.small) / 2), C.faint, F.small)
+        rx = rx - tw(o.na, F.small) - 10
+    end
+    if o.tip then
+        self:info(rx - infoS, my - math.floor(fh(F.body) / 2), F.body)
+        rx = rx - infoS - 10
+    end
+    if o.when then self:tag(o.when, rx, my - math.floor((fh(F.small) + 2) / 2), o.whenWarn) end
+    if can then self:hit(x, y, w, rowH, o.fn, o.arg) end
+    if o.tip then self:tipAt(x, y, w, rowH, o.tip) end
+    return y + rowH
+end
+
+-- one line of a check list: a coloured mark, what it is, and below it what it means
+-- it = { level = "ok" | "warn" | "info", title, sub = { lines } }; page: a click goes there
+function CookieSlicerWindow:statRow(x, y, w, it, first, short, page)
+    local F = self.F
+    if not first then self:rect(x, y, w, 1, C.track) end
+    local c = it.level == "warn" and C.warn or (it.level == "ok" and C.mint or C.faint)
+    local y0 = y
+    y = y + 8
+    self:rect(x + 2, y + math.floor((fh(F.body) - 10) / 2), 10, 10, c)
+    local tx, textW = x + 22, w - 22
+    for _, l in ipairs(wrap(it.title, F.body, textW)) do
+        self:text(l, tx, y, C.text, F.body)
+        y = y + fh(F.body) + 2
+    end
+    for i, s in ipairs(it.sub or {}) do
+        if short and i > 1 then break end
+        y = self:para(s, tx, y, textW, C.dim, F.small)
+    end
+    y = y + 6
+    if page then
+        if self:mouseIn(x, y0, w, y - y0) then self:frame(x, y0 + 1, w, y - y0 - 1, C.line2, 1) end
+        self:hit(x, y0, w, y - y0, CookieSlicerWindow.onPage, page)
+    end
     return y
+end
+
+-- small grey heading inside a card
+function CookieSlicerWindow:label(text, x, y)
+    self:text(text, x, y, C.faint, self.F.small)
+    return y + fh(self.F.small) + 6
+end
+
+-- a card whose height is known only after its content is drawn: the frame uses the
+-- height of the frame before
+function CookieSlicerWindow:cardOpen(key, x, y, w)
+    self:card(x, y, w, self.lastH[key] or 120)
+    return x + self.pad, y + self.pad, w - 2 * self.pad
+end
+
+function CookieSlicerWindow:cardClose(key, y0, y, minBottom)
+    local b = y + self.pad
+    if minBottom and b < minBottom then b = minBottom end
+    self.lastH[key] = b - y0
+    return b
+end
+
+-- the four levels in one row, and what the chosen one does
+function CookieSlicerWindow:presets(cx, y, cw)
+    local F = self.F
+    local cur = CS.tuneCurrentPreset()
+    local n = #CS.PRESETS
+    local segW, segH = math.floor(cw / n), fh(F.body) + 16
+    for i, id in ipairs(CS.PRESETS) do
+        local sx = cx + (i - 1) * segW
+        local sw = (i == n) and (cx + cw - sx) or segW
+        self:button(sx, y, sw, segH, T("P_" .. id), F.body, CookieSlicerWindow.onPreset, id, cur == id and "primary" or "normal")
+    end
+    return self:para(T("PD_" .. cur), cx, y + segH + 6, cw, C.soft, F.small)
+end
+
+-- "Game health" as a list (CookieSlicer_Health.lua), read again once a second at most
+function CookieSlicerWindow:health()
+    local now = getTimestampMs()
+    local h = self.hcache
+    if not h or now - h.at > 1000 or now < h.at then
+        h = { at = now, items = {}, warn = 0 }
+        if CS.healthItems then
+            local ok, items, keep, gc = pcall(CS.healthItems)
+            if ok and items then h.items, h.keep, h.gc = items, keep, gc end
+        end
+        for _, it in ipairs(h.items) do
+            if it.level == "warn" then h.warn = h.warn + 1 end
+        end
+        self.hcache = h
+    end
+    return h
+end
+
+-- the helper as one line of a check list
+local function helperItem()
+    local pc = CS.pc
+    if pc.fresh and pc.helper then
+        if verLess(pc.helper, CS.HELPER_LATEST) then
+            return { level = "warn", title = T("Hi_helperOld", tostring(pc.helper), CS.HELPER_LATEST), sub = { T("Hi_setup1") } }
+        end
+        return { level = "ok", title = T("Hi_helperOn", tostring(pc.helper)), sub = {} }
+    elseif pc.present then
+        return { level = "warn", title = T("Hi_helperStopped"), sub = { T("Hi_setup3") } }
+    end
+    return { level = "info", title = T("Hi_helperNone"), sub = { T("Hi_helperNoneD") } }
+end
+
+-- ---------------------------------------------------------------- tabs (top)
+
+local PAGES = { "ov", "smooth", "ram", "shader", "check", "about" }
+local PAGE_OLD = { perf = "ov", speed = "smooth", version = "about" } -- the pages up to 1.7.1
+CookieSlicerWindow.PAGES, CookieSlicerWindow.PAGE_OLD = PAGES, PAGE_OLD
+
+local function isAdmin()
+    local ok, yes = pcall(function() return CookiePace ~= nil and getPlayer() ~= nil and CookiePace.isAdmin() end)
+    return ok and yes == true
+end
+
+function CookieSlicerWindow:drawTabs(y, h)
+    local F, W, pad = self.F, self.width, self.pad
+    self:rect(0, y, W, h, C.nav)
+    self:rect(0, y + h, W, 1, C.line)
+    local warn = self:health().warn
+    local x = pad
+    local function tab(id, right)
+        local label = T("Tab_" .. id)
+        local dot = id == "check" and warn > 0
+        local w = tw(label, F.body) + 28 + (dot and 14 or 0)
+        local tx = right and (W - pad - w) or x
+        local sel = self.page == id
+        local hover = self:mouseIn(tx, y, w, h)
+        self:text(label, tx + 14, y + math.floor((h - fh(F.body)) / 2), sel and C.mint or (hover and C.bright or C.dim), F.body)
+        if dot then self:rect(tx + w - 20, y + math.floor(h / 2) - 4, 8, 8, C.warn) end
+        if sel then self:rect(tx, y + h - 3, w, 3, C.mint) end
+        self:hit(tx, y, w, h, CookieSlicerWindow.onPage, id)
+        if not right then x = x + w end
+    end
+    for _, id in ipairs(PAGES) do tab(id, false) end
+    if isAdmin() then
+        tab("admin", true)
+    elseif self.page == "admin" then
+        self.page = "ov"
+    end
+end
+
+-- ---------------------------------------------------------------- page: overview
+
+-- the short word under a gauge, and whether it is a warning
+local function gaugeWord(id, pc)
+    if id == "ram" then
+        local used = tonumber(pc.heap_live_mb)
+        if not used or used == 0 then used = tonumber(pc.heap_used_mb) end
+        local max = tonumber(pc.heap_max_mb)
+        if not used or not max or max <= 0 then return nil end
+        local p = used * 100 / max
+        if p > 85 then return T("G_full"), true end
+        return T(p < 70 and "Y_q_enough" or "Y_q_tight"), false
+    elseif id == "pcram" then
+        local free = tonumber(pc.ram_free_mb)
+        if not free then return nil end
+        if free < 1500 then return T("G_low"), true end
+        return T("Y_q_enough"), false
+    elseif id == "cpu" then
+        local cpu = tonumber(pc.cpu_total)
+        if not cpu then return nil end
+        if cpu > 90 then return T("G_cpuFull"), true end
+        return T("G_cpuOk"), false
+    elseif id == "main" then
+        local main = tonumber(pc.main_thread)
+        if not main then return nil end
+        if main >= 90 then return T("G_mainFull"), true end
+        return T(main < 70 and "G_mainOk" or "G_mainBusy"), main >= 80
+    end
+    return nil
+end
+CookieSlicerWindow.gaugeWord = gaugeWord
+
+-- which sentence the top line says: the verdict's reason, or "not in a game yet"
+local OV_GO = { main = true, uifps = true, tune = true, low_fps = true }
+local function overviewKey(tip, inGame)
+    if not inGame and (tip == "fine" or OV_GO[tip]) then return "menu" end
+    return tip
+end
+CookieSlicerWindow.overviewKey = overviewKey
+
+function CookieSlicerWindow:drawOverview(x, y0, w, fill)
+    local F, p, gap = self.F, self.pad, self.gap
+    local pc = CS.pc
+    local level, tip = CS.verdict()
+    self.tip = tip
+    local inGame = getPlayer() ~= nil
+    local key = overviewKey(tip, inGame)
+    local y = y0
+
+    -- 1. what is going on, in one line, and the button that fixes it
+    local lc = key == "menu" and C.faint or levelColor(level)
+    local vh = fh(F.title) + fh(F.small) + 22
+    self:rect(x, y, w, vh, lc, 0.08)
+    self:rect(x, y, 5, vh, lc)
+    local tx = x + 5 + p
+    if key ~= "menu" then
+        local word = T(level == "good" and "Good" or (level == "ok" and "Ok" or "Heavy"))
+        local pw, ph = tw(word, F.body) + 28, fh(F.body) + 10
+        local py = y + math.floor((vh - ph) / 2)
+        self:rect(tx, py, pw, ph, lc, 0.12)
+        self:frame(tx, py, pw, ph, lc, 1, 2)
+        self:textC(word, tx + pw / 2, py + 5, lc, F.body)
+        self:tipAt(tx, py, pw, ph, "state")
+        tx = tx + pw + p
+    end
+    local rec, max = tonumber(pc.heap_recommend_mb), tonumber(pc.heap_max_mb) or 0
+    if pc.heap_next_mb and tonumber(pc.heap_next_mb) then self.fixDone = T("RamQueued", gb(pc.heap_next_mb)) end
+    local sub = T("Ov_S_" .. key)
+    local bl, bfn, barg
+    if key == "ram_heap" then
+        if self.fixDone then
+            sub = self.fixDone
+        elseif rec and rec > max then
+            bl, bfn, barg = T("FixRam", gb(rec)), CookieSlicerWindow.onFix, rec
+        else
+            bl, bfn, barg = T("Ov_goRam"), CookieSlicerWindow.onPage, "ram"
+        end
+    elseif OV_GO[key] then
+        bl, bfn, barg = T("Ov_goSmooth"), CookieSlicerWindow.onPage, "smooth"
+    end
+    local tr = x + w - p
+    if bl then
+        local bw, bh = tw(bl, F.body) + 32, fh(F.body) + 14
+        self:button(tr - bw, y + math.floor((vh - bh) / 2), bw, bh, bl, F.body, bfn, barg, "primary")
+        tr = tr - bw - p
+    end
+    self:text(fit(T("Ov_T_" .. key), F.title, tr - tx), tx, y + 10, C.text, F.title)
+    self:text(fit(sub, F.small, tr - tx), tx, y + 12 + fh(F.title), C.dim, F.small)
+    y = y + vh + gap
+
+    -- 2. FPS and the four numbers
+    local cx, cy, cw = self:cardOpen("ovstat", x, y, w)
+    local f = CS.fps
+    local playing = inGame and f.n > 0
+    local num = playing and tostring(round(f.avg)) or "--"
+    local sub1 = playing and T("FpsLine", tostring(round(f.min))) or T("FpsMenu")
+    self:text(num, cx, cy, C.bright, F.num)
+    local nx = cx + tw(num, F.num) + 10
+    self:text(sub1, nx, cy + fh(F.num) - fh(F.small) - 4, C.dim, F.small)
+    local fpsW = nx + tw(sub1, F.small) - cx
+    self:tipAt(cx, cy, fpsW, fh(F.num), "fps")
+    local gx0 = cx + fpsW + 2 * gap
+    local gw = math.floor((cx + cw - gx0 - 3 * gap) / 4)
+    local gh = fh(F.small) + 6 + 8 + 4 + fh(F.small)
+    local gy = cy + math.max(0, math.floor((fh(F.num) - gh) / 2))
+    for i, it in ipairs(metrics()) do
+        local mx = gx0 + (i - 1) * (gw + gap)
+        self:text(fit(it.label, F.small, gw - tw(it.value, F.small) - 8), mx, gy, C.text, F.small)
+        self:textR(it.value, mx + gw, gy, it.vc or C.text, F.small)
+        local by = gy + fh(F.small) + 6
+        self:rect(mx, by, gw, 8, C.track)
+        if it.frac2 then self:rect(mx, by, math.floor(gw * clamp(it.frac2, 0, 1)), 8, it.color, 0.3) end
+        if it.frac then self:rect(mx, by, math.floor(gw * clamp(it.frac, 0, 1)), 8, it.color) end
+        if pc.fresh then
+            local word, bad = gaugeWord(it.id, pc)
+            if word then self:text(fit(word, F.small, gw), mx, by + 12, bad and C.warn or C.dim, F.small) end
+        end
+        self:tipAt(mx, gy, gw, gh, it.id)
+    end
+    local sy = cy + math.max(fh(F.num), gh)
+    if not pc.fresh then
+        sy = self:para(T(pc.present and "HelperStopped" or "NoHelper"), cx, sy + 6, cw, C.dim, F.small)
+    end
+    y = self:cardClose("ovstat", y, sy) + gap
+
+    -- 3. left: the levels. right: what needs a look
+    local half = math.floor((w - gap) / 2)
+    local top = y
+    local qx, qy, qw = self:cardOpen("ovquick", x, top, half)
+    local yq = self:label(T("Ov_quick"), qx, qy)
+    yq = self:presets(qx, yq, qw) + gap - 2
+    local e = CS.tuneEstimate()
+    local ms = CS.measure
+    if e.changed then
+        local mb = ms and ms.mainBefore
+        local v = mb and T("E_mainFromTo", tostring(mb), tostring(round(mb * (1 - e.saving))))
+            or T("E_mainPct", tostring(math.max(1, round(e.saving * 100))))
+        self:text(fit(T("Ov_est"), F.small, qw - tw(v, F.small) - 10), qx, yq, C.dim, F.small)
+        self:textR(v, qx + qw, yq, C.bright, F.small)
+        yq = yq + fh(F.small) + 6
+    end
+    local mline
+    if ms and ms.before and ms.after then
+        mline = T("MeasDone", tostring(round(ms.before)), tostring(round(ms.after)))
+    elseif ms and ms.before then
+        mline = T("MeasWait", tostring(round(ms.before)))
+    elseif ms and ms.after then
+        mline = T("MeasAfterOnly", tostring(round(ms.after)))
+    elseif not inGame then
+        mline = T("MeasMenu")
+    elseif ms then
+        mline = T("MeasNoBefore")
+    else
+        mline = T("MeasNone")
+    end
+    local ml = T("Meas") .. " "
+    self:text(ml, qx, yq, C.mint, F.small)
+    yq = self:para(mline, qx + tw(ml, F.small), yq, qw - tw(ml, F.small), C.text, F.small)
+    if self.tuneMsg then yq = self:para(self.tuneMsg, qx, yq + 4, qw, C.mint, F.small) end
+
+    local lx, ly, lw = self:cardOpen("ovlook", x + half + gap, top, w - half - gap)
+    local h = self:health()
+    local hi = helperItem()
+    local n = h.warn + (hi.level == "warn" and 1 or 0)
+    local yl = self:label(n > 0 and T("Ov_look", tostring(n)) or T("Ov_lookNone"), lx, ly)
+    local shown = 0
+    for _, it in ipairs(h.items) do
+        if it.level == "warn" and shown < 3 then
+            yl = self:statRow(lx, yl, lw, it, shown == 0, true, "check")
+            shown = shown + 1
+        end
+    end
+    yl = self:statRow(lx, yl, lw, hi, shown == 0, false, "about")
+
+    local b = math.max(yq + p, yl + p, fill)
+    self:cardClose("ovquick", top, yq, b)
+    return self:cardClose("ovlook", top, yl, b)
+end
+
+-- ---------------------------------------------------------------- page: make it smooth
+
+-- the helper's speed-ups: the game looks the same with them
+function CookieSlicerWindow:boostRows(x, y, w)
+    local F = self.F
+    local pc = CS.pc
+    -- set up at the game start: switched off at the start = from the next start
+    local setUp = pc.speed_classes ~= nil
+    local now = tostring(pc.speed_now) == "1"
+    local nextOn = tostring(pc.speed_next) ~= "0"
+    if CS.speedAsked ~= nil then -- until the helper has read it
+        nextOn = CS.speedAsked == 1
+        now = setUp and nextOn
+    end
+    local yours
+    if now then
+        local parts = {}
+        local ev = pct(pc.speed_ev_fast, pc.speed_ev_searched)
+        if ev then parts[#parts + 1] = T("Ver_speedEv", tostring(ev)) end
+        parts[#parts + 1] = T("Ver_speedErr", count(pc.speed_err_cut))
+        if tostring(pc.speed_main) == "1" then parts[#parts + 1] = T("Ver_speedEnt", count(pc.speed_ent_fast)) end
+        yours = T("Ver_speedSince") .. " " .. table.concat(parts, " | ")
+    end
+    y = self:optRow(x, y, w, { title = T("Sm_speed"), desc = T("Sm_speedD"), first = true,
+        when = nextOn and T(now and "W_running" or "W_restart") or nil, whenWarn = nextOn and not now,
+        tip = { title = T("Sm_speed"), body = T("Ver_speedNote"), yours = yours },
+        on = nextOn, fn = CookieSlicerWindow.onSpeed, arg = not nextOn })
+    if pc.speed_failed then
+        y = self:para(T("Ver_speedPart", tostring(pc.speed_failed)), x + 4, y, w - 8, C.warn, F.small) + 4
+    end
+
+    -- smoother driving + zombies in 3D (helper 1.4.0)
+    if not CS.helperHas(CS.SMOOTH_HELPER_MIN) then
+        self:rect(x, y, w, 1, C.track)
+        y = self:para(T("Ver_smoothOld", tostring(pc.helper), CS.SMOOTH_HELPER_MIN), x + 4, y + 8, w - 8, C.warn, F.small) + 4
+    elseif pc.fresh and pc.aside and string.find("," .. tostring(pc.aside) .. ",", ",smooth,", 1, true) then
+        self:rect(x, y, w, 1, C.track) -- another optimizer does these jobs: the Check tab says which
+        y = self:para(T("Sm_aside"), x + 4, y + 8, w - 8, C.dim, F.small) + 4
+    elseif pc.fresh and pc.smooth_classes == nil then -- the helper could not set it up at this start
+        self:rect(x, y, w, 1, C.track)
+        y = self:para(T("Ver_smoothPart", "IsoChunkMap, IsoWorld"), x + 4, y + 8, w - 8, C.warn, F.small) + 4
+    else
+        local on = smoothValue(pc, "chunk_ms", 4) > 0
+        local since = on and pc.chunks_done and T("Ver_smoothSince", count(pc.chunks_done), count(pc.chunks_waited)) or nil
+        y = self:optRow(x, y, w, { title = T("Sm_drive"), desc = T("Sm_driveD"), when = T("W_now"),
+            tip = { title = T("Sm_drive"), body = T("Ver_smoothDriveNote"), yours = since },
+            on = on, fn = CookieSlicerWindow.onSmoothDrive, arg = not on })
+        self:rect(x, y, w, 1, C.track)
+        local y3 = y
+        self:text(fit(T("Sm_3d"), F.body, w - 8), x + 4, y + 8, C.text, F.body)
+        local yy = self:para(T("Sm_3dD"), x + 4, y + 9 + fh(F.body), w - 8, C.dim, F.small) + 4
+        local now3d = smoothValue(pc, "zombies3d", 510)
+        local bh = fh(F.body) + 10
+        local bx = x + 4
+        for _, n in ipairs(CookieSlicerWindow.ZOMBIES_3D) do
+            local label = n == 510 and T("Ver_smooth3dGame", n) or tostring(n)
+            local bw = math.max(tw(label, F.body) + 20, 56)
+            self:button(bx, yy, bw, bh, label, F.body, CookieSlicerWindow.onZombies3d, n, n == now3d and "primary" or "normal")
+            bx = bx + bw + 6
+        end
+        self:tipAt(x, y3, w, yy - y3, { title = T("Sm_3d"), body = T("Ver_smooth3dNote") })
+        y = yy + bh + 8
+        if pc.smooth_failed then
+            y = self:para(T("Ver_smoothPart", tostring(pc.smooth_failed)), x + 4, y, w - 8, C.warn, F.small) + 4
+        end
+    end
+
+    -- skip the logos at the game start (helper 1.7.0)
+    if CS.helperHas(CS.GC_HELPER_MIN) and pc.logo_next ~= nil then
+        local ls = tostring(pc.logo_skip or "")
+        local nextOn2 = tostring(pc.logo_next) ~= "0"
+        if CS.logoAsked ~= nil and CS.logoAskedT and getTimestampMs() - CS.logoAskedT < 6000 then nextOn2 = CS.logoAsked == 1 end
+        local said
+        if ls == "on" and pc.boot_ms then
+            said = T("Hl_logo", string.format("%.1f", (tonumber(pc.boot_ms) or 0) / 1000))
+        elseif ls ~= "" and ls ~= "on" and ls ~= "wait" then
+            said = T("Hl_logoOff", ls)
+        end
+        y = self:optRow(x, y, w, { title = T("Sm_logo"), desc = T("Sm_logoD"), when = T("W_restart"), whenWarn = true,
+            tip = { title = T("Sm_logo"), body = T("Sm_logoNote"), yours = said },
+            on = nextOn2, fn = CookieSlicerWindow.onLogo, arg = not nextOn2 })
+    end
+    return y
+end
+
+function CookieSlicerWindow:drawSmoothPage(x, y0, w, fill)
+    local F, p, gap = self.F, self.pad, self.gap
+    local pc = CS.pc
+    local cx, cy, cw = self:cardOpen("smpre", x, y0, w)
+    local y = self:presets(cx, cy, cw)
+    if self.tuneMsg then y = self:para(self.tuneMsg, cx, y + 2, cw, C.mint, F.small) end
+    y = self:cardClose("smpre", y0, y) + gap
+    local half = math.floor((w - gap) / 2)
+    local top = y
+
+    local lx, ly, lw = self:cardOpen("smboost", x, top, half)
+    local yl = self:label(T("Sm_boost"), lx, ly)
+    if not CS.helperHas(CS.SPEED_HELPER_MIN) then
+        local need = pc.fresh and pc.helper and T("Ver_speedOld", tostring(pc.helper), CS.SPEED_HELPER_MIN)
+            or T(pc.present and "HelperStopped" or "Ver_speedNone", CS.SPEED_HELPER_MIN)
+        yl = self:para(need, lx, yl, lw, C.warn, F.small) + 4
+        yl = self:para(T("Sm_boostNeed"), lx, yl, lw, C.dim, F.small)
+    else
+        yl = self:boostRows(lx, yl, lw)
+    end
+
+    -- the game's own options: a little less to look at for a smoother game
+    local rx, ry, rw = self:cardOpen("smtrade", x + half + gap, top, w - half - gap)
+    local yr = self:label(T("Sm_trade"), rx, ry)
+    for i, item in ipairs(CS.TUNE) do
+        local good = CS.tuneIsGood(item)
+        local o = { title = T("Tune_" .. item.id), first = i == 1 }
+        if good == nil then
+            o.na = T("NA")
+        else
+            o.desc = T("TuneD_" .. item.id)
+            o.on, o.fn, o.arg = good, CookieSlicerWindow.onToggle, item.id
+            o.when, o.whenWarn = T(item.restart and "W_restart" or "W_now"), item.restart == true
+        end
+        yr = self:optRow(rx, yr, rw, o)
+    end
+    local b = math.max(yl + p, yr + p, fill)
+    self:cardClose("smboost", top, yl, b)
+    return self:cardClose("smtrade", top, yr, b)
+end
+
+-- ---------------------------------------------------------------- page: RAM
+
+function CookieSlicerWindow:drawRamPage(x, y0, w, fill)
+    local F, p, gap = self.F, self.pad, self.gap
+    local pc = CS.pc
+    local cx, cy, cw = self:cardOpen("rampick", x, y0, w)
+    local y = self:label(T("Ram_pick"), cx, cy)
+    local max, nxt = tonumber(pc.heap_max_mb), tonumber(pc.heap_next_mb)
+    if CS.helperHas(CS.RAM_HELPER_MIN) and max then
+        y = self:drawHeapPick(cx, y + 4, cw, 0) - self.gap
+    elseif pc.fresh and max then
+        y = self:para(nxt and T("Ver_heapNow", gb(max), gb(nxt)) or T("Ver_heapNowSame", gb(max)), cx, y, cw, C.text, F.body)
+    else
+        y = self:para(T(pc.present and "HelperStopped" or "NoHelper"), cx, y, cw, C.dim, F.small)
+    end
+    y = self:cardClose("rampick", y0, y) + gap
+    local half = math.floor((w - gap) / 2)
+    local top = y
+    local has = CS.helperHas(CS.JOIN_HELPER_MIN)
+
+    -- left: the two switches
+    local lx, ly, lw = self:cardOpen("ramopt", x, top, half)
+    local yl = self:label(T("Ram_opts"), lx, ly)
+    if not has then
+        yl = self:para(T(pc.fresh and "Ver_ramsaveOld" or "Ver_ramsaveNone"), lx, yl, lw, C.dim, F.small)
+    else
+        -- savers: what this game runs with, and what the next start will use
+        local now = tostring(pc.ramsave_now) == "1"
+        local nextOn = tostring(pc.ramsave_next) ~= "0"
+        if CS.ramsaveAsked ~= nil then nextOn = CS.ramsaveAsked == 1 end
+        local when, warn
+        if nextOn then
+            when, warn = T(now and "W_running" or "W_restart"), not now
+        elseif now then
+            when, warn = T("W_restart"), true
+        end
+        -- held for the game's data (Windows counts this) and really in use after the last clean-up
+        local held = tonumber(pc.heap_committed_mb)
+        local live = tonumber(pc.heap_live_mb)
+        if not live or live == 0 then live = tonumber(pc.heap_used_mb) end
+        local soft = tonumber(pc.soft_max_mb)
+        local ramWin = held and live and (soft and T("Ver_ramWinV2", gb(held), gb(live), gb(soft)) or T("Ver_ramWinV", gb(held), gb(live))) or nil
+        yl = self:optRow(lx, yl, lw, { title = T("Ver_ramsave"), desc = T("Ram_saveD"), first = true, when = when, whenWarn = warn,
+            tip = { title = T("Ver_ramsave"), body = T("Ver_ramsaveNote"), yours = ramWin },
+            on = nextOn, fn = CookieSlicerWindow.onRamSave, arg = not nextOn })
+        local h = self:health()
+        if h.gc ~= nil then
+            local nowG1 = tostring(pc.gc) == "G1"
+            local gwhen, gwarn
+            if h.gc ~= nowG1 then gwhen, gwarn = T("W_restart"), true elseif h.gc then gwhen = T("W_running") end
+            yl = self:optRow(lx, yl, lw, { title = T("Ram_gc"), desc = T("Ram_gcD"), when = gwhen, whenWarn = gwarn,
+                tip = { title = T("Ram_gc"), body = T("Hl_gcNote"),
+                        yours = T("Hl_gc", nowG1 and "G1" or T("Hl_gcOwn", tostring(pc.gc or "?")), tostring(pc.gc_ms_per_min or 0)) },
+                on = h.gc, fn = CookieSlicerWindow.onGc, arg = not h.gc })
+            if tostring(pc.gc_start_note) == "failed" then
+                yl = self:para(T("Hl_gcFailed"), lx + 4, yl, lw - 8, C.warn, F.small) + 4
+            end
+        end
+        if ramWin then
+            self:rect(lx, yl, lw, 1, C.track)
+            yl = self:para(T("Ver_ramWin") .. ": " .. ramWin, lx + 4, yl + 8, lw - 8, C.dim, F.small)
+        end
+    end
+
+    -- right: what uses the RAM (on request; the game stops for a moment)
+    local rx, ry, rw = self:cardOpen("ramwhat", x + half + gap, top, w - half - gap)
+    local yr = self:label(T("Ver_heapReport"), rx, ry)
+    if not has then
+        yr = self:para(T(pc.fresh and "Ver_ramsaveOld" or "Ver_ramsaveNone"), rx, yr, rw, C.dim, F.small)
+    else
+        yr = self:para(T("Ram_whatD"), rx, yr, rw, C.dim, F.small) + 6
+        local st = tostring(pc.heap_report or "idle")
+        local asked = CS.heapAskedT and (tonumber(pc.heap_report_t) or 0) < CS.heapAskedT and getTimestampMs() - CS.heapAskedT < 20000
+        local running = st == "running" or asked
+        local label = T(running and "Ver_heapRunning" or "Ver_heapBtn")
+        local bh = fh(F.body) + 12
+        self:button(rx, yr, math.min(rw, tw(label, F.body) + 36), bh, label, F.body,
+            running and function() end or CookieSlicerWindow.onHeapReport, nil, running and "normal" or "primary")
+        yr = yr + bh + 8
+        local d = heapData(pc)
+        if string.sub(st, 1, 6) == "failed" then
+            yr = self:para(T("Ver_heapFailed", string.sub(st, 9)), rx, yr, rw, C.warn, F.small)
+        elseif not d then
+            yr = self:para(T("Ver_heapNone"), rx, yr, rw, C.dim, F.small)
+        else
+            local objects = round1((tonumber(d.total_objects) or 0) / 1000000)
+            yr = self:para(T("Ver_heapTotal", gb(tonumber(d.total_mb) or 0), tostring(objects)), rx, yr, rw, C.soft, F.small) + 4
+            -- the biggest groups, two columns
+            local colW = math.floor((rw - gap) / 2)
+            local n = math.min(8, tonumber(d.gn) or 0)
+            local rows = math.ceil(n / 2)
+            for i = 1, n do
+                local bytes, name = string.match(tostring(d["g" .. i] or ""), "^(%d+)|(.+)$")
+                if bytes then
+                    local col, r = math.floor((i - 1) / rows), (i - 1) % rows
+                    local gx, gy = rx + col * (colW + gap), yr + r * (fh(F.small) + 2)
+                    local v = size(bytes)
+                    self:text(fit(name, F.small, colW - tw(v, F.small) - 12), gx, gy, C.text, F.small)
+                    self:textR(v, gx + colW, gy, C.mint, F.small)
+                end
+            end
+            yr = yr + rows * (fh(F.small) + 2)
+        end
+    end
+    local b = math.max(yl + p, yr + p, fill)
+    self:cardClose("ramopt", top, yl, b)
+    return self:cardClose("ramwhat", top, yr, b)
+end
+
+-- ---------------------------------------------------------------- page: check
+
+function CookieSlicerWindow:drawCheckPage(x, y0, w, fill)
+    local F, p, gap = self.F, self.pad, self.gap
+    local pc = CS.pc
+    local half = math.floor((w - gap) / 2)
+    local h = self:health()
+
+    -- left: what happened since the game started
+    local lx, ly, lw = self:cardOpen("chk", x, y0, half)
+    local yl = self:label(T("Chk_since"), lx, ly)
+    if #h.items == 0 then yl = self:para(T("Chk_none"), lx, yl, lw, C.dim, F.small) end
+    for i, it in ipairs(h.items) do
+        yl = self:statRow(lx, yl, lw, it, i == 1)
+        if it.id == "other" and h.keep ~= nil then
+            yl = self:optRow(lx + 22, yl - 4, lw - 22, { title = T("Hl_keep"), first = true,
+                tip = { title = T("Hl_keep"), body = T("Hl_keepNote") },
+                on = h.keep, fn = CookieSlicerWindow.onKeepMine, arg = not h.keep })
+        elseif it.copy then
+            local bl = T(self.copied == it.copy and "Chk_copied" or "Chk_copy")
+            local bh = fh(F.small) + 10
+            self:button(lx + 22, yl - 2, tw(bl, F.small) + 28, bh, bl, F.small, CookieSlicerWindow.onCopy, it.copy, "normal")
+            yl = yl + bh + 6
+        end
+    end
+
+    -- right: things to send to the admins
+    local rx, ry, rw = self:cardOpen("chksend", x + half + gap, y0, w - half - gap)
+    local yr = self:label(T("Chk_send"), rx, ry)
+    self:text(fit(T("Ver_rec"), F.body, rw - 8), rx + 4, yr + 2, C.text, F.body)
+    yr = self:para(T("Ver_recNote"), rx + 4, yr + 4 + fh(F.body), rw - 8, C.dim, F.small) + 6
+    if not CS.helperHas(CS.SPEED_HELPER_MIN) then
+        yr = self:para(T("Chk_recNeed"), rx + 4, yr, rw - 8, C.warn, F.small)
+    else
+        local st = tostring(pc.rec or "idle")
+        local starting = CS.recAskedT and st ~= "running" and getTimestampMs() - CS.recAskedT < 6000
+            and (tonumber(pc.rec_t) or 0) < CS.recAskedT
+        local running = st == "running" or starting
+        local label
+        if st == "running" then label = T("Ver_recRunning", mmss(pc.rec_left_s))
+        elseif starting then label = T("Ver_recStarting")
+        else label = T("Ver_recBtn") end
+        local bh = fh(F.body) + 12
+        self:button(rx + 4, yr, math.min(rw - 8, tw(label, F.body) + 36), bh, label, F.body,
+            running and function() end or CookieSlicerWindow.onRecord, nil, running and "normal" or "primary")
+        yr = yr + bh + 8
+        if string.sub(st, 1, 6) == "failed" then
+            yr = self:para(T("Ver_recFailed", string.sub(st, 9)), rx + 4, yr, rw - 8, C.warn, F.small)
+        elseif st == "done" and pc.rec_file and not running then
+            yr = self:para(T("Ver_recDone", tostring(pc.rec_file), tostring(pc.rec_mb or 1)), rx + 4, yr, rw - 8, C.mint, F.small)
+        end
+    end
+    yr = yr + 6
+    self:rect(rx, yr, rw, 1, C.track)
+    yr = self:para(T("Chk_files"), rx + 4, yr + 8, rw - 8, C.soft, F.small) + 2
+    for _, name in ipairs({ "console.txt", "Lua/CookieSlicer_errors.txt", "Lua/CookieSlicer_stalls.txt", "Lua/CookieSlicer_heap.txt" }) do
+        self:text("Zomboid/" .. name, rx + 16, yr, C.dim, F.small)
+        yr = yr + fh(F.small) + 2
+    end
+
+    local b = math.max(yl + p, yr + p, fill)
+    self:cardClose("chk", y0, yl, b)
+    return self:cardClose("chksend", y0, yr, b)
+end
+
+-- ---------------------------------------------------------------- page: admins
+
+-- Cookie Pace and the Lua measurement: in game, admins only (players never see the tab)
+function CookieSlicerWindow:drawAdminPage(x, y0, w)
+    local cx, cy, cw = self:cardOpen("adm", x, y0, w)
+    local y = self:label(T("Adm_only"), cx, cy)
+    if isAdmin() then y = self:drawPace(cx, y, cw) end
+    return self:cardClose("adm", y0, y)
+end
+
+function CookieSlicerWindow:drawPage(x, y, w, fill)
+    local pg = self.page
+    if pg == "smooth" then return self:drawSmoothPage(x, y, w, fill) end
+    if pg == "ram" then return self:drawRamPage(x, y, w, fill) end
+    if pg == "check" then return self:drawCheckPage(x, y, w, fill) end
+    if pg == "about" then return self:drawAbout(x, y, w) end
+    if pg == "admin" then return self:drawAdminPage(x, y, w) end
+    if pg == "shader" then
+        local b = math.max(self:drawShader(x, y, w), fill)
+        self.lastH.shreq, self.lastH.shlooks, self.lastH.shbasic = b - y, b - y, b - y
+        return b
+    end
+    return self:drawOverview(x, y, w, fill)
 end
 
 -- ---------------------------------------------------------------- explanations
@@ -1490,22 +1710,35 @@ end
 function CookieSlicerWindow:drawTip(t)
     local F = self.F
     self.glass = false -- explanations stay solid (easy to read)
-    local title = T("TipT_" .. t.id, levelWord((CS.verdict())))
-    local lines = {}
-    for line in string.gmatch(T("TipB_" .. t.id) .. "\n", "(.-)\n") do lines[#lines + 1] = line end
-    local yl = T("Yours") .. " "
-    local yours = yoursText(self, t.id)
+    local title, lines, yl, yours
+    if type(t.id) == "table" then -- a row's own explanation (optRow): the long text, wrapped
+        title, lines = tostring(t.id.title or ""), {}
+        local maxW = math.min(self.width - 80, math.max(420, fh(F.small) * 34))
+        for part in string.gmatch(tostring(t.id.body or "") .. "\n", "(.-)\n") do
+            for _, l in ipairs(wrap(part, F.small, maxW)) do lines[#lines + 1] = l end
+        end
+        yl, yours = "", t.id.yours
+        if yours then yours = fit(yours, F.small, maxW) end
+    else
+        title = T("TipT_" .. t.id, levelWord((CS.verdict())))
+        lines = {}
+        for line in string.gmatch(T("TipB_" .. t.id) .. "\n", "(.-)\n") do lines[#lines + 1] = line end
+        yl = T("Yours") .. " "
+        yours = yoursText(self, t.id)
+    end
     local w = tw(title, F.body)
     for _, l in ipairs(lines) do w = math.max(w, tw(l, F.small)) end
-    w = math.max(w, tw(yl, F.small) + tw(yours, F.small))
+    if yours then w = math.max(w, tw(yl, F.small) + tw(yours, F.small)) end
     w = math.min(w + 32, self.width - 16)
     local lh = fh(F.small) + 2
-    local h = 12 + fh(F.body) + 6 + #lines * lh + 8 + 1 + 8 + fh(F.small) + 12
+    local h = 12 + fh(F.body) + 6 + #lines * lh + 12
+    if yours then h = h + 8 + 1 + 8 + fh(F.small) end
     local x = t.x
     if x + w > self.width - 8 then x = self.width - 8 - w end
     if x < 8 then x = 8 end
     local y = t.y + t.h + 8
     if y + h > self.height - 8 then y = t.y - h - 8 end
+    if y < 4 then y = 4 end
     self:rect(x, y, w, h, C.nav)
     self:frame(x, y, w, h, C.mint, 1)
     local yy = y + 12
@@ -1515,6 +1748,7 @@ function CookieSlicerWindow:drawTip(t)
         self:text(l, x + 16, yy, C.soft, F.small)
         yy = yy + lh
     end
+    if not yours then return end
     yy = yy + 8
     self:rect(x + 16, yy, w - 32, 1, C.line)
     yy = yy + 8
@@ -1533,8 +1767,9 @@ function CookieSlicerWindow:render()
         self:drawCompare()
         return
     end
-    local F, pad, gap, W = self.F, self.pad, self.gap, self.width
-    -- header
+    local F, pad, W, H = self.F, self.pad, self.width, self.height
+    local inGame = getPlayer() ~= nil
+    -- header: name, then from the right: close, see-through, mini bar (the last two in game only)
     local hh = self.headH
     self:rect(0, 0, W, hh, C.head)
     self:rect(0, hh, W, 2, C.mint)
@@ -1542,50 +1777,49 @@ function CookieSlicerWindow:render()
     self:rect(pad, ty + 3, 8, fh(F.title) - 6, C.mint)
     self:text("COOKIE SLICER", pad + 20, ty, C.mint, F.title)
     local sy = ty + fh(F.title) - fh(F.small) - 2
-    self:text(T("Sub"), pad + 20 + tw("COOKIE SLICER", F.title) + 16, sy, C.dim, F.small)
-    local cl = T("Close", keyName())
-    local bw, bh = tw(cl, F.body) + 36, fh(F.body) + 12
-    self:button(W - pad - bw, math.floor((hh - bh) / 2), bw, bh, cl, F.body, CookieSlicerWindow.onClose, nil, "ghost")
-    local vx = W - pad - bw - 16
-    if getPlayer() ~= nil then
-        -- see-through / solid (in game only)
-        local gl = T("Glass", T(tonumber(CS.settings.glass) == 1 and "Glass_on" or "Glass_off"))
-        local gw = tw(gl, F.small) + 24
-        local gy = math.floor((hh - (fh(F.small) + 10)) / 2)
-        self:button(vx - gw, gy, gw, fh(F.small) + 10, gl, F.small, CookieSlicerWindow.onGlass, nil, "ghost")
-        vx = vx - gw - 16
+    local subX = pad + 20 + tw("COOKIE SLICER", F.title) + 16
+    local bh = fh(F.small) + 10
+    local by = math.floor((hh - bh) / 2)
+    local vx = W - pad
+    local function headButton(label, fn)
+        local bw = tw(label, F.small) + 24
+        self:button(vx - bw, by, bw, bh, label, F.small, fn, nil, "ghost")
+        vx = vx - bw - 8
     end
-    self:textR("v" .. CS.VERSION, vx, sy, C.faint, F.small)
+    headButton(T("Close", keyName()), CookieSlicerWindow.onCloseAll)
+    if inGame then
+        headButton(T("Glass", T(tonumber(CS.settings.glass) == 1 and "Glass_on" or "Glass_off")), CookieSlicerWindow.onGlass)
+        headButton(T("Mini"), CookieSlicerWindow.onMini)
+    end
+    local ver = "v" .. CS.VERSION
+    if subX + tw(T("Sub"), F.small) + 16 + tw(ver, F.small) < vx then
+        self:text(T("Sub"), subX, sy, C.dim, F.small)
+        self:textR(ver, vx - 4, sy, C.faint, F.small)
+    end
 
-    -- body
-    local top = hh + 2 + pad
-    local x1 = pad + self.navW + gap
-    local bottom
-    if self.page == "shader" then
-        bottom = self:drawShader(x1, top, self.colW * 2 + gap)
-    elseif self.page == "version" then
-        bottom = self:drawVersion(x1, top, self.colW * 2 + gap)
-    elseif self.page == "speed" then
-        bottom = self:drawSpeedPage(x1, top, self.colW * 2 + gap)
-    else
-        local b1 = self:drawLive(x1, top, self.colW)
-        local b2 = self:drawTune(x1 + self.colW + gap, top, self.colW)
-        bottom = math.max(b1, b2)
+    -- tabs
+    local tabY = hh + 2
+    self:drawTabs(tabY, self.tabH)
+
+    -- the tab's content: it scrolls inside this part
+    local bodyY = tabY + self.tabH + 1
+    local bodyH = H - bodyY - 1
+    local sc = self.scroll[self.page] or 0
+    local y0 = bodyY + pad - sc
+    self.clip = { bodyY, bodyY + bodyH }
+    if not self.dry then self:setStencilRect(0, bodyY, W, bodyH) end
+    local bottom = self:drawPage(pad, y0, W - 2 * pad, y0 + bodyH - 2 * pad)
+    if not self.dry then self:clearStencilRect() end
+    self.clip = nil
+    local contentH = bottom - y0 + 2 * pad
+    self.maxScroll = math.max(0, contentH - bodyH)
+    if sc > self.maxScroll then self.scroll[self.page] = self.maxScroll end
+    if self.maxScroll > 0 then -- there is more below: a thin bar on the right edge
+        local th = math.max(24, math.floor(bodyH * bodyH / contentH))
+        local tyy = bodyY + math.floor((bodyH - th) * math.min(sc, self.maxScroll) / self.maxScroll)
+        self:rect(W - 5, bodyY, 4, bodyH, C.track)
+        self:rect(W - 5, tyy, 4, th, C.mint, 0.8)
     end
-    local navMin = 20 + fh(F.small) + 4 * (fh(F.title) + fh(F.small) + 34) + 2 * fh(F.small) + 40
-    bottom = math.max(bottom, top + navMin)
-    -- same window size on every page (the tallest one); cards fill it
-    if self.minH then bottom = math.max(bottom, self.minH - pad) end
-    if not self.dry then
-        if self.page == "perf" then
-            self.lastH.live, self.lastH.tune = bottom - top, bottom - top
-        elseif self.page == "shader" then
-            self.lastH.shreq, self.lastH.shlooks, self.lastH.shbasic = bottom - top, bottom - top, bottom - top
-        else
-            self.lastH[self.page] = bottom - top
-        end
-    end
-    self:drawNav(pad, top, self.navW, bottom - top)
 
     -- the explanation under the mouse
     if not self.dry then
@@ -1597,14 +1831,13 @@ function CookieSlicerWindow:render()
             end
         end
     end
+end
 
-    -- grow / shrink to what is shown; stay on screen
-    local need = bottom + pad
-    if math.abs(need - self.height) > 1 then
-        self:setHeight(need)
-        local sh = getCore():getScreenHeight()
-        if self.y + need > sh then self:setY(math.max(0, sh - need)) end
-    end
+function CookieSlicerWindow:onMouseWheel(del)
+    if self.compare then return true end
+    local sc = (self.scroll[self.page] or 0) + del * math.max(40, fh(self.F.body) * 3)
+    self.scroll[self.page] = clamp(sc, 0, self.maxScroll or 0)
+    return true
 end
 
 -- ---------------------------------------------------------------- clicks
@@ -1614,6 +1847,22 @@ function CookieSlicerWindow:onClose()
     self:setVisible(false)
     self:removeFromUIManager()
     CookieSlicerWindow.instance = nil
+    -- in game with the mini bar chosen: it comes back when the window closes
+    if CookieSlicerMini and getPlayer() ~= nil and tonumber(CS.settings.mini) == 1 then CookieSlicerMini.show() end
+end
+
+-- the Close button: the window and the mini bar both go
+function CookieSlicerWindow:onCloseAll()
+    CS.settings.mini = 0
+    CS.saveSettings()
+    self:onClose()
+end
+
+-- "Mini bar": the window shrinks to a small strip (FPS, the level, game RAM)
+function CookieSlicerWindow:onMini()
+    CS.settings.mini = 1
+    CS.saveSettings()
+    self:onClose()
 end
 
 function CookieSlicerWindow:onGlass()
@@ -1651,6 +1900,7 @@ end
 
 function CookieSlicerWindow:onPage(id)
     self.page = id
+    if id == "admin" then return end -- not remembered: players never see it
     CS.settings.page = id
     CS.saveSettings()
 end
@@ -1798,40 +2048,135 @@ function CookieSlicerWindow:onMouseUpOutside(x, y)
     self:setCapture(false)
 end
 
--- big fonts when the tallest page fits the screen, the smaller set otherwise
+-- small text; the bigger set on tall screens (1440p and up)
 function CookieSlicerWindow.toggle()
     local w = CookieSlicerWindow.instance
     if w then
         w:onClose()
         return
     end
+    if CookieSlicerMini then CookieSlicerMini.hide() end
     local core = getCore()
     local sw, sh = core:getScreenWidth(), core:getScreenHeight()
-    local function make(fonts)
-        local o = CookieSlicerWindow:new(0, 0, fonts, sw)
-        o:initialise()
-        o.dry = true
-        local page = o.page
-        local tallest = 0
-        for _, p in ipairs({ "perf", "shader", "version", "speed" }) do
-            o.page = p
-            o:render()
-            o:render()
-            tallest = math.max(tallest, o.height)
-        end
-        o.page = page
-        o.dry = false
-        o.minH = tallest
-        o:setHeight(tallest)
-        return o
-    end
-    w = make(FONTS_BIG)
-    if w.height > sh - 40 or w.colW < 420 then w = make(FONTS_SMALL) end
+    w = CookieSlicerWindow:new(0, 0, sh >= 1300 and FONTS_WIN_BIG or FONTS_WIN, sw, sh)
+    w:initialise()
     w:setX(math.floor((sw - w.width) / 2))
     w:setY(math.max(0, math.floor((sh - w.height) / 2)))
     w:addToUIManager()
     w:bringToTop()
     CookieSlicerWindow.instance = w
+end
+
+-- ================================================================ mini bar (in game, 1.8.0)
+
+-- FPS, the level and the game's RAM in one small strip. Drag it anywhere; a click opens
+-- the window again.
+CookieSlicerMini = ISPanel:derive("CookieSlicerMini")
+
+local MINI_NUM, MINI_FONT = UIFont.Medium, UIFont.Small
+
+-- what the strip says: { fps, word, level, ram } (ram nil without the helper)
+function CookieSlicerMini.parts()
+    local level = CS.verdict()
+    local f, pc = CS.fps, CS.pc
+    local out = { fps = (f and f.n and f.n > 0) and tostring(round(f.avg)) or "--", level = level,
+                  word = T(level == "good" and "Good" or (level == "ok" and "Ok" or "Heavy")) }
+    if pc and pc.fresh then
+        local used = tonumber(pc.heap_live_mb)
+        if not used or used == 0 then used = tonumber(pc.heap_used_mb) end
+        local max = tonumber(pc.heap_max_mb)
+        if used and max and max > 0 then out.ram = T("Mini_ram", tostring(round(used * 100 / max))) end
+    end
+    return out
+end
+
+function CookieSlicerMini:new(x, y)
+    local o = ISPanel:new(x, y, 200, fh(MINI_NUM) + 10)
+    setmetatable(o, self)
+    self.__index = self
+    o.backgroundColor = { r = C.bg[1], g = C.bg[2], b = C.bg[3], a = 0.88 }
+    o.borderColor = { r = C.mint[1], g = C.mint[2], b = C.mint[3], a = 0.9 }
+    o.down, o.moved = false, 0
+    return o
+end
+
+function CookieSlicerMini:render()
+    ISPanel.render(self)
+    local p = CookieSlicerMini.parts()
+    local c = levelColor(p.level)
+    local h = self.height
+    local sy = math.floor((h - fh(MINI_FONT)) / 2)
+    local x = 10
+    self:drawText(p.fps, x, math.floor((h - fh(MINI_NUM)) / 2), C.bright[1], C.bright[2], C.bright[3], 1, MINI_NUM)
+    x = x + tw(p.fps, MINI_NUM) + 6
+    self:drawText("FPS", x, sy, C.dim[1], C.dim[2], C.dim[3], 1, MINI_FONT)
+    x = x + tw("FPS", MINI_FONT) + 10
+    local pw = tw(p.word, MINI_FONT) + 16
+    self:drawRect(x, 4, pw, h - 8, 0.14, c[1], c[2], c[3])
+    self:drawRectBorder(x, 4, pw, h - 8, 1, c[1], c[2], c[3])
+    self:drawText(p.word, x + 8, sy, c[1], c[2], c[3], 1, MINI_FONT)
+    x = x + pw + 10
+    if p.ram then
+        self:drawText(p.ram, x, sy, C.dim[1], C.dim[2], C.dim[3], 1, MINI_FONT)
+        x = x + tw(p.ram, MINI_FONT) + 10
+    end
+    if math.abs(x - self.width) > 1 then self:setWidth(x) end
+end
+
+function CookieSlicerMini:onMouseDown(x, y)
+    self.down, self.moved = true, 0
+    self:setCapture(true)
+    return true
+end
+
+function CookieSlicerMini:onMouseMove(dx, dy)
+    if not self.down then return end
+    self.moved = self.moved + math.abs(dx) + math.abs(dy)
+    if self.moved > 4 then
+        local core = getCore()
+        self:setX(math.max(0, math.min(core:getScreenWidth() - self.width, self.x + dx)))
+        self:setY(math.max(0, math.min(core:getScreenHeight() - self.height, self.y + dy)))
+    end
+end
+
+function CookieSlicerMini:onMouseMoveOutside(dx, dy) self:onMouseMove(dx, dy) end
+
+function CookieSlicerMini:finish()
+    if not self.down then return end
+    self.down = false
+    self:setCapture(false)
+    if self.moved > 4 then
+        CS.settings.mx, CS.settings.my = math.floor(self.x), math.floor(self.y)
+        CS.saveSettings()
+    else
+        CookieSlicerWindow.toggle()
+    end
+end
+
+function CookieSlicerMini:onMouseUp(x, y) self:finish(); return true end
+function CookieSlicerMini:onMouseUpOutside(x, y) self:finish() end
+
+function CookieSlicerMini.show()
+    if CookieSlicerMini.instance or not getPlayer() then return end
+    local core = getCore()
+    local m = CookieSlicerMini:new(0, 0)
+    local mx, my = tonumber(CS.settings.mx) or -1, tonumber(CS.settings.my) or -1
+    if mx < 0 or my < 0 or mx > core:getScreenWidth() - 60 or my > core:getScreenHeight() - m.height then
+        mx, my = math.floor(core:getScreenWidth() / 2) - 100, 8 -- top middle; drag it anywhere
+    end
+    m:setX(mx)
+    m:setY(my)
+    m:initialise()
+    m:addToUIManager()
+    CookieSlicerMini.instance = m
+end
+
+function CookieSlicerMini.hide()
+    local m = CookieSlicerMini.instance
+    if not m then return end
+    m:setVisible(false)
+    m:removeFromUIManager()
+    CookieSlicerMini.instance = nil
 end
 
 -- ================================================================ button
@@ -1901,6 +2246,7 @@ function CookieSlicerButton:onMouseUpOutside(x, y) self:finish() end
 local function onMainMenu()
     local core = getCore()
     pcall(CS.moveOldKey)
+    CookieSlicerMini.hide()
     if CookieSlicerButton.instance then
         CookieSlicerButton.instance:removeFromUIManager()
         CookieSlicerButton.instance = nil
@@ -1964,6 +2310,8 @@ local function onGameStart()
         CookieSlicerButton.instance:removeFromUIManager()
         CookieSlicerButton.instance = nil
     end
+    CookieSlicerMini.hide()
+    if tonumber(CS.settings.mini) == 1 then CookieSlicerMini.show() end
     -- once: tell the player which key opens it
     if (tonumber(CS.settings.keyhint) or 0) < 1 then
         CS.settings.keyhint = 1

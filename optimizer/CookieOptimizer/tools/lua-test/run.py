@@ -27,6 +27,7 @@ def run(test, lang):
     rt = lua51.LuaRuntime(unpack_returned_tuples=True)
     g = rt.globals()
     g.MOD_LUA = LUA
+    g.TEST_DIR = HERE
     t = rt.eval('{}')
     for k, v in texts(lang, 'UI.json').items():
         t[k] = v

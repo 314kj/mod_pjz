@@ -1,0 +1,159 @@
+-- Stubs of the game's UI for test_ui.lua and render_ui.py (on top of prelude.lua): ISPanel
+-- records what the window draws, the real client files of the mod are loaded on it, and
+-- UI_SCENE(name) puts the game in a state (main menu, in game with a problem, all fine ...).
+DRAWS = {}
+UIFont = { Small = "Small", Medium = "Medium", Large = "Large", Massive = "Massive" }
+FONT_H = { Small = 16, Medium = 20, Large = 26, Massive = 48 }
+FONT_W = { Small = 7, Medium = 9, Large = 12, Massive = 24 }
+
+-- letters, not bytes: Thai is 3 bytes a letter, and the marks above / below a letter take no room
+local function letters(s)
+    local n, i, len = 0, 1, #s
+    while i <= len do
+        local b = string.byte(s, i)
+        if b < 128 then
+            n, i = n + 1, i + 1
+        elseif b < 224 then
+            n, i = n + 1, i + 2
+        elseif b < 240 then
+            local b2, b3 = string.byte(s, i + 1) or 0, string.byte(s, i + 2) or 0
+            local mark = b == 224 and ((b2 == 184 and (b3 == 177 or (b3 >= 180 and b3 <= 186))) or (b2 == 185 and b3 >= 135 and b3 <= 142))
+            if not mark then n = n + 1 end
+            i = i + 3
+        else
+            n, i = n + 1, i + 4
+        end
+    end
+    return n
+end
+
+MEASURE = nil -- render_ui.py puts a real font's measure here
+local TM = {
+    getFontHeight = function(self, f) return FONT_H[f] or 16 end,
+    MeasureStringX = function(self, f, s)
+        s = tostring(s)
+        if MEASURE then return MEASURE(f, s) end
+        return letters(s) * (FONT_W[f] or 7)
+    end,
+}
+function getTextManager() return TM end
+
+SCREEN_W, SCREEN_H = 1920, 1080
+MOUSE_X, MOUSE_Y = -1000, -1000
+local CORE = setmetatable({
+    getScreenWidth = function() return SCREEN_W end,
+    getScreenHeight = function() return SCREEN_H end,
+}, { __index = function() return function() return nil end end }) -- any other option of the game: nil
+function getCore() return CORE end
+PLAYER = nil
+function getPlayer() return PLAYER end
+Keyboard = { KEY_END = 207, KEY_F8 = 66, getKeyName = function(k) return k == 207 and "End" or ("Key" .. tostring(k)) end }
+CLIP = nil
+Clipboard = { setClipboard = function(s) CLIP = s end }
+function require() end
+
+UI_LIST = {}
+ISPanel = {}
+ISPanel.__index = ISPanel
+function ISPanel:derive(name)
+    local o = {}
+    setmetatable(o, self)
+    self.__index = self
+    o.Type = name
+    return o
+end
+function ISPanel:new(x, y, w, h)
+    local o = { x = x, y = y, width = w, height = h, visible = true }
+    setmetatable(o, self)
+    self.__index = self
+    return o
+end
+function ISPanel:initialise() end
+function ISPanel:addToUIManager() UI_LIST[self] = true end
+function ISPanel:removeFromUIManager() UI_LIST[self] = nil end
+function ISPanel:bringToTop() end
+function ISPanel:setVisible(v) self.visible = v end
+function ISPanel:isVisible() return self.visible end
+function ISPanel:setX(v) self.x = v end
+function ISPanel:setY(v) self.y = v end
+function ISPanel:setWidth(v) self.width = v end
+function ISPanel:setHeight(v) self.height = v end
+function ISPanel:getMouseX() return MOUSE_X - self.x end
+function ISPanel:getMouseY() return MOUSE_Y - self.y end
+function ISPanel:setCapture() end
+local function rec(t) DRAWS[#DRAWS + 1] = t end
+function ISPanel:render()
+    local b, e = self.backgroundColor, self.borderColor
+    rec({ k = "rect", x = 0, y = 0, w = self.width, h = self.height, a = b.a, r = b.r, g = b.g, b = b.b })
+    rec({ k = "border", x = 0, y = 0, w = self.width, h = self.height, a = e.a, r = e.r, g = e.g, b = e.b })
+end
+function ISPanel:drawRect(x, y, w, h, a, r, g, b) rec({ k = "rect", x = x, y = y, w = w, h = h, a = a, r = r, g = g, b = b }) end
+function ISPanel:drawRectBorder(x, y, w, h, a, r, g, b) rec({ k = "border", x = x, y = y, w = w, h = h, a = a, r = r, g = g, b = b }) end
+function ISPanel:drawText(s, x, y, r, g, b, a, font)
+    rec({ k = "text", s = tostring(s), x = x, y = y, r = r, g = g, b = b, a = a, font = font, w = TM:MeasureStringX(font, s) })
+end
+function ISPanel:drawTextCentre(s, x, y, r, g, b, a, font)
+    local w = TM:MeasureStringX(font, s)
+    rec({ k = "text", s = tostring(s), x = x - w / 2, y = y, r = r, g = g, b = b, a = a, font = font, w = w })
+end
+function ISPanel:setStencilRect(x, y, w, h) rec({ k = "clip", x = x, y = y, w = w, h = h }) end
+function ISPanel:clearStencilRect() rec({ k = "unclip" }) end
+
+-- the mod's own client files, the real ones (the game's options all answer nil here)
+-- in the game's order (Join.lua pulls the window in early with require)
+for _, f in ipairs({ "Core", "Errors", "Health", "UI", "Key", "Look", "Shader", "Tune" }) do
+    dofile(MOD_LUA .. "/client/CookieSlicer_" .. f .. ".lua")
+end
+local CS = CookieSlicer
+
+local function helper(more)
+    local pc = { fresh = true, present = true, helper = "1.7.0", heap_live_mb = "3300", heap_used_mb = "3600", heap_max_mb = "6144",
+        heap_committed_mb = "4600", heap_recommend_mb = "6144", heap_safe_mb = "10240", heap_peak_mb = "3900", soft_max_mb = "5000",
+        ram_free_mb = "6250", ram_total_mb = "16300", cpu_total = "41", main_thread = "63",
+        speed_classes = "3", speed_now = "1", speed_next = "1", speed_ev_fast = "97", speed_ev_searched = "100", speed_err_cut = "1204",
+        speed_main = "1", speed_ent_fast = "8310", smooth_classes = "2", chunk_ms = "4", zombies3d = "510", chunks_done = "2140",
+        chunks_waited = "312", ramsave_now = "1", ramsave_next = "1", stall_watch = "on", stalls = "0", gc = "ZGC", gc_next = "default",
+        gc_ms_per_min = "120", logo_skip = "on", logo_next = "1", boot_ms = "8400", rec = "idle" }
+    for k, v in pairs(more or {}) do pc[k] = v end
+    return pc
+end
+
+-- name: "menu" (main menu, no helper) | "fine" (in game, all well) | "ram" (in game: game RAM
+-- almost full, a mod raising errors, freezes) | "other" (another optimizer runs too) | "admin"
+function UI_SCENE(name)
+    if CookieSlicerWindow.instance then CookieSlicerWindow.instance:onClose() end
+    if CookieSlicerMini.instance then CookieSlicerMini.hide() end
+    PLAYER = name ~= "menu" and { setHaloNote = function() end } or nil
+    CS.fps = { n = 0, avg = 0, min = 0 }
+    CS.pc = { fresh = false, present = false }
+    CS.errors = { total = 0, perMin = 0, spam = false }
+    CS.measure, CS.speedAsked, CS.ramsaveAsked, CS.keepAsked, CS.gcAsked, CS.logoAsked, CS.heapPick = nil, nil, nil, nil, nil, nil, nil
+    CookiePace = nil
+    CookieMinuteSpread = { stats = function() return { wrapped = 19, waited = 44, calls = 310, worstMs = 38 } end }
+    CS.settings.mini, CS.settings.page = 0, "ov"
+    -- the game's options (nil in the stub core): "Balanced" is chosen, three options are on
+    local on = { tiered = true, clothes = true, uifps = true }
+    CS.tuneIsGood = function(item) return on[item.id] == true end
+    CS.tuneToggle = function(id) on[id] = not on[id]; return false end
+    CS.tuneCurrentPreset = function() return "balanced" end
+    CS.tuneEstimate = function() return { changed = true, saving = 0.2 } end
+    CS.tuneRemaining = function() return 0 end
+    if name == "menu" then return end
+    CS.fps = { n = 60, avg = 58, min = 49 }
+    CS.pc = helper()
+    if name == "ram" then
+        CS.fps = { n = 60, avg = 47, min = 21 }
+        CS.pc = helper({ heap_live_mb = "5430", heap_used_mb = "5600", heap_recommend_mb = "8192", heap_peak_mb = "5530", stalls = "6",
+            stall_worst_ms = "1800", stall_total_ms = "5100", stall_last_ms = "900", stall_last_mod = "java:IsoChunk.load",
+            stall_top = "-:4:3900,SomeMod:2:1200" })
+        CS.errors = { total = 1412, perMin = 240, spam = true, top = { mod = "LifestyleHobbies", file = "LSHobbies.lua", line = 412 } }
+        CS.measure = { before = 39, after = 47, mainBefore = 82 }
+    elseif name == "other" then
+        CS.pc = helper({ others = "chad", others_keep = "0", aside = "speed,smooth,loadbox,logo", helper = "1.6.0" })
+    elseif name == "admin" then
+        CookiePace = { isAdmin = function() return true end, wantProbe = function() end, adminOff = false, sandboxOn = true,
+            LIST = { { mod = "A", file = "a.lua", line = 10 } }, paced = {}, on = true, active = false, frameMs = 16,
+            rate = { near = 10, seen = 20, unseen = 30, crowd = 0 }, probe = { last = { runs = 30, skips = 70 } },
+            EVERY_SEEN = 3, EVERY_UNSEEN = 7, EVERY_CROWD = 15, zombies = 60, crowd = false, setAdminOff = function() end }
+    end
+end

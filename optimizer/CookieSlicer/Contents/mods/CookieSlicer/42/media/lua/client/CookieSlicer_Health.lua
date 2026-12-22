@@ -147,3 +147,93 @@ function CS.healthLines()
     end
     return out, keep, gc
 end
+
+-- skip the logos at the next game start, or show them (helper 1.7.0; logo.txt)
+function CS.requestLogo(on)
+    CS.request({ logo = on and 1 or 0 })
+    CS.logoAsked = on and 1 or 0
+    CS.logoAskedT = getTimestampMs()
+end
+
+-- The same facts as a check list for the Check tab (mod 1.8.0): one item per subject, a
+-- short title that says what is going on and lines below it that say what it means.
+--   { { id = , level = "ok" | "warn" | "info", title = , sub = { lines }, copy = text or nil }, ... },
+--   keep, gc (as CS.healthLines)
+function CS.healthItems()
+    local pc = CS.pc or {}
+    local out = {}
+    local _, keep, gc = CS.healthLines()
+    local function add(id, level, title, sub, copy)
+        out[#out + 1] = { id = id, level = level, title = title, sub = sub or {}, copy = copy }
+    end
+
+    -- mods raising errors all the time (the one thing a player should report)
+    local E = CS.errors
+    if E then
+        if E.spam and E.top then
+            local where = tostring(E.top.file or "?") .. ":" .. tostring(E.top.line or 0)
+            add("err", "warn", T("Hi_errSpam", tostring(E.top.mod), tostring(E.perMin)), { T("Hi_errSpamD"), where },
+                "Cookie Slicer: " .. tostring(E.top.mod) .. " " .. where .. " (" .. tostring(E.perMin) .. "/min)")
+        elseif (E.perMin or 0) > 0 then
+            add("err", "info", T("Hl_err", tostring(E.total), tostring(E.perMin)))
+        else
+            add("err", "ok", T("Hi_errNone"), { T("Hl_errNone", tostring(E.total or 0)) })
+        end
+    end
+
+    -- who froze the game
+    if CS.helperHas(CS.HEALTH_HELPER_MIN) then
+        local st = tostring(pc.stall_watch or "off")
+        local n = tonumber(pc.stalls) or 0
+        if st ~= "on" and st ~= "wait" then
+            add("stall", "info", T("Hl_stallOff", st))
+        elseif n <= 0 then
+            add("stall", "ok", T("Hi_stallNone"))
+        else
+            local sub = { T("Hl_stallLast", secs(pc.stall_last_ms), who(pc.stall_last_mod)) }
+            local rows = {}
+            for _, item in ipairs(split(pc.stall_top, ",")) do
+                local name, c, ms = string.match(item, "^(.-):(%d+):(%d+)$")
+                if name then rows[#rows + 1] = T("Hl_stallTopRow", who(name), c, secs(ms)) end
+            end
+            if #rows > 0 then sub[#sub + 1] = T("Hl_stallTop") .. " " .. table.concat(rows, " | ") end
+            add("stall", n >= 5 and "warn" or "info", T("Hi_stall", tostring(n), secs(pc.stall_worst_ms)), sub)
+        end
+    elseif pc.fresh and pc.helper then
+        add("stall", "info", T("Hl_stallOld", CS.HEALTH_HELPER_MIN))
+    end
+
+    -- another optimizer in this game
+    if pc.fresh and pc.others and tostring(pc.others) ~= "" then
+        local names = {}
+        for _, k in ipairs(split(pc.others, ",")) do names[#names + 1] = OTHER_NAME[k] and T(OTHER_NAME[k]) or k end
+        local sub
+        if keep then
+            sub = { T("Hi_otherKept") }
+        else
+            local parts = {}
+            for _, k in ipairs(split(pc.aside, ",")) do parts[#parts + 1] = PART_NAME[k] and T(PART_NAME[k]) or k end
+            sub = { T("Hi_otherAside", table.concat(parts, ", ")) }
+        end
+        add("other", "warn", T("Hi_other", table.concat(names, " + ")), sub)
+    elseif pc.fresh then
+        add("other", "ok", T("Hi_otherNone"))
+    end
+
+    -- per-minute work of mods
+    local M = CookieMinuteSpread
+    if M and M.stats then
+        local s = M.stats()
+        if s.idleWhy then
+            add("minute", "info", T("Hl_minuteIdle", T("Hl_idle_" .. tostring(s.idleWhy))))
+        else
+            add("minute", "ok", T("Hi_minute"), { T("Hl_minute", tostring(s.wrapped), tostring(s.waited), tostring(s.calls), tostring(s.worstMs)) })
+        end
+    end
+
+    -- the lighter memory cleaner did not start: the game went back to its own
+    if CS.helperHas(CS.GC_HELPER_MIN) and tostring(pc.gc_start_note) == "failed" then
+        add("gc", "warn", T("Hl_gcFailed"))
+    end
+    return out, keep, gc
+end

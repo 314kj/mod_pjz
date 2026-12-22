@@ -46,6 +46,7 @@ public final class KahluaRun {
             final KahluaThread th = new KahluaThread(p, env);
             th.debugOwnerThread = Thread.currentThread();
             env.rawset("MOD_LUA", a[0]);
+            env.rawset("TEST_DIR", new File(a[2]).getAbsoluteFile().getParent());
             env.rawset("dofile", (JavaFunction) (LuaCallFrame f, int n) -> {
                 String file = (String) f.get(0);
                 try {
