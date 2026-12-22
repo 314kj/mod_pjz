@@ -18,8 +18,9 @@ unload=drop
 run_before_save=false
 # status line in CookieSlicer.log every N seconds
 log_every_s=60
-# game revision it was tested on (any = skip the check)
-revision=3d39148846
+# game revisions it was tested on, separated by commas (any = skip the check)
+# 3d39148846 = 42.22.2, bda9fe80f6 = 42.23.0
+revision=3d39148846,bda9fe80f6
 # while this file exists next to the jar, everything runs the game's own way (checked every 5 s)
 off_file=CookieSlicer.off
 # file whose first word is on / off (checked every 5 s; missing = on) - slicer-on.bat / slicer-off.bat write it
@@ -39,3 +40,7 @@ fast_events=true
 # v6: the same error printed in full 3 times, then one short line every 100 (count restarts after 10 min quiet);
 # the game's own error counter still counts all; false = print every one
 quiet_repeated_errors=true
+# optional: a Discord webhook address; it gets one short message when Cookie Slicer cannot work
+# (game updated, or it turned itself off after an error). Empty = nothing is sent.
+# Keep the real address only in CookieSlicer.properties on the server (never share that file).
+alert_webhook=

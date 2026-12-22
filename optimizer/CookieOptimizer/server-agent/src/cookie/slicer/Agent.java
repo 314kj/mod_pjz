@@ -66,7 +66,8 @@ public final class Agent {
                 try (InputStream s = jar.getInputStream(e)) { in = s.readAllBytes(); }
                 try {
                     byte[] out = p.patch(cls, in);
-                    System.out.println("ok       " + cls + " (" + in.length + " -> " + out.length + " bytes)");
+                    System.out.println("ok       " + cls + " (" + in.length + " -> " + out.length + " bytes)"
+                        + (Patcher.unmeasured.contains(cls) ? " - loot time will not be measured" : ""));
                     if (dump != null) {
                         File f = new File(dump, cls + ".class");
                         f.getParentFile().mkdirs();
