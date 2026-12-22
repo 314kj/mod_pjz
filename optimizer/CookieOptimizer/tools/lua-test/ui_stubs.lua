@@ -96,6 +96,17 @@ function ISPanel:drawTextCentre(s, x, y, r, g, b, a, font)
     local w = TM:MeasureStringX(font, s)
     rec({ k = "text", s = tostring(s), x = x - w / 2, y = y, r = r, g = g, b = b, a = a, font = font, w = w })
 end
+function ISPanel:drawTextureScaled(tex, x, y, w, h, a, r, g, b)
+    rec({ k = "tex", name = tex.name, x = x, y = y, w = w, h = h, a = a, r = r, g = g, b = b })
+end
+-- a texture exists only when its file is in the mod (MISSING_TEX lists the others)
+MISSING_TEX = {}
+function getTexture(path)
+    local f = io and io.open and io.open(MOD_LUA .. "/../../" .. path, "rb")
+    if f then f:close() end
+    if io and io.open and not f then MISSING_TEX[#MISSING_TEX + 1] = path; return nil end
+    return { name = string.match(path, "([^/]+)%.png$") }
+end
 function ISPanel:setStencilRect(x, y, w, h) rec({ k = "clip", x = x, y = y, w = w, h = h }) end
 function ISPanel:clearStencilRect() rec({ k = "unclip" }) end
 

@@ -224,6 +224,24 @@ function CookieSlicerWindow:tipAt(x, y, w, h, id)
     table.insert(self.tips, { x = x, y = y, w = w, h = h, id = id })
 end
 
+-- our own icons: white shapes in media/ui/CookieSlicer/, tinted here (tools/make_icons.py draws them)
+local ICONS = {}
+local TAB_ICON = { ov = "gauge", smooth = "bolt", ram = "chip", shader = "eye", check = "shield", about = "info", admin = "wrench" }
+local TUNE_ICON = { tiered = "people", clothes = "shirt", weapons = "blade", uifps = "window", lighting = "bulb",
+                    ragdolls = "fall", texcomp = "grid", texsize = "person", vehtex = "car", corpse = "shadow" }
+local GAUGE_ICON = { ram = "chip", pcram = "cpu", cpu = "gauge", main = "gear" }
+local LEVEL_ICON = { warn = "warn", ok = "ok", info = "info" }
+
+function CookieSlicerWindow:icon(name, x, y, size, c, a)
+    if self.dry or not name then return end
+    local tex = ICONS[name]
+    if tex == nil then
+        tex = getTexture("media/ui/CookieSlicer/" .. name .. ".png") or false
+        ICONS[name] = tex
+    end
+    if tex then self:drawTextureScaled(tex, x, y, size, size, a or 1, c[1], c[2], c[3]) end
+end
+
 -- style: "primary" (mint), "normal", "ghost"
 function CookieSlicerWindow:button(x, y, w, h, label, font, fn, arg, style)
     local hover = self:mouseIn(x, y, w, h)
@@ -991,17 +1009,20 @@ function CookieSlicerWindow:optRow(x, y, w, o)
     if o.na then right = right + tw(o.na, F.small) + 12 end
     if o.tip then right = right + infoS + 12 end
     if when then right = right + tw(when, F.small) + 24 end
-    local textW = w - right - 12
+    local is = o.icon and (fh(H) + 4) or 0
+    local left = o.icon and (is + 12) or 0
+    local textW = w - right - 12 - left
     local lines = o.desc and wrap(o.desc, F.small, textW) or {}
     local padY = 11
     local rowH = padY + fh(H) + (#lines > 0 and 3 or 0) + #lines * (fh(F.small) + 3) + padY
     if not o.first then self:rect(x, y, w, 1, C.track) end
     local can = o.fn ~= nil and o.on ~= nil
     if can and self:mouseIn(x, y, w, rowH) then self:rect(x, y + 1, w, rowH - 1, C.btnHover, 0.6) end
-    self:text(fit(o.title, H, textW), x + 6, y + padY, o.na and C.dim or C.bright, H)
+    if o.icon then self:icon(o.icon, x + 6, y + padY - 2, is, (o.on and not o.na) and C.mint or C.faint) end
+    self:text(fit(o.title, H, textW), x + 6 + left, y + padY, o.na and C.dim or C.bright, H)
     local ly = y + padY + fh(H) + 3
     for _, l in ipairs(lines) do
-        self:text(l, x + 6, ly, C.dim, F.small)
+        self:text(l, x + 6 + left, ly, C.dim, F.small)
         ly = ly + fh(F.small) + 3
     end
     local rx = x + w - 2
@@ -1036,8 +1057,9 @@ function CookieSlicerWindow:statRow(x, y, w, it, first, short, page)
     local y0 = y
     local H = F.head or F.body
     y = y + 11
-    self:rect(x + 2, y + math.floor((fh(H) - 10) / 2), 10, 10, c)
-    local tx, textW = x + 24, w - 24
+    local is = fh(H)
+    self:icon(LEVEL_ICON[it.level] or "info", x + 2, y, is, c)
+    local tx, textW = x + is + 12, w - is - 12
     for _, l in ipairs(wrap(it.title, H, textW)) do
         self:text(l, tx, y, C.bright, H)
         y = y + fh(H) + 3
@@ -1143,11 +1165,14 @@ function CookieSlicerWindow:drawTabs(y, h)
         local label = T("Tab_" .. id)
         local dot = id == "check" and warn > 0
         local TF = F.head or F.body
-        local w = tw(label, TF) + 32 + (dot and 14 or 0)
+        local is = fh(TF) - 2
+        local w = is + 8 + tw(label, TF) + 32 + (dot and 14 or 0)
         local tx = right and (W - pad - w) or x
         local sel = self.page == id
         local hover = self:mouseIn(tx, y, w, h)
-        self:text(label, tx + 16, y + math.floor((h - fh(TF)) / 2), sel and C.mint or (hover and C.bright or C.soft), TF)
+        local tc = sel and C.mint or (hover and C.bright or C.soft)
+        self:icon(TAB_ICON[id], tx + 16, y + math.floor((h - is) / 2), is, sel and C.mint or (hover and C.bright or C.dim))
+        self:text(label, tx + 16 + is + 8, y + math.floor((h - fh(TF)) / 2), tc, TF)
         if dot then self:rect(tx + w - 20, y + math.floor(h / 2) - 4, 8, 8, C.warn) end
         if sel then self:rect(tx, y + h - 3, w, 3, C.mint) end
         self:hit(tx, y, w, h, CookieSlicerWindow.onPage, id)
@@ -1216,6 +1241,11 @@ function CookieSlicerWindow:drawOverview(x, y0, w, fill)
     self:rect(x, y, w, vh, lc, 0.08)
     self:rect(x, y, 5, vh, lc)
     local tx = x + 5 + p
+    do
+        local is = fh(F.title) + 8
+        self:icon(key == "menu" and "info" or (level == "good" and "ok" or "warn"), tx, y + math.floor((vh - is) / 2), is, lc)
+        tx = tx + is + p
+    end
     if key ~= "menu" then
         local word = T(level == "good" and "Good" or (level == "ok" and "Ok" or "Heavy"))
         local pw, ph = tw(word, F.body) + 28, fh(F.body) + 10
@@ -1251,93 +1281,161 @@ function CookieSlicerWindow:drawOverview(x, y0, w, fill)
     self:text(fit(sub, F.small, tr - tx), tx, y + 12 + fh(F.title), C.dim, F.small)
     y = y + vh + gap
 
-    -- 2. FPS and the four numbers
-    local cx, cy, cw = self:cardOpen("ovstat", x, y, w)
+    -- 2. FPS and the four numbers, a card each
+    local H = F.head or F.body
     local f = CS.fps
     local playing = inGame and f.n > 0
     local num = playing and tostring(round(f.avg)) or "--"
     local sub1 = playing and T("FpsLine", tostring(round(f.min))) or T("FpsMenu")
-    self:text(num, cx, cy, C.bright, F.num)
-    local nx = cx + tw(num, F.num) + 10
-    self:text(sub1, nx, cy + fh(F.num) - fh(F.small) - 4, C.dim, F.small)
-    local fpsW = nx + tw(sub1, F.small) - cx
-    self:tipAt(cx, cy, fpsW, fh(F.num), "fps")
-    local gx0 = cx + fpsW + 2 * gap
-    local gw = math.floor((cx + cw - gx0 - 3 * gap) / 4)
-    local gh = fh(F.small) + 6 + 8 + 4 + fh(F.small)
-    local gy = cy + math.max(0, math.floor((fh(F.num) - gh) / 2))
-    for i, it in ipairs(metrics()) do
-        local mx = gx0 + (i - 1) * (gw + gap)
-        self:text(fit(it.label, F.small, gw - tw(it.value, F.small) - 8), mx, gy, C.text, F.small)
-        self:textR(it.value, mx + gw, gy, it.vc or C.text, F.small)
-        local by = gy + fh(F.small) + 6
-        self:rect(mx, by, gw, 8, C.track)
-        if it.frac2 then self:rect(mx, by, math.floor(gw * clamp(it.frac2, 0, 1)), 8, it.color, 0.3) end
-        if it.frac then self:rect(mx, by, math.floor(gw * clamp(it.frac, 0, 1)), 8, it.color) end
-        if pc.fresh then
-            local word, bad = gaugeWord(it.id, pc)
-            if word then self:text(fit(word, F.small, gw), mx, by + 12, bad and C.warn or C.dim, F.small) end
-        end
-        self:tipAt(mx, gy, gw, gh, it.id)
+    local ch = math.max(fh(F.num), fh(H) + fh(F.small) + 2) + 2 * 10 + 12
+    local fpsW = math.max(math.floor(w * 0.2), tw(num, F.num) + 12 + tw("FPS", F.small) + 2 * p)
+    self:card(x, y, fpsW, ch)
+    self:text(num, x + p, y + math.floor((ch - fh(F.num)) / 2), C.bright, F.num)
+    self:text(fit(sub1, F.small, fpsW - 2 * p - tw(num, F.num) - 10), x + p + tw(num, F.num) + 10,
+        y + math.floor((ch - fh(F.num)) / 2) + fh(F.num) - fh(F.small) - 6, C.dim, F.small)
+    self:tipAt(x, y, fpsW, ch, "fps")
+    local ms4 = metrics()
+    local gw = math.floor((w - fpsW - 4 * gap) / 4)
+    for i, it in ipairs(ms4) do
+        local mx = x + fpsW + gap + (i - 1) * (gw + gap)
+        local word, bad
+        if pc.fresh then word, bad = gaugeWord(it.id, pc) end
+        local col = bad and C.warn or C.mint
+        self:card(mx, y, gw, ch)
+        local is = fh(H) + 6
+        self:icon(GAUGE_ICON[it.id], mx + 10, y + 10, is, bad and C.warn or C.dim)
+        local vx = mx + 10 + is + 10
+        self:text(fit(it.value, H, mx + gw - 10 - vx), vx, y + 8, bad and C.warn or C.bright, H)
+        local lab = it.label
+        if word and tw(lab .. " - " .. word, F.small) <= mx + gw - 10 - vx then lab = lab .. " - " .. word end
+        self:text(fit(lab, F.small, mx + gw - 10 - vx), vx, y + 8 + fh(H) + 2, bad and C.warn or C.dim, F.small)
+        local by = y + ch - 14
+        self:rect(mx + 10, by, gw - 20, 6, C.track)
+        if it.frac2 then self:rect(mx + 10, by, math.floor((gw - 20) * clamp(it.frac2, 0, 1)), 6, it.color or col, 0.3) end
+        if it.frac then self:rect(mx + 10, by, math.floor((gw - 20) * clamp(it.frac, 0, 1)), 6, it.color or col) end
+        self:tipAt(mx, y, gw, ch, it.id)
     end
-    local sy = cy + math.max(fh(F.num), gh)
+    y = y + ch
     if not pc.fresh then
-        sy = self:para(T(pc.present and "HelperStopped" or "NoHelper"), cx, sy + 6, cw, C.dim, F.small)
+        y = self:para(T(pc.present and "HelperStopped" or "NoHelper"), x, y + 6, w, C.dim, F.small)
     end
-    y = self:cardClose("ovstat", y, sy) + gap
+    y = y + gap
 
-    -- 3. left: the levels. right: what needs a look
-    local half = math.floor((w - gap) / 2)
-    local top = y
-    local qx, qy, qw = self:cardOpen("ovquick", x, top, half)
-    local yq = self:label(T("Ov_quick"), qx, qy)
-    yq = self:presets(qx, yq, qw) + gap - 2
-    local e = CS.tuneEstimate()
-    local ms = CS.measure
-    if e.changed then
-        local mb = ms and ms.mainBefore
-        local v = mb and T("E_mainFromTo", tostring(mb), tostring(round(mb * (1 - e.saving))))
-            or T("E_mainPct", tostring(math.max(1, round(e.saving * 100))))
-        self:text(fit(T("Ov_est"), F.small, qw - tw(v, F.small) - 10), qx, yq, C.dim, F.small)
-        self:textR(v, qx + qw, yq, C.bright, F.small)
-        yq = yq + fh(F.small) + 6
+    -- 3. the levels in one row, and next to them what the last change did
+    local segH = fh(F.body) + 16
+    local lw = tw(T("Ov_level"), F.small) + 12
+    self:text(T("Ov_level"), x, y + math.floor((segH - fh(F.small)) / 2), C.dim, F.small)
+    local pw = math.floor(w * 0.46)
+    local cur = CS.tuneCurrentPreset()
+    local n = #CS.PRESETS
+    for i, id in ipairs(CS.PRESETS) do
+        local sx = x + lw + math.floor((i - 1) * pw / n)
+        local sw = x + lw + math.floor(i * pw / n) - sx
+        self:button(sx, y, sw, segH, T("P_" .. id), F.body, CookieSlicerWindow.onPreset, id, cur == id and "primary" or "normal")
     end
-    local mline
-    if ms and ms.before and ms.after then
-        mline = T("MeasDone", tostring(round(ms.before)), tostring(round(ms.after)))
-    elseif ms and ms.before then
-        mline = T("MeasWait", tostring(round(ms.before)))
-    elseif ms and ms.after then
-        mline = T("MeasAfterOnly", tostring(round(ms.after)))
-    elseif not inGame then
-        mline = T("MeasMenu")
-    elseif ms then
-        mline = T("MeasNoBefore")
+    local hx = x + lw + pw + p
+    local msr = CS.measure
+    local hint, hc = T("Ov_tilesHint"), C.dim
+    if self.tuneMsg then
+        hint, hc = self.tuneMsg, C.mint
+    elseif msr and msr.before and msr.after then
+        hint, hc = T("Meas") .. " " .. T("MeasDone", tostring(round(msr.before)), tostring(round(msr.after))), C.soft
+    end
+    self:text(fit(hint, F.small, x + w - hx), hx, y + math.floor((segH - fh(F.small)) / 2), hc, F.small)
+    y = y + segH + gap
+
+    -- 4. every switch as a tile: a picture, a short name, what you get. A click turns it on / off
+    local tiles = self:tiles()
+    local cols = 7
+    local rows = math.max(1, math.ceil(#tiles / cols))
+    local tw7 = math.floor((w - (cols - 1) * gap) / cols)
+    local minH = 12 + (fh(H) + 8) + 8 + 2 * fh(F.body) + 2 + fh(F.small) + fh(F.small) + 6 + 12
+    local th = math.max(minH, math.floor((fill - y - (rows - 1) * gap) / rows))
+    for i, t in ipairs(tiles) do
+        local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
+        local tx0 = x + c * (tw7 + gap)
+        local ty0 = y + r * (th + gap)
+        local wd = (c == cols - 1) and (x + w - tx0) or tw7
+        self:tile(tx0, ty0, wd, th, t)
+    end
+    return y + rows * th + (rows - 1) * gap
+end
+
+-- the switches of the Overview's tiles: { icon, title, gain, on, fn, arg, restart, tip }
+function CookieSlicerWindow:tiles()
+    local pc = CS.pc
+    local out = {}
+    if not CS.helperHas(CS.SPEED_HELPER_MIN) then
+        out[#out + 1] = { icon = "info", title = T("Tile_helper"), gain = T("Gain_helper"), fn = CookieSlicerWindow.onPage, arg = "about", link = true }
     else
-        mline = T("MeasNone")
-    end
-    local ml = T("Meas") .. " "
-    self:text(ml, qx, yq, C.mint, F.small)
-    yq = self:para(mline, qx + tw(ml, F.small), yq, qw - tw(ml, F.small), C.text, F.small)
-    if self.tuneMsg then yq = self:para(self.tuneMsg, qx, yq + 4, qw, C.mint, F.small) end
-
-    local lx, ly, lw = self:cardOpen("ovlook", x + half + gap, top, w - half - gap)
-    local h = self:health()
-    local hi = helperItem()
-    local n = h.warn + (hi.level == "warn" and 1 or 0)
-    local yl = self:label(n > 0 and T("Ov_look", tostring(n)) or T("Ov_lookNone"), lx, ly)
-    local shown = 0
-    for _, it in ipairs(h.items) do
-        if it.level == "warn" and shown < 3 then
-            yl = self:statRow(lx, yl, lw, it, shown == 0, true, "check")
-            shown = shown + 1
+        local setUp = pc.speed_classes ~= nil
+        local now = tostring(pc.speed_now) == "1"
+        local nextOn = tostring(pc.speed_next) ~= "0"
+        if CS.speedAsked ~= nil then
+            nextOn = CS.speedAsked == 1
+            now = setUp and nextOn
+        end
+        out[#out + 1] = { icon = "bolt", title = T("Tile_speed"), gain = T("Gain_speed"), on = nextOn, restart = nextOn and not now,
+            fn = CookieSlicerWindow.onSpeed, arg = not nextOn, tip = { title = T("Sm_speed"), body = T("Ver_speedNote") } }
+        local aside = pc.fresh and pc.aside and string.find("," .. tostring(pc.aside) .. ",", ",smooth,", 1, true)
+        if CS.helperHas(CS.SMOOTH_HELPER_MIN) and not aside and not (pc.fresh and pc.smooth_classes == nil) then
+            local on = smoothValue(pc, "chunk_ms", 4) > 0
+            out[#out + 1] = { icon = "wheel", title = T("Tile_drive"), gain = T("Gain_drive"), on = on,
+                fn = CookieSlicerWindow.onSmoothDrive, arg = not on, tip = { title = T("Sm_drive"), body = T("Ver_smoothDriveNote") } }
+        end
+        if CS.helperHas(CS.GC_HELPER_MIN) and pc.logo_next ~= nil then
+            local on = tostring(pc.logo_next) ~= "0"
+            if CS.logoAsked ~= nil and CS.logoAskedT and getTimestampMs() - CS.logoAskedT < 6000 then on = CS.logoAsked == 1 end
+            out[#out + 1] = { icon = "skip", title = T("Tile_logo"), gain = T("Gain_logo"), on = on, restart = true,
+                fn = CookieSlicerWindow.onLogo, arg = not on, tip = { title = T("Sm_logo"), body = T("Sm_logoNote") } }
         end
     end
-    yl = self:statRow(lx, yl, lw, hi, shown == 0, false, "about")
+    for _, item in ipairs(CS.TUNE) do
+        local good = CS.tuneIsGood(item)
+        if good ~= nil then
+            out[#out + 1] = { icon = TUNE_ICON[item.id], title = T("Tile_" .. item.id), gain = T("Gain_" .. item.id), on = good,
+                restart = item.restart == true, fn = CookieSlicerWindow.onToggle, arg = item.id,
+                tip = { title = T("Tune_" .. item.id), body = T("TuneD_" .. item.id) } }
+        end
+    end
+    if CS.helperHas(CS.JOIN_HELPER_MIN) then
+        local now = tostring(pc.ramsave_now) == "1"
+        local on = tostring(pc.ramsave_next) ~= "0"
+        if CS.ramsaveAsked ~= nil then on = CS.ramsaveAsked == 1 end
+        out[#out + 1] = { icon = "leaf", title = T("Tile_ramsave"), gain = T("Gain_ramsave"), on = on, restart = on ~= now,
+            fn = CookieSlicerWindow.onRamSave, arg = not on, tip = { title = T("Ver_ramsave"), body = T("Ver_ramsaveNote") } }
+    end
+    return out
+end
 
-    local b = math.max(yq + p, yl + p, fill)
-    self:cardClose("ovquick", top, yq, b)
-    return self:cardClose("ovlook", top, yl, b)
+function CookieSlicerWindow:tile(x, y, w, h, t)
+    local F = self.F
+    local H = F.head or F.body
+    local hover = self:mouseIn(x, y, w, h)
+    self:rect(x, y, w, h, hover and C.btnHover or C.card)
+    if t.on then self:rect(x, y, w, h, C.mint, 0.05) end
+    self:frame(x, y, w, h, t.on and C.mintDark or (hover and C.line2 or C.line), 1)
+    local is = fh(H) + 8
+    self:icon(t.icon, x + 12, y + 12, is, t.on and C.mint or (t.link and C.warn or C.faint))
+    if t.on ~= nil then -- the small switch, top right
+        local sw, sh = math.floor(fh(F.small) * 2), fh(F.small) + 2
+        local sx, sy = x + w - 12 - sw, y + 12 + math.floor((is - sh) / 2)
+        self:rect(sx, sy, sw, sh, t.on and C.mintDark or C.off)
+        local k = sh - 6
+        self:rect(t.on and (sx + sw - k - 3) or (sx + 3), sy + 3, k, k, t.on and C.knob or C.faint)
+    end
+    local ty = y + 12 + is + 8
+    local lines = wrap(t.title, F.body, w - 24)
+    for i = 1, math.min(2, #lines) do
+        local l = lines[i]
+        if i == 2 and #lines > 2 then l = fit(l .. " " .. lines[3], F.body, w - 24) end
+        self:text(l, x + 12, ty, t.on == false and C.soft or C.bright, F.body)
+        ty = ty + fh(F.body) + 1
+    end
+    self:text(fit(t.gain, F.small, w - 24), x + 12, ty + 1, C.dim, F.small)
+    if t.restart then self:text(fit(T("W_restart"), F.small, w - 24), x + 12, y + h - 12 - fh(F.small), C.warn, F.small) end
+    if t.fn then self:hit(x, y, w, h, t.fn, t.arg) end
+    if t.tip then self:tipAt(x, y, w, h, t.tip) end
 end
 
 -- ---------------------------------------------------------------- page: make it smooth
@@ -1363,7 +1461,7 @@ function CookieSlicerWindow:boostRows(x, y, w)
         if tostring(pc.speed_main) == "1" then parts[#parts + 1] = T("Ver_speedEnt", count(pc.speed_ent_fast)) end
         yours = T("Ver_speedSince") .. " " .. table.concat(parts, " | ")
     end
-    y = self:optRow(x, y, w, { title = T("Sm_speed"), desc = T("Sm_speedD"), first = true,
+    y = self:optRow(x, y, w, { icon = "bolt", title = T("Sm_speed"), desc = T("Sm_speedD"), first = true,
         when = nextOn and T(now and "W_running" or "W_restart") or nil, whenWarn = nextOn and not now,
         tip = { title = T("Sm_speed"), body = T("Ver_speedNote"), yours = yours },
         on = nextOn, fn = CookieSlicerWindow.onSpeed, arg = not nextOn })
@@ -1384,17 +1482,19 @@ function CookieSlicerWindow:boostRows(x, y, w)
     else
         local on = smoothValue(pc, "chunk_ms", 4) > 0
         local since = on and pc.chunks_done and T("Ver_smoothSince", count(pc.chunks_done), count(pc.chunks_waited)) or nil
-        y = self:optRow(x, y, w, { title = T("Sm_drive"), desc = T("Sm_driveD"), when = T("W_now"),
+        y = self:optRow(x, y, w, { icon = "wheel", title = T("Sm_drive"), desc = T("Sm_driveD"), when = T("W_now"),
             tip = { title = T("Sm_drive"), body = T("Ver_smoothDriveNote"), yours = since },
             on = on, fn = CookieSlicerWindow.onSmoothDrive, arg = not on })
         self:rect(x, y, w, 1, C.track)
         local y3 = y
         local H3 = F.head or F.body
-        self:text(fit(T("Sm_3d"), H3, w - 12), x + 6, y + 11, C.bright, H3)
-        local yy = self:para(T("Sm_3dD"), x + 6, y + 14 + fh(H3), w - 12, C.dim, F.small) + 8
+        local is3 = fh(H3) + 4
+        self:icon("people", x + 6, y + 9, is3, C.mint)
+        self:text(fit(T("Sm_3d"), H3, w - 24 - is3), x + 18 + is3, y + 11, C.bright, H3)
+        local yy = self:para(T("Sm_3dD"), x + 18 + is3, y + 14 + fh(H3), w - 24 - is3, C.dim, F.small) + 8
         local now3d = smoothValue(pc, "zombies3d", 510)
         local bh = fh(F.body) + 10
-        local bx = x + 6
+        local bx = x + 18 + is3
         for _, n in ipairs(CookieSlicerWindow.ZOMBIES_3D) do
             local label = n == 510 and T("Ver_smooth3dGame", n) or tostring(n)
             local bw = math.max(tw(label, F.body) + 20, 56)
@@ -1419,7 +1519,7 @@ function CookieSlicerWindow:boostRows(x, y, w)
         elseif ls ~= "" and ls ~= "on" and ls ~= "wait" then
             said = T("Hl_logoOff", ls)
         end
-        y = self:optRow(x, y, w, { title = T("Sm_logo"), desc = T("Sm_logoD"), when = T("W_restart"), whenWarn = true,
+        y = self:optRow(x, y, w, { icon = "skip", title = T("Sm_logo"), desc = T("Sm_logoD"), when = T("W_restart"), whenWarn = true,
             tip = { title = T("Sm_logo"), body = T("Sm_logoNote"), yours = said },
             on = nextOn2, fn = CookieSlicerWindow.onLogo, arg = not nextOn2 })
     end
@@ -1452,7 +1552,7 @@ function CookieSlicerWindow:drawSmoothPage(x, y0, w, fill)
     local yr = self:label(T("Sm_trade"), rx, ry)
     for i, item in ipairs(CS.TUNE) do
         local good = CS.tuneIsGood(item)
-        local o = { title = T("Tune_" .. item.id), first = i == 1 }
+        local o = { icon = TUNE_ICON[item.id], title = T("Tune_" .. item.id), first = i == 1 }
         if good == nil then
             o.na = T("NA")
         else
@@ -1509,7 +1609,7 @@ function CookieSlicerWindow:drawRamPage(x, y0, w, fill)
         if not live or live == 0 then live = tonumber(pc.heap_used_mb) end
         local soft = tonumber(pc.soft_max_mb)
         local ramWin = held and live and (soft and T("Ver_ramWinV2", gb(held), gb(live), gb(soft)) or T("Ver_ramWinV", gb(held), gb(live))) or nil
-        yl = self:optRow(lx, yl, lw, { title = T("Ver_ramsave"), desc = T("Ram_saveD"), first = true, when = when, whenWarn = warn,
+        yl = self:optRow(lx, yl, lw, { icon = "leaf", title = T("Ver_ramsave"), desc = T("Ram_saveD"), first = true, when = when, whenWarn = warn,
             tip = { title = T("Ver_ramsave"), body = T("Ver_ramsaveNote"), yours = ramWin },
             on = nextOn, fn = CookieSlicerWindow.onRamSave, arg = not nextOn })
         local h = self:health()
@@ -1517,7 +1617,7 @@ function CookieSlicerWindow:drawRamPage(x, y0, w, fill)
             local nowG1 = tostring(pc.gc) == "G1"
             local gwhen, gwarn
             if h.gc ~= nowG1 then gwhen, gwarn = T("W_restart"), true elseif h.gc then gwhen = T("W_running") end
-            yl = self:optRow(lx, yl, lw, { title = T("Ram_gc"), desc = T("Ram_gcD"), when = gwhen, whenWarn = gwarn,
+            yl = self:optRow(lx, yl, lw, { icon = "sweep", title = T("Ram_gc"), desc = T("Ram_gcD"), when = gwhen, whenWarn = gwarn,
                 tip = { title = T("Ram_gc"), body = T("Hl_gcNote"),
                         yours = T("Hl_gc", nowG1 and "G1" or T("Hl_gcOwn", tostring(pc.gc or "?")), tostring(pc.gc_ms_per_min or 0)) },
                 on = h.gc, fn = CookieSlicerWindow.onGc, arg = not h.gc })
@@ -1778,10 +1878,12 @@ function CookieSlicerWindow:render()
     self:rect(0, 0, W, hh, C.head)
     self:rect(0, hh, W, 2, C.mint)
     local ty = math.floor((hh - fh(F.title)) / 2)
-    self:rect(pad, ty + 3, 8, fh(F.title) - 6, C.mint)
-    self:text("COOKIE SLICER", pad + 20, ty, C.mint, F.title)
+    local mark = fh(F.title) + 4
+    self:icon("slice", pad, math.floor((hh - mark) / 2), mark, C.mint)
+    local nameX = pad + mark + 10
+    self:text("COOKIE SLICER", nameX, ty, C.mint, F.title)
     local sy = ty + fh(F.title) - fh(F.small) - 2
-    local subX = pad + 20 + tw("COOKIE SLICER", F.title) + 16
+    local subX = nameX + tw("COOKIE SLICER", F.title) + 16
     local bh = fh(F.small) + 10
     local by = math.floor((hh - bh) / 2)
     local vx = W - pad

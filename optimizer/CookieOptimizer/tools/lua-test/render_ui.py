@@ -50,6 +50,12 @@ def paint(panel, shot, sw=1920, sh=1080):
             layer, clip, stack = stack, None, None
             continue
         col = (int(d.r * 255), int(d.g * 255), int(d.b * 255), int(max(0, min(1, d.a or 1)) * 255))
+        if k == 'tex':
+            ic = Image.open(os.path.join(LUA, '..', 'ui', 'CookieSlicer', d.name + '.png')).resize((int(d.w), int(d.h)), Image.LANCZOS)
+            tint = Image.new('RGBA', ic.size, col[:3] + (255,))
+            tint.putalpha(ic.getchannel('A').point(lambda v: int(v * col[3] / 255)))
+            layer.alpha_composite(tint, (int(ox + d.x), int(oy + d.y)))
+            continue
         if k == 'text':
             ImageDraw.Draw(layer).text((ox + d.x, oy + d.y), d.s, font=FONTS[d.font], fill=col)
             continue

@@ -225,3 +225,16 @@ else
     check(CS.langShown() == "EN" and drew(enRow), "U41 a saved 'TH' in an English game still shows English")
 end
 CS.setLang("auto")
+
+-- the Overview's tiles and the icons
+w = open("ram")
+draw(w, "ov")
+local texes = 0
+for _, d in ipairs(DRAWS) do if d.k == "tex" then texes = texes + 1 end end
+check(drew(getText("UI_CookieSlicer_Tile_speed")) and hitOf(w, W.onToggle, "weapons") ~= nil and hitOf(w, W.onRamSave) ~= nil and #w:tiles() >= 12,
+    "U46 Overview: every switch is a tile (" .. #w:tiles() .. " tiles)")
+FILES = {}
+check(click(w, W.onSpeed, false) and string.find(FILES["CookieSlicer_request.txt"] or "", "speed=0", 1, true) ~= nil, "U47 a click on a tile switches it")
+check(io == nil or texes >= 20, "U48 the tabs, numbers and tiles have their pictures (" .. texes .. " drawn)")
+for _, page in ipairs({ "smooth", "ram", "check", "about", "shader" }) do draw(w, page) end
+check(#MISSING_TEX == 0, "U49 every picture the window asks for is in the mod" .. (#MISSING_TEX > 0 and (": " .. table.concat(MISSING_TEX, ", ")) or ""))
