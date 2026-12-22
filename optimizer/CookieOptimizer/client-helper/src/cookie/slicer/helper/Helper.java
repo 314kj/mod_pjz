@@ -56,7 +56,7 @@ import java.util.Map;
  * Copyright (c) AKA / Cookie Cheetah. All rights reserved.
  */
 public final class Helper implements Runnable {
-    public static final String VERSION = "1.5.0";
+    public static final String VERSION = "1.6.0";
     static final long MB = 1024L * 1024L;
     static final String PC_FILE = "CookieSlicer_pc.txt";
     static final String REQUEST_FILE = "CookieSlicer_request.txt";
@@ -68,6 +68,7 @@ public final class Helper implements Runnable {
     static final String SMOOTH_FILE = "smooth.txt"; // chunk_ms / zombies3d (no file = 4 ms, 510)
     static volatile boolean smoothPatching; // the two smooth places were set up at this start
     static volatile boolean roomPatching; // the room fix (1.5.0) was set up at this start
+    static volatile boolean wantSpeed = true; // the player's own choice (speed.txt); Others may still make it stand aside
 
     final File luaDir;
     final File stateDir;
@@ -77,6 +78,7 @@ public final class Helper implements Runnable {
     private String ramsaveNote = null;
     private String speedNote = null;
     private String smoothNote = null;
+    private String othersNote = null;
     private long peakLive = 0, peakWritten = 0;
     private List<Long> pastPeaks;
     private static String ramsaveNow, gcName;
@@ -117,6 +119,8 @@ public final class Helper implements Runnable {
             File state = stateDir();
             Helper h = new Helper(lua, state);
             h.rememberCacheDir(cache);
+            // another optimizer in the same game (1.6.0): the parts both would change stay the game's own
+            Others.early(inst, state);
             if (inst != null) {
                 try {
                     inst.addTransformer(new ShaderPatcher(), false);
@@ -125,12 +129,15 @@ public final class Helper implements Runnable {
                     System.out.println("[CookieSlicerHelper] screen looks off (the game runs as usual): " + t);
                 }
                 try {
-                    inst.addTransformer(new LoadPatcher(), false);
+                    if (!Others.aside("loadbox")) inst.addTransformer(new LoadPatcher(), false);
                 } catch (Throwable t) {
                     System.out.println("[CookieSlicerHelper] loading screen box off (the game runs as usual): " + t);
                 }
                 try {
-                    if (savedSpeed(state)) {
+                    wantSpeed = savedSpeed(state);
+                    if (Others.aside("speed")) {
+                        System.out.println("[CookieSlicerHelper] speed-ups stand aside for the other optimizer: the game's own code");
+                    } else if (wantSpeed) {
                         inst.addTransformer(new SpeedPatcher(), false);
                         speedPatching = true;
                         SpeedHooks.setWant(true);
@@ -145,8 +152,10 @@ public final class Helper implements Runnable {
                         File f = new File(state, SMOOTH_FILE);
                         if (f.isFile()) SmoothHooks.set(read(f));
                     }
-                    inst.addTransformer(new SmoothPatcher(), false);
-                    smoothPatching = true;
+                    if (!Others.aside("smooth")) {
+                        inst.addTransformer(new SmoothPatcher(), false);
+                        smoothPatching = true;
+                    }
                 } catch (Throwable t) {
                     System.out.println("[CookieSlicerHelper] smooth off (the game runs as usual): " + t);
                 }
@@ -161,6 +170,11 @@ public final class Helper implements Runnable {
                 ConsoleWatch.start(cache, lua);
             } catch (Throwable t) {
                 System.out.println("[CookieSlicerHelper] log check off (the game runs as usual): " + t);
+            }
+            try {
+                StallWatch.start(lua, state);
+            } catch (Throwable t) {
+                System.out.println("[CookieSlicerHelper] freeze watch off (the game runs as usual): " + t);
             }
             gpuNames();
             Thread t = new Thread(h, "CookieSlicer-Helper");
@@ -233,6 +247,7 @@ public final class Helper implements Runnable {
 
     void tick() throws IOException {
         handleRequest();
+        Others.tick();
         Map<String, String> m = measure();
         write(new File(luaDir, PC_FILE), m);
     }
@@ -312,6 +327,9 @@ public final class Helper implements Runnable {
         if (roomPatching) RoomHooks.status(m);
         if (smoothNote != null) m.put("smooth_note", smoothNote);
         Recorder.status(m);
+        StallWatch.status(m); // who froze the game (1.6.0)
+        Others.status(m);     // another optimizer in this game, and what of ours stands aside (1.6.0)
+        if (othersNote != null) m.put("others_note", othersNote);
         if (!m.containsKey("gpu") && gpuGuess != null) m.put("gpu", gpuGuess); // before the game has drawn a frame
         if (!m.containsKey("vram_total_mb") && gpuGuessMb > 0) m.put("vram_total_mb", Long.toString(gpuGuessMb));
         prevWall = now;
@@ -511,6 +529,10 @@ public final class Helper implements Runnable {
         String sp = r.get("speed");
         if (sp != null && !sp.isEmpty()) setSpeed(!"0".equals(sp.trim()));
         if (r.containsKey("chunk_ms") || r.containsKey("zombies3d")) setSmooth(r);
+        String km = r.get("keep_mine");
+        if (km != null && !km.isEmpty()) othersNote = Others.setKeep(!"0".equals(km.trim()), stateDir);
+        String sw = r.get("stall");
+        if (sw != null && !sw.isEmpty()) setStall(!"0".equals(sw.trim()));
         long rec = parse(r.get("record"), -1);
         if (rec > 0) Recorder.start(luaDir.getAbsoluteFile().getParentFile(), (int) Math.min(rec, 300));
         setHeap(parse(r.get("heap_mb"), -1));
@@ -563,7 +585,8 @@ public final class Helper implements Runnable {
 
     /** on/off now (when they were set up at this start) and from the next start: speed.txt next to the jar */
     void setSpeed(boolean on) {
-        if (speedPatching) SpeedHooks.setWant(on);
+        wantSpeed = on;
+        if (speedPatching) SpeedHooks.setWant(on && !Others.aside("speed"));
         if (stateDir == null) {
             speedNote = "failed: helper folder unknown";
             return;
@@ -574,6 +597,19 @@ public final class Helper implements Runnable {
             System.out.println("[CookieSlicerHelper] speed-ups " + (on ? "on" : "off") + (speedPatching ? " now" : " from the next start"));
         } catch (IOException e) {
             speedNote = "failed: " + e.getMessage();
+        }
+    }
+
+    // ================================================================ freeze watch (1.6.0)
+
+    /** on/off now and for the next start: stall.txt next to the jar ("stall=0" = off; no file = on) */
+    void setStall(boolean on) {
+        StallWatch.want = on;
+        if (stateDir == null) return;
+        try {
+            Files.write(new File(stateDir, StallWatch.SWITCH_FILE).toPath(), ("stall=" + (on ? 1 : 0) + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
+            // on/off now still holds
         }
     }
 

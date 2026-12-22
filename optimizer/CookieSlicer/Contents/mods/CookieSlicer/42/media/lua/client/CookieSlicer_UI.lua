@@ -1096,6 +1096,9 @@ function CookieSlicerWindow:drawSpeedPage(x, y0, w)
         y = self:para(need, cx, y, cw, C.warn, F.body) + gap
         y = self:para(T("Ver_speedNote"), cx, y, cw, C.dim, F.small) + gap
     end
+    if CS.healthLines then
+        y = self:drawHealth(cx, y, cw)
+    end
     if CookiePace and getPlayer() and CookiePace.isAdmin() then
         y = self:drawPace(cx, y, cw)
     end
@@ -1103,6 +1106,32 @@ function CookieSlicerWindow:drawSpeedPage(x, y0, w)
     y = y + p
     self.lastH.speed = y - y0
     return y
+end
+
+-- "Game health" (CookieSlicer_Health.lua, mod 1.6.0): another optimizer in this game, what
+-- froze the game, mods raising errors all the time, per-minute work. Everyone sees it.
+local HEALTH_COLOR = { soft = "soft", dim = "dim", warn = "warn", mint = "mint" }
+function CookieSlicerWindow:drawHealth(cx, y, cw)
+    local F, gap = self.F, self.gap
+    local ok, lines, keep = pcall(CS.healthLines)
+    if not ok or not lines or (#lines == 0 and keep == nil) then return y end
+    self:rect(cx, y, cw, 1, C.track)
+    y = y + gap
+    self:text(T("Hl_title"), cx, y, C.text, F.body)
+    y = y + fh(F.body) + 4
+    for i, l in ipairs(lines) do
+        local dx = l.indent and 12 or 4
+        y = self:para(l.text, cx + dx, y, cw - dx - 4, C[HEALTH_COLOR[l.level] or "soft"] or C.soft, F.small) + 2
+        if i == 1 and keep ~= nil then
+            y = self:switchRow(cx, y + 2, cw, T("Hl_keep"), keep, CookieSlicerWindow.onKeepMine, not keep)
+            y = self:para(T("Hl_keepNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + gap - 2
+        end
+    end
+    return y + gap - 2
+end
+
+function CookieSlicerWindow:onKeepMine(on)
+    if CS.requestKeepMine then CS.requestKeepMine(on) end
 end
 
 -- Cookie Pace (shared/02_CookiePace.lua): admins, in game. The switch is for this game
@@ -1310,6 +1339,9 @@ function CookieSlicerWindow:drawSmooth(cx, y, cw, labelW)
     y = y + gap
     if not CS.helperHas(CS.SMOOTH_HELPER_MIN) then
         return self:para(T("Ver_smoothOld", tostring(pc.helper), CS.SMOOTH_HELPER_MIN), cx, y, cw, C.warn, F.small) + gap
+    end
+    if pc.fresh and pc.aside and string.find("," .. tostring(pc.aside) .. ",", ",smooth,", 1, true) then
+        return y -- another optimizer does these jobs: "Game health" below says so (1.6.0)
     end
     if pc.fresh and pc.smooth_classes == nil then -- the helper could not set it up at this start
         return self:para(T("Ver_smoothPart", "IsoChunkMap, IsoWorld"), cx, y, cw, C.warn, F.small) + gap

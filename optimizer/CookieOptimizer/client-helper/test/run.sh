@@ -12,6 +12,10 @@
 #   RealSmoothTest  1.4.0 the patched IsoChunkMap / IsoWorld pass Java 25's bytecode check
 #   RealSpeedTest  1.3.0 speed-ups against the game's real classes (with PZ_STDLIB, the game's
 #               stdlib.lua; uses the server agent's test drivers in ../server-agent/test/real)
+#   StallTest   1.6.0 who froze the game (the counting, the file, the thread) and other optimizers in
+#               the same game (who stands aside); with PZ_JAR + JAVA25 + PZ_STDLIB also on the game's
+#               real classes: the fields it reads exist, a mod's Lua hanging on the real Lua thread
+#               is named with file and line
 #   RoomTest    1.5.0 room fix: the place in the real IsoLightSwitch (with PZ_JAR)
 #   RealRoomTest  1.5.0 the patched IsoLightSwitch passes Java 25's bytecode check; chunkLoaded on a real
 #               chunk whose square points at a cleared room: the game's code throws, the patched one
@@ -22,9 +26,12 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf build/test && mkdir -p build/test/out
-javac --release 21 -encoding UTF-8 -cp "$PZ_COMPILE_JAR" -d build/test $(find src -name '*.java') test/HelperTest.java test/ShaderTest.java test/JoinTest.java test/RamTest.java test/RecTest.java test/SpeedPatchWrite.java test/SmoothTest.java test/RoomTest.java
+javac --release 21 -encoding UTF-8 -cp "$PZ_COMPILE_JAR" -d build/test $(find src -name '*.java') test/HelperTest.java test/ShaderTest.java test/JoinTest.java test/RamTest.java test/RecTest.java test/SpeedPatchWrite.java test/SmoothTest.java test/RoomTest.java test/StallTest.java
 java -cp build/test cookie.slicer.helper.HelperTest build/test/out
 java -cp build/test cookie.slicer.helper.RecTest build/test/out
+if [ -z "$PZ_JAR" ] || [ -z "$JAVA25" ] || [ -z "$PZ_STDLIB" ]; then
+  java -cp build/test cookie.slicer.helper.StallTest build/test/out
+fi
 if [ -n "$PZ_JAR" ] && [ -n "$JAVA25" ]; then
   # the game jar is signed: patched classes cannot sit next to signed ones, so use an unsigned copy
   rm -rf build/smooth && mkdir -p build/smooth/patched build/smooth/run
@@ -61,5 +68,6 @@ if [ -n "$PZ_JAR" ] && [ -n "$JAVA25" ] && [ -n "$PZ_STDLIB" ]; then
   javac --release 21 -d build/real/run test/real/RealSpeedTest.java
   cp "$PZ_STDLIB" build/real/lua/stdlib.lua
   R="$(pwd)"
-  (cd build/real/lua && "$JAVA25" -cp "$R/build/real/run" RealSpeedTest "$R/build/real/pz.jar" "$R/build/test" "$R/build/real/drive" "$R/build/real/patched")
+  (cd build/real/lua && "$JAVA25" -cp "$R/build/real/run" RealSpeedTest "$R/build/real/pz.jar" "$R/build/test" "$R/build/real/drive" "$R/build/real/patched")  # 1.6.0: the freeze watch on the game's real Lua classes (same unsigned copy, same stdlib folder)
+  (cd build/real/lua && "$JAVA25" -cp "$R/build/test:$R/build/real/pz.jar" cookie.slicer.helper.StallTest "$R/build/test/out" real)
 fi
