@@ -56,7 +56,7 @@ import java.util.Map;
  * Copyright (c) AKA / Cookie Cheetah. All rights reserved.
  */
 public final class Helper implements Runnable {
-    public static final String VERSION = "1.6.0";
+    public static final String VERSION = "1.7.0";
     static final long MB = 1024L * 1024L;
     static final String PC_FILE = "CookieSlicer_pc.txt";
     static final String REQUEST_FILE = "CookieSlicer_request.txt";
@@ -121,12 +121,24 @@ public final class Helper implements Runnable {
             h.rememberCacheDir(cache);
             // another optimizer in the same game (1.6.0): the parts both would change stay the game's own
             Others.early(inst, state);
+            GcChoice.started(state); // Java started: a try with the other memory cleaner worked (1.7.0)
             if (inst != null) {
                 try {
                     inst.addTransformer(new ShaderPatcher(), false);
                     ShaderState.startWatching(lua);
                 } catch (Throwable t) {
                     System.out.println("[CookieSlicerHelper] screen looks off (the game runs as usual): " + t);
+                }
+                try {
+                    // logo screens (1.7.0): left the way a click leaves them
+                    if (state != null) {
+                        File f = new File(state, LogoHook.SWITCH_FILE);
+                        if (f.isFile() && "0".equals(read(f).get("logo"))) LogoHook.want = false;
+                    }
+                    LogoHook.aside = Others.aside("logo");
+                    inst.addTransformer(new LogoPatcher(), false);
+                } catch (Throwable t) {
+                    System.out.println("[CookieSlicerHelper] logo skip off (the game runs as usual): " + t);
                 }
                 try {
                     if (!Others.aside("loadbox")) inst.addTransformer(new LoadPatcher(), false);
@@ -297,6 +309,8 @@ public final class Helper implements Runnable {
         m.put("ramsave_next", savedRamSave() ? "1" : "0");
         if (ramsaveNote != null) m.put("ramsave_note", ramsaveNote);
         m.put("gc", gcName());
+        GcChoice.status(m, stateDir);
+        LogoHook.status(m);
         HeapReport.status(m);
         // keep the heap near what the game really uses (1.2.1)
         long cpu = -1;
@@ -531,6 +545,10 @@ public final class Helper implements Runnable {
         if (r.containsKey("chunk_ms") || r.containsKey("zombies3d")) setSmooth(r);
         String km = r.get("keep_mine");
         if (km != null && !km.isEmpty()) othersNote = Others.setKeep(!"0".equals(km.trim()), stateDir);
+        String gcr = r.get("gc");
+        if (gcr != null && !gcr.isEmpty()) GcChoice.set(gcr, stateDir);
+        String lg = r.get("logo");
+        if (lg != null && !lg.isEmpty()) setLogo(!"0".equals(lg.trim()));
         String sw = r.get("stall");
         if (sw != null && !sw.isEmpty()) setStall(!"0".equals(sw.trim()));
         long rec = parse(r.get("record"), -1);
@@ -597,6 +615,19 @@ public final class Helper implements Runnable {
             System.out.println("[CookieSlicerHelper] speed-ups " + (on ? "on" : "off") + (speedPatching ? " now" : " from the next start"));
         } catch (IOException e) {
             speedNote = "failed: " + e.getMessage();
+        }
+    }
+
+    // ================================================================ logo screens (1.7.0)
+
+    /** on/off for the next start: logo.txt next to the jar ("logo=0" = show the logos; no file = skip) */
+    void setLogo(boolean on) {
+        LogoHook.want = on;
+        if (stateDir == null) return;
+        try {
+            Files.write(new File(stateDir, LogoHook.SWITCH_FILE).toPath(), ("logo=" + (on ? 1 : 0) + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
+            // on/off still holds for this game
         }
     }
 

@@ -400,5 +400,14 @@
     "UI_CookieSlicer_Hl_idle_sandbox": "switched off in the server's sandbox",
     "UI_CookieSlicer_Hl_idle_other": "another tool does it",
     "UI_CookieSlicer_Hl_idle_speed": "the game is in fast-forward",
-    "UI_CookieSlicer_Hl_idle_long": "too much was waiting"
+    "UI_CookieSlicer_Hl_idle_long": "too much was waiting",
+    "UI_CookieSlicer_Hl_partLogo": "skipping the logo screens",
+    "UI_CookieSlicer_Hl_gc": "Memory cleaner in this game: %1. Cleaning took %2 ms in the last minute.",
+    "UI_CookieSlicer_Hl_gcOwn": "the game's own (%1)",
+    "UI_CookieSlicer_Hl_gcSwitch": "Use the lighter memory cleaner (G1) from the next game start",
+    "UI_CookieSlicer_Hl_gcNote": "Off (the game's own): almost never stops the game, but uses more processor and RAM, and Cookie Slicer's RAM tuning works with it. On (G1): lighter on a PC with 4 cores or fewer or little free RAM, but the game stops for a blink each time it cleans. Try it only if the game stutters with the processor full. If the game cannot start with it, the next start goes back by itself.",
+    "UI_CookieSlicer_Hl_gcNext": "Changes at the next start of the game.",
+    "UI_CookieSlicer_Hl_gcFailed": "The game could not start with the lighter cleaner, so it went back to the game's own.",
+    "UI_CookieSlicer_Hl_logo": "Logo screens: skipped (the game got there %1 s after starting).",
+    "UI_CookieSlicer_Hl_logoOff": "Logo screens: shown (%1)."
 }

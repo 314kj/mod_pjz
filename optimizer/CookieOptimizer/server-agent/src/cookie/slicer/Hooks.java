@@ -103,6 +103,7 @@ public final class Hooks {
     private static long deferred, skipped, droppedAtUnload, luaErrors, sentEarly, maxWaiting, maxBatches;
     private static long ticks, ticksOver100, ticksOver1000, longestTickNs, longestDrainNs, saveFlushNs, worldSaveNs, worldSaveMaxNs, fillNs, fillSquares;
     private static int worldSaves;
+    private static volatile long lootLeft;
     private static long batchesDone, delaySumNs, delayMaxNs, chunksLoaded;
     private static boolean firstStatus = true;
 
@@ -526,6 +527,23 @@ public final class Hooks {
         }
     }
 
+    /**
+     * LoadGridsquarePerformanceWorkaround.ItemPicker.checkObject: container.isExplored(), once per
+     * container object of a square that is added (v7, only set up with lazy_loot=true at start).
+     * A container that is not filled yet is answered "filled" so the game skips rolling its loot now.
+     * Its own "explored" mark is not changed: the game fills it the first time a player opens it
+     * (its own RequestItemsForContainerPacket path), and a server started without lazy_loot fills
+     * it when its chunk is added again. Not counted as loot time saved: only how many were left.
+     */
+    public static boolean lootExplored(zombie.inventory.ItemContainer container) {
+        boolean explored = container.isExplored();
+        if (explored || !Config.lazyLoot) return explored;
+        lootLeft++;
+        return true;
+    }
+
+    static long lootLeft() { return lootLeft; }
+
     /** ServerMap.preupdate: this.QueuedSaveAll(false) (the periodic and the admin "save") */
     public static void queuedSaveAll(ServerMap map, boolean quit) {
         if (Config.runBeforeSave && !queue.isEmpty() && Thread.currentThread() == mainThread) {
@@ -740,6 +758,7 @@ public final class Hooks {
         if (fillSquares > 0) {
             s.append("; loot filling ").append(fillNs / 1_000_000L).append(" ms in ").append(fillSquares).append(" squares");
         }
+        if (lootLeft > 0) s.append("; loot left for the first opening: ").append(lootLeft).append(" containers");
         if (worldSaves > 0) {
             s.append("; world saves ").append(worldSaves).append(" took ").append(worldSaveNs / 1_000_000L)
                 .append(" ms (longest ").append(worldSaveMaxNs / 1_000_000L).append(" ms)");
@@ -764,6 +783,7 @@ public final class Hooks {
         maxWaiting = waiting;
         maxBatches = byChunk.size();
         ticks = ticksOver100 = ticksOver1000 = longestTickNs = longestDrainNs = saveFlushNs = worldSaveNs = worldSaveMaxNs = fillNs = fillSquares = 0;
+        lootLeft = 0;
         worldSaves = 0;
         batchesDone = delaySumNs = delayMaxNs = chunksLoaded = 0;
     }

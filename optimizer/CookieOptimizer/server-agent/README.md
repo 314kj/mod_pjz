@@ -148,6 +148,24 @@ sh test/run.sh     # เทสพฤติกรรมกับโลกปล�
 (และ patch ที่ตั้งใจให้ผิดโดน verifier จับได้ = การเช็คนี้เชื่อได้), เทสพฤติกรรมผ่านหมด: งาน Lua 1.75 วิ จาก 6 cell
 → กระจาย 29 tick ไม่มี tick เกิน 60 ms
 
+## v7: lazy loot (22 Dec) - off by default
+
+`lazy_loot=true` in `CookieSlicer.properties` (server restart needed): while a chunk is added the game asks each
+container object "filled already?" (`LoadGridsquarePerformanceWorkaround$ItemPicker.checkObject`: `isExplored()`, one
+call). For a container that is not filled yet the answer becomes "yes", so the game skips rolling its loot at that
+moment. The container's own "explored" mark is not touched: the game fills it through its own path the first time a
+player opens it (`RequestItemsForContainerPacket`, asked for by the vanilla inventory window / open action). With the
+setting off again, such containers are filled when their chunk is next added, as before.
+
+What changes for players (why it is off by default): shelves and counters show no goods overlay until opened; the
+opening player's Lucky / Unlucky trait counts for that container (at chunk load the server rolls with no player);
+a server mod that reads a container without checking "explored" finds it empty. Status line:
+`loot left for the first opening: N containers`. Compare `loot filling M ms` before deciding.
+
+Tests: `LootTest` (stubs), `check` finds the call in the real 42.23.0 class, `RealLootTest` runs the game's real
+`checkObject` on Java 25: with lazy on the container stays empty / not explored, with lazy off the game's own roll
+runs. Not run on a live server.
+
 ## Alert, save time, loot time (16 Dec)
 
 - `alert_webhook=` in `CookieSlicer.properties` (optional, a Discord webhook address): one short message when the agent

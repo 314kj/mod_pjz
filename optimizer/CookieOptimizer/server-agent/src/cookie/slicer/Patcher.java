@@ -27,6 +27,8 @@ final class Patcher implements ClassFileTransformer {
     static final String LUA_EVENT = "zombie/Lua/Event";
     static final String KAHLUA = "se/krka/kahlua/vm/KahluaThread";
     static final String EXCEPTIONS = "zombie/core/logger/ExceptionLogger";
+    static final String PICKER = "zombie/LoadGridsquarePerformanceWorkaround$ItemPicker";
+    static final String CONTAINER = "zombie/inventory/ItemContainer";
 
     private static final String EVENT = "(Ljava/lang/String;Ljava/lang/Object;)V";
 
@@ -37,6 +39,19 @@ final class Patcher implements ClassFileTransformer {
     static final java.util.Set<String> unmeasured = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     Patcher() {
+        this(false);
+    }
+
+    /** withLoot: also the class that fills containers while a chunk is added (lazy_loot=true at start, and the check command) */
+    Patcher(boolean withLoot) {
+        // v7: "is this container filled already?", asked once per container object of a square that is
+        // added. With lazy loot the answer for a not-yet-filled one is "yes": the game leaves it as it
+        // is, still marked not explored, and fills it through its own path when a player first opens it
+        // (RequestItemsForContainerPacket). The class is only touched when lazy_loot was true at start.
+        if (withLoot) {
+            add(PICKER, new ClassPatch.Redirect("checkObject", "(Lzombie/iso/IsoObject;)V", ClassPatch.INVOKEVIRTUAL,
+                CONTAINER, "isExplored", "()Z", null, 1, "lootExplored", "(L" + CONTAINER + ";)Z"));
+        }
         // The square and chunk events a chunk fires while it is added to the world.
         add(CHUNK, new ClassPatch.Redirect("doLoadGridsquare", "()V", ClassPatch.INVOKESTATIC,
             "zombie/Lua/LuaEventManager", "triggerEvent", EVENT, "LoadGridsquare", 1, "event", EVENT));
@@ -149,6 +164,6 @@ final class Patcher implements ClassFileTransformer {
     }
 
     static String describe() {
-        return Arrays.toString(new String[] { CHUNK, CELL, MAP, SERVER, DOWNLOAD, BUCKET, ENTITIES, LUA_EVENT, KAHLUA, EXCEPTIONS });
+        return Arrays.toString(new String[] { CHUNK, CELL, MAP, SERVER, DOWNLOAD, BUCKET, ENTITIES, LUA_EVENT, KAHLUA, EXCEPTIONS, PICKER });
     }
 }

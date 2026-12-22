@@ -16,6 +16,7 @@
 #               the same game (who stands aside); with PZ_JAR + JAVA25 + PZ_STDLIB also on the game's
 #               real classes: the fields it reads exist, a mod's Lua hanging on the real Lua thread
 #               is named with file and line
+#   BootTest    1.7.0 logo skip (also on the real TISLogoState with PZ_JAR) and the memory-cleaner choice
 #   RoomTest    1.5.0 room fix: the place in the real IsoLightSwitch (with PZ_JAR)
 #   RealRoomTest  1.5.0 the patched IsoLightSwitch passes Java 25's bytecode check; chunkLoaded on a real
 #               chunk whose square points at a cleared room: the game's code throws, the patched one
@@ -26,11 +27,12 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf build/test && mkdir -p build/test/out
-javac --release 21 -encoding UTF-8 -cp "$PZ_COMPILE_JAR" -d build/test $(find src -name '*.java') test/HelperTest.java test/ShaderTest.java test/JoinTest.java test/RamTest.java test/RecTest.java test/SpeedPatchWrite.java test/SmoothTest.java test/RoomTest.java test/StallTest.java
+javac --release 21 -encoding UTF-8 -cp "$PZ_COMPILE_JAR" -d build/test $(find src -name '*.java') test/HelperTest.java test/ShaderTest.java test/JoinTest.java test/RamTest.java test/RecTest.java test/SpeedPatchWrite.java test/SmoothTest.java test/RoomTest.java test/StallTest.java test/BootTest.java
 java -cp build/test cookie.slicer.helper.HelperTest build/test/out
 java -cp build/test cookie.slicer.helper.RecTest build/test/out
 if [ -z "$PZ_JAR" ] || [ -z "$JAVA25" ] || [ -z "$PZ_STDLIB" ]; then
   java -cp build/test cookie.slicer.helper.StallTest build/test/out
+  java -cp build/test cookie.slicer.helper.BootTest build/test/out
 fi
 if [ -n "$PZ_JAR" ] && [ -n "$JAVA25" ]; then
   # the game jar is signed: patched classes cannot sit next to signed ones, so use an unsigned copy
@@ -40,6 +42,9 @@ if [ -n "$PZ_JAR" ] && [ -n "$JAVA25" ]; then
   "$JAVA25" -cp "build/test:build/smooth/pz.jar" cookie.slicer.helper.SmoothTest build/smooth/pz.jar build/test/out build/smooth/patched
   javac --release 21 -d build/smooth/run test/real/RealSmoothTest.java
   "$JAVA25" -cp build/smooth/run RealSmoothTest build/smooth/pz.jar build/test build/smooth/patched
+  # 1.7.0 logo skip: the place in the real TISLogoState, then the patched class on the game's Java
+  "$JAVA25" -cp "build/test:build/smooth/pz.jar" cookie.slicer.helper.BootTest build/test/out build/smooth/pz.jar build/boot/patched
+  "$JAVA25" -cp "build/boot/patched:build/test:build/smooth/pz.jar" cookie.slicer.helper.BootTest run
   rm -rf build/room && mkdir -p build/room/patched build/room/drive build/room/run
   "$JAVA25" -cp "build/test:build/smooth/pz.jar" cookie.slicer.helper.RoomTest build/smooth/pz.jar build/room/patched
   javac --release 21 -nowarn -cp "$PZ_COMPILE_JAR" -d build/room/drive test/real/zombie/iso/RoomDrive.java

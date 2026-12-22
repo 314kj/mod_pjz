@@ -55,6 +55,12 @@ final class Config {
     static boolean fastEvents;
     /** v6: the same error printed in full 3 times, then a line every 100 (quiet_repeated_errors=false = print all). */
     static boolean quietErrors;
+    /** v7: containers are filled with loot when a player first opens them, not while the chunk is added
+     *  (lazy_loot=true; default false = the game's own). Read while the server runs too, but the game
+     *  class is only set up for it when it was true at start. */
+    static boolean lazyLoot;
+    /** lazy_loot as it was when the server started (the game class was set up or not) */
+    static boolean lazyLootAtStart;
     /** Discord webhook address that gets one message when the agent cannot work (empty = none). */
     static String alertWebhook;
 
@@ -83,6 +89,7 @@ final class Config {
         fastEntities = true;
         fastEvents = true;
         quietErrors = true;
+        lazyLoot = false;
         alertWebhook = "";
     }
 
@@ -105,6 +112,7 @@ final class Config {
         apply(p);
         revision = p.getProperty("revision", revision).trim();
         enabled = !"false".equalsIgnoreCase(p.getProperty("enabled", "true").trim());
+        lazyLootAtStart = lazyLoot;
     }
 
     /** Called every few seconds while the server runs: reads the file again if it changed. */
@@ -152,6 +160,7 @@ final class Config {
         fastEntities = !"false".equalsIgnoreCase(p.getProperty("fast_entity_remove", "true").trim());
         fastEvents = !"false".equalsIgnoreCase(p.getProperty("fast_events", "true").trim());
         quietErrors = !"false".equalsIgnoreCase(p.getProperty("quiet_repeated_errors", "true").trim());
+        lazyLoot = "true".equalsIgnoreCase(p.getProperty("lazy_loot", "false").trim());
         alertWebhook = p.getProperty("alert_webhook", "").trim();
     }
 
@@ -170,7 +179,8 @@ final class Config {
             + (runBeforeSave ? ", run everything before a save" : "")
             + ", entity lists " + (fastEntities ? "fast removal" : "the game's own search")
             + ", event loop " + (fastEvents ? "checks in place" : "the game's own search")
-            + ", repeated errors " + (quietErrors ? "shown 3 times then counted" : "all printed");
+            + ", repeated errors " + (quietErrors ? "shown 3 times then counted" : "all printed")
+            + (lazyLoot ? lazyLootAtStart ? ", loot filled when a container is first opened" : ", lazy_loot=true needs a server restart" : "");
     }
 
     private static long ms(double v) { return (long) (v * 1_000_000L); }

@@ -1113,7 +1113,7 @@ end
 local HEALTH_COLOR = { soft = "soft", dim = "dim", warn = "warn", mint = "mint" }
 function CookieSlicerWindow:drawHealth(cx, y, cw)
     local F, gap = self.F, self.gap
-    local ok, lines, keep = pcall(CS.healthLines)
+    local ok, lines, keep, gc = pcall(CS.healthLines)
     if not ok or not lines or (#lines == 0 and keep == nil) then return y end
     self:rect(cx, y, cw, 1, C.track)
     y = y + gap
@@ -1127,7 +1127,15 @@ function CookieSlicerWindow:drawHealth(cx, y, cw)
             y = self:para(T("Hl_keepNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + gap - 2
         end
     end
+    if gc ~= nil then
+        y = self:switchRow(cx, y + 2, cw, T("Hl_gcSwitch"), gc, CookieSlicerWindow.onGc, not gc)
+        y = self:para(T("Hl_gcNote"), cx + 4, y + 2, cw - 8, C.dim, F.small) + 2
+    end
     return y + gap - 2
+end
+
+function CookieSlicerWindow:onGc(on)
+    if CS.requestGc then CS.requestGc(on) end
 end
 
 function CookieSlicerWindow:onKeepMine(on)

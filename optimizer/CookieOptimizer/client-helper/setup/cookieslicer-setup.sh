@@ -42,6 +42,16 @@ if ! grep -qs 'ramsave=0' "$here/ramsave.txt"; then
     jo="$jo -XX:+IgnoreUnrecognizedVMOptions -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication -XX:ZUncommitDelay=60"
     [ -n "$mb" ] && jo="$jo -XX:SoftMaxHeapSize=$((mb * 4 / 5))m"
 fi
+# memory cleaner chosen in the Slicer window (gc.txt "gc=g1"); gc_try.txt is removed by the helper
+# once Java runs, so "still there" = the last start with G1 did not work: back to the game's own
+if [ -f "$here/CookieSlicerHelper.jar" ] && grep -qs '^gc=g1' "$here/gc.txt"; then
+    if [ -f "$here/gc_try.txt" ]; then
+        printf 'gc=default\nnote=failed\n' > "$here/gc.txt"; rm -f "$here/gc_try.txt"
+    else
+        echo "try=g1" > "$here/gc_try.txt"
+        jo="$jo -XX:-UseZGC -XX:+UseG1GC -XX:MaxGCPauseMillis=40"
+    fi
+fi
 [ -n "$jo" ] && export _JAVA_OPTIONS="${jo# }"
 exec "$@"
 RUN
@@ -61,7 +71,7 @@ case "$c" in
     echo "Once: Steam > Project Zomboid > Properties > Launch Options - put this IN FRONT of anything already there:"
     echo "  $line"
     command -v xclip >/dev/null && printf '%s' "$line" | xclip -selection clipboard && echo "(copied)" ;;
-2)  rm -f "$APP/$JAR" "$APP/heap.txt" "$APP/ramsave.txt"
+2)  rm -f "$APP/$JAR" "$APP/heap.txt" "$APP/ramsave.txt" "$APP/gc.txt" "$APP/gc_try.txt" "$APP/logo.txt"
     [ -f "$APP/cachedir.txt" ] && rm -f "$(head -1 "$APP/cachedir.txt")/Lua/CookieSlicer_pc.txt"
     rm -f "$HOME/Zomboid/Lua/CookieSlicer_pc.txt"
     echo "Helper removed (run.sh stays, so the game still starts)."

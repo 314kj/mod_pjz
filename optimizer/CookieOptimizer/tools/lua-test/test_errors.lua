@@ -104,4 +104,30 @@ CookieMinuteSpread = { stats = function() return { wrapped = 31, calls = 900, wa
 check(string.find(text(CS.healthLines()), "31", 1, true) ~= nil, "H7 per-minute work line")
 CookieMinuteSpread = { stats = function() return { idleWhy = "other", wrapped = 31, calls = 0, waited = 0, worstMs = 0 } end }
 CS.healthLines()
+-- helper 1.7.0: memory cleaner + logo screens
+local gc
+CS.pc = { fresh = true, helper = "1.6.0", stall_watch = "on", stalls = "0", gc = "ZGC" }
+lines, keep, gc = CS.healthLines()
+check(gc == nil and string.find(text(lines), "ZGC", 1, true) == nil, "H9 older helper: no memory-cleaner switch, no line")
+CS.pc = { fresh = true, helper = "1.7.0", stall_watch = "on", stalls = "0", gc = "ZGC", gc_next = "default", gc_ms_per_min = "37",
+    logo_skip = "on", boot_ms = "8400" }
+lines, keep, gc = CS.healthLines()
+check(gc == false and string.find(text(lines), "ZGC", 1, true) ~= nil and string.find(text(lines), "37", 1, true) ~= nil
+    and string.find(text(lines), "8.4", 1, true) ~= nil, "H10 the game's own cleaner: named with its time, switch off, logo line with the start time")
+local nBefore = #lines
+CS.requestGc(true)
+lines, keep, gc = CS.healthLines()
+check(REQ.gc == "g1" and gc == true and #lines == nBefore + 1 and lines[#lines].level == "mint", "H11 the switch asks the helper (gc=g1), shows on at once and says 'next start'")
+CS.gcAsked = nil
+CS.pc.gc, CS.pc.gc_next = "G1", "g1"
+lines, keep, gc = CS.healthLines()
+check(gc == true and #lines == nBefore, "H12 running with G1: switch on, nothing pending")
+CS.pc.gc, CS.pc.gc_next, CS.pc.gc_start_note, CS.pc.logo_skip = "ZGC", "default", "failed", "aside"
+lines, keep, gc = CS.healthLines()
+local warned = false
+for _, l in ipairs(lines) do if l.level == "warn" then warned = true end end
+check(gc == false and warned, "H13 the start with G1 did not work: back to the game's own, and says so")
+CS.requestGc(false)
+check(REQ.gc == "default", "H14 switching back asks for the game's own")
+CS.gcAsked = nil
 check(#MISSING_TEXT == 0, "H8 every text used exists in the translation file" .. (#MISSING_TEXT > 0 and (": missing " .. table.concat(MISSING_TEXT, ", ")) or ""))

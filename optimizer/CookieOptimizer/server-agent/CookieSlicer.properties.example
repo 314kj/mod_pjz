@@ -40,6 +40,12 @@ fast_events=true
 # v6: the same error printed in full 3 times, then one short line every 100 (count restarts after 10 min quiet);
 # the game's own error counter still counts all; false = print every one
 quiet_repeated_errors=true
+# v7: loot is rolled when a player first opens a container, not while its chunk is added (less work
+# while players drive into new areas). The game has this path itself; with true the server only skips
+# the early fill. What changes for players: shelves and counters show no goods until someone opens
+# them; the opener's Lucky / Unlucky trait counts for that container. Mods that read a container on the
+# server without checking "explored" see it empty. Needs a server restart; false = the game's own.
+lazy_loot=false
 # optional: a Discord webhook address; it gets one short message when Cookie Slicer cannot work
 # (game updated, or it turned itself off after an error). Empty = nothing is sent.
 # Keep the real address only in CookieSlicer.properties on the server (never share that file).

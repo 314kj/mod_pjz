@@ -400,5 +400,14 @@
     "UI_CookieSlicer_Hl_idle_sandbox": "เซิฟปิดไว้ใน sandbox",
     "UI_CookieSlicer_Hl_idle_other": "มีตัวอื่นทำอยู่แล้ว",
     "UI_CookieSlicer_Hl_idle_speed": "เกมกำลังเร่งเวลา",
-    "UI_CookieSlicer_Hl_idle_long": "งานค้างคิวมากเกิน"
+    "UI_CookieSlicer_Hl_idle_long": "งานค้างคิวมากเกิน",
+    "UI_CookieSlicer_Hl_partLogo": "การข้ามหน้าโลโก้",
+    "UI_CookieSlicer_Hl_gc": "ตัวเก็บกวาด RAM ในเกมนี้: %1 ใน 1 นาทีที่ผ่านมาใช้เวลาเก็บกวาด %2 ms",
+    "UI_CookieSlicer_Hl_gcOwn": "ของเกมเอง (%1)",
+    "UI_CookieSlicer_Hl_gcSwitch": "ใช้ตัวเก็บกวาด RAM แบบเบาเครื่อง (G1) ตั้งแต่เปิดเกมครั้งหน้า",
+    "UI_CookieSlicer_Hl_gcNote": "ปิด (ของเกมเอง): แทบไม่หยุดเกมเลย แต่ใช้ CPU กับ RAM มากกว่า และตัวปรับ RAM ของ Cookie Slicer ทำงานกับแบบนี้ เปิด (G1): เบากว่าสำหรับเครื่อง 4 คอร์ลงมาหรือ RAM เหลือน้อย แต่เกมจะหยุดแวบหนึ่งทุกครั้งที่เก็บกวาด ลองเฉพาะตอนเกมกระตุกทั้งที่ CPU เต็ม ถ้าเกมเปิดด้วยแบบนี้ไม่ได้ ครั้งถัดไปจะกลับเป็นของเกมเอง",
+    "UI_CookieSlicer_Hl_gcNext": "จะเปลี่ยนตอนเปิดเกมครั้งหน้า",
+    "UI_CookieSlicer_Hl_gcFailed": "เกมเปิดด้วยตัวเก็บกวาดแบบเบาเครื่องไม่ได้ เลยกลับไปใช้ของเกมเองแล้ว",
+    "UI_CookieSlicer_Hl_logo": "หน้าโลโก้: ข้ามให้แล้ว (เกมมาถึงตรงนั้น %1 วิหลังเปิด)",
+    "UI_CookieSlicer_Hl_logoOff": "หน้าโลโก้: แสดงตามปกติ (%1)"
 }

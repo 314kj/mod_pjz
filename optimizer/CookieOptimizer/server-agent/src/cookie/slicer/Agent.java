@@ -25,7 +25,7 @@ import java.util.zip.ZipEntry;
  *   java -jar CookieSlicer.jar check path\to\projectzomboid.jar
  */
 public final class Agent {
-    static final String VERSION = "6";
+    static final String VERSION = "7";
 
     public static void premain(String args, Instrumentation inst) {
         try {
@@ -42,7 +42,7 @@ public final class Agent {
                 Log.line("v" + VERSION + " off (enabled=false in CookieSlicer.properties); the server runs the game's own way");
                 return;
             }
-            inst.addTransformer(new Patcher(), false);
+            inst.addTransformer(new Patcher(Config.lazyLootAtStart), false);
             Log.line("v" + VERSION + " loaded; " + Config.summary());
         } catch (Throwable t) {
             System.out.println("[CookieSlicer] could not start, the server runs the game's own way: " + t);
@@ -55,7 +55,7 @@ public final class Agent {
             System.out.println("usage: java -jar CookieSlicer.jar check <projectzomboid.jar> [folder to write patched classes]");
             return;
         }
-        Patcher p = new Patcher();
+        Patcher p = new Patcher(true);
         File dump = a.length > 2 ? new File(a[2]) : null;
         int bad = 0;
         try (JarFile jar = new JarFile(a[1])) {

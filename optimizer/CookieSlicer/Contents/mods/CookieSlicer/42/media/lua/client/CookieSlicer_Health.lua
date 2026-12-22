@@ -33,7 +33,7 @@ local function split(s, sep)
 end
 
 local OTHER_NAME = { chad = "Hl_otherChad", pz4cpu = "Hl_otherPz4" }
-local PART_NAME = { speed = "Hl_partSpeed", smooth = "Hl_partSmooth", loadbox = "Hl_partLoadbox" }
+local PART_NAME = { speed = "Hl_partSpeed", smooth = "Hl_partSmooth", loadbox = "Hl_partLoadbox", logo = "Hl_partLogo" }
 
 -- a name from the helper: a mod, or "java:<place>" / "-" / "game" when no mod's Lua was running
 local function who(name)
@@ -53,11 +53,20 @@ function CS.requestKeepMine(on)
     CS.keepAskedT = getTimestampMs()
 end
 
+-- the memory cleaner for the next game start (helper 1.7.0; gc.txt): G1, or the game's own
+CS.GC_HELPER_MIN = "1.7.0"
+function CS.requestGc(g1)
+    CS.request({ gc = g1 and "g1" or "default" })
+    CS.gcAsked = g1 and 1 or 0
+    CS.gcAskedT = getTimestampMs()
+end
+
 -- { { text = , level = "soft" | "dim" | "warn" | "mint", indent = bool }, ... }, and
--- keep = true / false when the "keep mine" switch should show (its state), else nil
+-- keep = true / false when the "keep mine" switch should show (its state), else nil, and
+-- gc = true / false when the memory-cleaner switch should show (true = G1 at the next start)
 function CS.healthLines()
     local pc = CS.pc or {}
-    local out, keep = {}, nil
+    local out, keep, gc = {}, nil, nil
     local function add(level, text, indent) out[#out + 1] = { level = level, text = text, indent = indent or false } end
 
     -- another optimizer in this game
@@ -120,5 +129,21 @@ function CS.healthLines()
             add("soft", T("Hl_minute", tostring(s.wrapped), tostring(s.waited), tostring(s.calls), tostring(s.worstMs)))
         end
     end
-    return out, keep
+
+    -- start of the game and the memory cleaner (helper 1.7.0)
+    if CS.helperHas(CS.GC_HELPER_MIN) then
+        local ls = tostring(pc.logo_skip or "")
+        if ls == "on" and pc.boot_ms then
+            add("dim", T("Hl_logo", secs(pc.boot_ms)))
+        elseif ls ~= "" and ls ~= "on" and ls ~= "wait" then
+            add("dim", T("Hl_logoOff", ls))
+        end
+        local now = tostring(pc.gc or "?")
+        add("soft", T("Hl_gc", now == "G1" and "G1" or T("Hl_gcOwn", now), tostring(pc.gc_ms_per_min or 0)))
+        if tostring(pc.gc_start_note) == "failed" then add("warn", T("Hl_gcFailed"), true) end
+        gc = tostring(pc.gc_next) == "g1"
+        if CS.gcAsked ~= nil and CS.gcAskedT and getTimestampMs() - CS.gcAskedT < 6000 then gc = CS.gcAsked == 1 end
+        if gc ~= (now == "G1") then add("mint", T("Hl_gcNext"), true) end
+    end
+    return out, keep, gc
 end

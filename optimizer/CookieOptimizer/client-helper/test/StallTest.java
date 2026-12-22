@@ -213,7 +213,7 @@ public final class StallTest {
         check(Others.agentJars(Arrays.asList("-Xmx6g"), null).isEmpty() && Others.agentJars(null, "").isEmpty(), "O1 none = none");
         check("chad,pz4cpu".equals(Others.kindsOf(jars, false)) && "chad".equals(Others.kindsOf(new ArrayList<>(), true))
             && "".equals(Others.kindsOf(Arrays.asList("zombiebuddy.jar", "something.jar"), false)), "O2 known optimizers by name or by their classes; unknown tools change nothing");
-        check(Others.asideFor("chad", false).equals(new java.util.LinkedHashSet<>(Arrays.asList("speed", "smooth", "loadbox")))
+        check(Others.asideFor("chad", false).equals(new java.util.LinkedHashSet<>(Arrays.asList("speed", "smooth", "loadbox", "logo")))
             && Others.asideFor("pz4cpu", false).equals(new java.util.LinkedHashSet<>(Arrays.asList("smooth")))
             && Others.asideFor("", false).isEmpty() && Others.asideFor("chad", true).isEmpty(), "O3 who stands aside for whom; 'keep mine' = nobody");
 
@@ -231,7 +231,7 @@ public final class StallTest {
         check(SmoothHooks.zombies3d() == 510 && LoadHook.aside && Others.aside("speed"), "O5 Chad found: zombies in 3D back to the game's 510, loading box and speed-ups aside");
         m.clear();
         Others.status(m);
-        check("chad".equals(m.get("others")) && "speed,smooth,loadbox".equals(m.get("aside")) && "0".equals(m.get("others_keep")), "O5 pc file: " + m);
+        check("chad".equals(m.get("others")) && "speed,smooth,loadbox,logo".equals(m.get("aside")) && "0".equals(m.get("others_keep")), "O5 pc file: " + m);
         File st = new File(out, "state-others");
         st.mkdirs();
         check("ok".equals(Others.setKeep(true, st)) && SmoothHooks.zombies3d() == 150 && !LoadHook.aside && !Others.aside("speed"),
