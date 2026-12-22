@@ -506,5 +506,7 @@
     "UI_CookieSlicer_Chk_copied": "Copied",
     "UI_CookieSlicer_Chk_recNeed": "Recording needs the helper",
     "UI_CookieSlicer_Chk_files": "Files you can send to the admins on Discord:",
-    "UI_CookieSlicer_Adm_only": "ADMINS ONLY"
+    "UI_CookieSlicer_Adm_only": "ADMINS ONLY",
+    "UI_CookieSlicer_Lang_thTitle": "Thai",
+    "UI_CookieSlicer_Lang_thBody": "Thai needs the game itself in Thai (Options > Language). The game's English letters have no Thai."
 }

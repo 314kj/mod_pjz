@@ -60,5 +60,9 @@ function getText(key, a, b, c, d)
     local s = TEXTS[key]
     if not s then MISSING_TEXT[#MISSING_TEXT + 1] = key; return key end
     local args = { a, b, c, d }
-    return (string.gsub(s, "%%(%d)", function(n) return tostring(args[tonumber(n)] or ("%" .. n)) end))
+    -- like the game: %1..%4 are the arguments, %% is one percent sign
+    return (string.gsub(s, "%%([%d%%])", function(n)
+        if n == "%" then return "%" end
+        return tostring(args[tonumber(n)] or ("%" .. n))
+    end))
 end

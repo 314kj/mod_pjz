@@ -73,6 +73,9 @@ for k in en:
     if a != b:
         check(False, 'L6 %s: placeholders differ (EN %s, TH %s)' % (k, sorted(a), sorted(b)))
 check(True, 'L6 placeholders (%1 ...) compared in both languages')
+import subprocess
+check(subprocess.call([sys.executable, '-I', os.path.join(HERE, '..', 'make_texts.py'), '--check']) == 0,
+      'L7 CookieSlicer_Texts.lua is up to date with EN/UI.json (else run tools/make_texts.py)')
 
 oks = 0
 for lang in ('EN', 'TH'):

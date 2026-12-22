@@ -17,13 +17,7 @@ require "ISUI/ISPanel"
 local CS = CookieSlicer
 if not CS then return end
 
-local function T(key, a, b, c, d)
-    if d ~= nil then return getText("UI_CookieSlicer_" .. key, a, b, c, d) end
-    if c ~= nil then return getText("UI_CookieSlicer_" .. key, a, b, c) end
-    if b ~= nil then return getText("UI_CookieSlicer_" .. key, a, b) end
-    if a ~= nil then return getText("UI_CookieSlicer_" .. key, a) end
-    return getText("UI_CookieSlicer_" .. key)
-end
+local function T(key, a, b, c, d) return CS.text(key, a, b, c, d) end
 local function fh(font) return getTextManager():getFontHeight(font) end
 local function tw(text, font) return getTextManager():MeasureStringX(font, text) end
 local function round(v) return math.floor(v + 0.5) end
@@ -46,8 +40,9 @@ local C = {
 local FONTS_BIG = { title = UIFont.Large, body = UIFont.Medium, small = UIFont.Small, num = UIFont.Massive }
 local FONTS_SMALL = { title = UIFont.Medium, body = UIFont.Small, small = UIFont.Small, num = UIFont.Large }
 -- the window since 1.8.0: small text, a big FPS number
-local FONTS_WIN = { title = UIFont.Medium, body = UIFont.Small, small = UIFont.Small, num = UIFont.Massive }
-local FONTS_WIN_BIG = { title = UIFont.Large, body = UIFont.Medium, small = UIFont.Small, num = UIFont.Massive }
+-- head: the name of a switch or of a tab, one size above the line that explains it
+local FONTS_WIN = { title = UIFont.Medium, head = UIFont.Medium, body = UIFont.Small, small = UIFont.Small, num = UIFont.Massive }
+local FONTS_WIN_BIG = { title = UIFont.Large, head = UIFont.Large, body = UIFont.Medium, small = UIFont.Small, num = UIFont.Massive }
 
 local function keyName()
     local name = "End"
@@ -86,7 +81,7 @@ function CookieSlicerWindow:new(x, y, fonts, screenW, screenH)
     o.pad = math.max(12, math.floor(b * 0.7))
     o.gap = math.max(10, math.floor(b * 0.55))
     o.headH = fh(fonts.title) + 18
-    o.tabH = b + 18
+    o.tabH = fh(fonts.head or fonts.body) + 16
     local page = tostring(CS.settings.page)
     page = CookieSlicerWindow.PAGE_OLD[page] or page
     o.page = "ov"
@@ -986,43 +981,47 @@ end
 --       na (words instead of the switch), fn, arg, first }
 function CookieSlicerWindow:optRow(x, y, w, o)
     local F = self.F
-    local trackW, trackH = math.floor(fh(F.body) * 2.2), fh(F.body) + 2
+    local H = F.head or F.body
+    local trackW, trackH = math.floor(fh(F.body) * 2.4), fh(F.body) + 4
     local infoS = math.max(12, fh(F.body) - 8)
+    -- "right away" and "running" say nothing new next to a switch: only "after a restart" is shown
+    local when = o.whenWarn and o.when or nil
     local right = 0
-    if o.on ~= nil then right = right + trackW + 10 end
-    if o.na then right = right + tw(o.na, F.small) + 10 end
-    if o.tip then right = right + infoS + 10 end
-    if o.when then right = right + tw(o.when, F.small) + 22 end
-    local textW = w - right - 8
+    if o.on ~= nil then right = right + trackW + 12 end
+    if o.na then right = right + tw(o.na, F.small) + 12 end
+    if o.tip then right = right + infoS + 12 end
+    if when then right = right + tw(when, F.small) + 24 end
+    local textW = w - right - 12
     local lines = o.desc and wrap(o.desc, F.small, textW) or {}
-    local rowH = 8 + fh(F.body) + #lines * (fh(F.small) + 2) + 8
+    local padY = 11
+    local rowH = padY + fh(H) + (#lines > 0 and 3 or 0) + #lines * (fh(F.small) + 3) + padY
     if not o.first then self:rect(x, y, w, 1, C.track) end
     local can = o.fn ~= nil and o.on ~= nil
     if can and self:mouseIn(x, y, w, rowH) then self:rect(x, y + 1, w, rowH - 1, C.btnHover, 0.6) end
-    self:text(fit(o.title, F.body, textW), x + 4, y + 8, o.na and C.dim or C.text, F.body)
-    local ly = y + 9 + fh(F.body)
+    self:text(fit(o.title, H, textW), x + 6, y + padY, o.na and C.dim or C.bright, H)
+    local ly = y + padY + fh(H) + 3
     for _, l in ipairs(lines) do
-        self:text(l, x + 4, ly, C.dim, F.small)
-        ly = ly + fh(F.small) + 2
+        self:text(l, x + 6, ly, C.dim, F.small)
+        ly = ly + fh(F.small) + 3
     end
-    local rx = x + w
+    local rx = x + w - 2
     local my = y + math.floor(rowH / 2)
     if o.on ~= nil then
         local tx, ty = rx - trackW, my - math.floor(trackH / 2)
         self:rect(tx, ty, trackW, trackH, o.on and C.mintDark or C.off)
         local k = trackH - 6
         self:rect(o.on and (tx + trackW - k - 3) or (tx + 3), ty + 3, k, k, o.on and C.knob or C.faint)
-        rx = tx - 10
+        rx = tx - 12
     end
     if o.na then
         self:textR(o.na, rx, my - math.floor(fh(F.small) / 2), C.faint, F.small)
-        rx = rx - tw(o.na, F.small) - 10
+        rx = rx - tw(o.na, F.small) - 12
     end
     if o.tip then
         self:info(rx - infoS, my - math.floor(fh(F.body) / 2), F.body)
-        rx = rx - infoS - 10
+        rx = rx - infoS - 12
     end
-    if o.when then self:tag(o.when, rx, my - math.floor((fh(F.small) + 2) / 2), o.whenWarn) end
+    if when then self:tag(when, rx, my - math.floor((fh(F.small) + 2) / 2), true) end
     if can then self:hit(x, y, w, rowH, o.fn, o.arg) end
     if o.tip then self:tipAt(x, y, w, rowH, o.tip) end
     return y + rowH
@@ -1035,18 +1034,19 @@ function CookieSlicerWindow:statRow(x, y, w, it, first, short, page)
     if not first then self:rect(x, y, w, 1, C.track) end
     local c = it.level == "warn" and C.warn or (it.level == "ok" and C.mint or C.faint)
     local y0 = y
-    y = y + 8
-    self:rect(x + 2, y + math.floor((fh(F.body) - 10) / 2), 10, 10, c)
-    local tx, textW = x + 22, w - 22
-    for _, l in ipairs(wrap(it.title, F.body, textW)) do
-        self:text(l, tx, y, C.text, F.body)
-        y = y + fh(F.body) + 2
+    local H = F.head or F.body
+    y = y + 11
+    self:rect(x + 2, y + math.floor((fh(H) - 10) / 2), 10, 10, c)
+    local tx, textW = x + 24, w - 24
+    for _, l in ipairs(wrap(it.title, H, textW)) do
+        self:text(l, tx, y, C.bright, H)
+        y = y + fh(H) + 3
     end
     for i, s in ipairs(it.sub or {}) do
         if short and i > 1 then break end
         y = self:para(s, tx, y, textW, C.dim, F.small)
     end
-    y = y + 6
+    y = y + 9
     if page then
         if self:mouseIn(x, y0, w, y - y0) then self:frame(x, y0 + 1, w, y - y0 - 1, C.line2, 1) end
         self:hit(x, y0, w, y - y0, CookieSlicerWindow.onPage, page)
@@ -1056,8 +1056,10 @@ end
 
 -- small grey heading inside a card
 function CookieSlicerWindow:label(text, x, y)
-    self:text(text, x, y, C.faint, self.F.small)
-    return y + fh(self.F.small) + 6
+    local f = self.F.body
+    self:rect(x, y + 2, 3, fh(f) - 4, C.mint)
+    self:text(text, x + 10, y, C.soft, f)
+    return y + fh(f) + 10
 end
 
 -- a card whose height is known only after its content is drawn: the frame uses the
@@ -1140,11 +1142,12 @@ function CookieSlicerWindow:drawTabs(y, h)
     local function tab(id, right)
         local label = T("Tab_" .. id)
         local dot = id == "check" and warn > 0
-        local w = tw(label, F.body) + 28 + (dot and 14 or 0)
+        local TF = F.head or F.body
+        local w = tw(label, TF) + 32 + (dot and 14 or 0)
         local tx = right and (W - pad - w) or x
         local sel = self.page == id
         local hover = self:mouseIn(tx, y, w, h)
-        self:text(label, tx + 14, y + math.floor((h - fh(F.body)) / 2), sel and C.mint or (hover and C.bright or C.dim), F.body)
+        self:text(label, tx + 16, y + math.floor((h - fh(TF)) / 2), sel and C.mint or (hover and C.bright or C.soft), TF)
         if dot then self:rect(tx + w - 20, y + math.floor(h / 2) - 4, 8, 8, C.warn) end
         if sel then self:rect(tx, y + h - 3, w, 3, C.mint) end
         self:hit(tx, y, w, h, CookieSlicerWindow.onPage, id)
@@ -1386,11 +1389,12 @@ function CookieSlicerWindow:boostRows(x, y, w)
             on = on, fn = CookieSlicerWindow.onSmoothDrive, arg = not on })
         self:rect(x, y, w, 1, C.track)
         local y3 = y
-        self:text(fit(T("Sm_3d"), F.body, w - 8), x + 4, y + 8, C.text, F.body)
-        local yy = self:para(T("Sm_3dD"), x + 4, y + 9 + fh(F.body), w - 8, C.dim, F.small) + 4
+        local H3 = F.head or F.body
+        self:text(fit(T("Sm_3d"), H3, w - 12), x + 6, y + 11, C.bright, H3)
+        local yy = self:para(T("Sm_3dD"), x + 6, y + 14 + fh(H3), w - 12, C.dim, F.small) + 8
         local now3d = smoothValue(pc, "zombies3d", 510)
         local bh = fh(F.body) + 10
-        local bx = x + 4
+        local bx = x + 6
         for _, n in ipairs(CookieSlicerWindow.ZOMBIES_3D) do
             local label = n == 510 and T("Ver_smooth3dGame", n) or tostring(n)
             local bw = math.max(tw(label, F.body) + 20, 56)
@@ -1398,7 +1402,7 @@ function CookieSlicerWindow:boostRows(x, y, w)
             bx = bx + bw + 6
         end
         self:tipAt(x, y3, w, yy - y3, { title = T("Sm_3d"), body = T("Ver_smooth3dNote") })
-        y = yy + bh + 8
+        y = yy + bh + 11
         if pc.smooth_failed then
             y = self:para(T("Ver_smoothPart", tostring(pc.smooth_failed)), x + 4, y, w - 8, C.warn, F.small) + 4
         end
@@ -1791,6 +1795,24 @@ function CookieSlicerWindow:render()
         headButton(T("Glass", T(tonumber(CS.settings.glass) == 1 and "Glass_on" or "Glass_off")), CookieSlicerWindow.onGlass)
         headButton(T("Mini"), CookieSlicerWindow.onMini)
     end
+    -- TH | EN: the window's own language (English works in a Thai game; Thai needs a Thai game)
+    do
+        local shown, thai = CS.langShown(), CS.gameIsThai()
+        local sw = math.max(tw("TH", F.small), tw("EN", F.small)) + 16
+        local lx = vx - 2 * sw
+        self:frame(lx, by, 2 * sw, bh, C.line2, 1)
+        for i, id in ipairs({ "TH", "EN" }) do
+            local x = lx + (i - 1) * sw
+            local sel = shown == id
+            local can = id == "EN" or thai
+            if sel then self:rect(x + 1, by + 1, sw - 2, bh - 2, C.mint) end
+            if can and not sel and self:mouseIn(x, by, sw, bh) then self:rect(x + 1, by + 1, sw - 2, bh - 2, C.btnHover) end
+            self:textC(id, x + sw / 2, by + math.floor((bh - fh(F.small)) / 2), sel and C.onText or (can and C.text or C.faint), F.small)
+            if can and not sel then self:hit(x, by, sw, bh, CookieSlicerWindow.onLang, id) end
+            if not can then self:tipAt(x, by, sw, bh, { T("Lang_thTitle"), T("Lang_thBody") }) end
+        end
+        vx = lx - 8
+    end
     local ver = "v" .. CS.VERSION
     if subX + tw(T("Sub"), F.small) + 16 + tw(ver, F.small) < vx then
         self:text(T("Sub"), subX, sy, C.dim, F.small)
@@ -1831,6 +1853,11 @@ function CookieSlicerWindow:render()
             end
         end
     end
+end
+
+function CookieSlicerWindow:onLang(id)
+    CS.setLang(id)
+    self.hcache = nil -- the check list keeps finished texts for a second
 end
 
 function CookieSlicerWindow:onMouseWheel(del)

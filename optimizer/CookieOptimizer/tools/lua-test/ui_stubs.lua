@@ -101,7 +101,7 @@ function ISPanel:clearStencilRect() rec({ k = "unclip" }) end
 
 -- the mod's own client files, the real ones (the game's options all answer nil here)
 -- in the game's order (Join.lua pulls the window in early with require)
-for _, f in ipairs({ "Core", "Errors", "Health", "UI", "Key", "Look", "Shader", "Tune" }) do
+for _, f in ipairs({ "Core", "Errors", "Health", "UI", "Key", "Look", "Shader", "Texts", "Tune" }) do
     dofile(MOD_LUA .. "/client/CookieSlicer_" .. f .. ".lua")
 end
 local CS = CookieSlicer

@@ -14,13 +14,7 @@ if not CS then return end
 
 CS.HEALTH_HELPER_MIN = "1.6.0" -- first helper with the freeze watch and the other-optimizer check
 
-local function T(key, a, b, c, d)
-    if d ~= nil then return getText("UI_CookieSlicer_" .. key, a, b, c, d) end
-    if c ~= nil then return getText("UI_CookieSlicer_" .. key, a, b, c) end
-    if b ~= nil then return getText("UI_CookieSlicer_" .. key, a, b) end
-    if a ~= nil then return getText("UI_CookieSlicer_" .. key, a) end
-    return getText("UI_CookieSlicer_" .. key)
-end
+local function T(key, a, b, c, d) return CS.text(key, a, b, c, d) end
 
 local function secs(ms)
     return string.format("%.1f", (tonumber(ms) or 0) / 1000)

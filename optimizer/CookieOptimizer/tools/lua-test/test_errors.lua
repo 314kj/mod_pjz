@@ -1,6 +1,8 @@
 -- CookieSlicer_Errors.lua + CookieSlicer_Health.lua
 print("error watch")
 CookieSlicer = { pc = { fresh = false } }
+-- the real one is in CookieSlicer_Core.lua (not loaded here): the game's own text
+CookieSlicer.text = function(key, ...) return getText("UI_CookieSlicer_" .. key, ...) end
 local CS = CookieSlicer
 function CS.helperHas(min) return CS.pc.fresh and CS.pc.helper ~= nil and CS.pc.helper >= min end
 REQ = {}

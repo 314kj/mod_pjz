@@ -112,7 +112,7 @@ local function tell(top)
     pcall(function()
         local p = getPlayer and getPlayer()
         if p and p.setHaloNote then
-            p:setHaloNote(getText("UI_CookieSlicer_Err_halo", tostring(top.mod)), 255, 170, 60, 500)
+            p:setHaloNote(CS.text("Err_halo", tostring(top.mod)), 255, 170, 60, 500)
         end
     end)
 end

@@ -506,5 +506,7 @@
     "UI_CookieSlicer_Chk_copied": "คัดลอกแล้ว",
     "UI_CookieSlicer_Chk_recNeed": "ต้องลงตัวช่วยก่อนถึงจะอัดได้",
     "UI_CookieSlicer_Chk_files": "ไฟล์ที่ส่งให้แอดมินทาง Discord ได้:",
-    "UI_CookieSlicer_Adm_only": "เห็นเฉพาะแอดมิน"
+    "UI_CookieSlicer_Adm_only": "เห็นเฉพาะแอดมิน",
+    "UI_CookieSlicer_Lang_thTitle": "ภาษาไทย",
+    "UI_CookieSlicer_Lang_thBody": "ต้องตั้งภาษาเกมเป็นไทยก่อน (Options > Language) ตัวหนังสือชุดอังกฤษของเกมไม่มีตัวไทย"
 }

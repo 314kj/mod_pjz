@@ -189,3 +189,39 @@ W.toggle()
 W.toggle()
 check(CookieSlicerMini.instance == nil, "U37 no strip on the main menu")
 SCREEN_W, SCREEN_H = 1920, 1080
+
+-- TH | EN in the header
+UI_SCENE("fine")
+CS.settings.mini = 0
+CS.gameThai = nil
+CS.setLang("auto")
+local thaiGame = getText("UI_CookieSlicer_Sub") ~= CS.TEXTS_EN.Sub
+w = open("fine")
+draw(w, "smooth")
+local enSub, enRow = CS.TEXTS_EN.Sub, CS.TEXTS_EN.Sm_speedD
+if thaiGame then
+    check(CS.langShown() == "TH" and drew(getText("UI_CookieSlicer_Sub")) and not drew(enRow), "U38 Thai game: the window starts in Thai")
+    check(click(w, W.onLang, "EN") and CS.settings.lang == "EN", "U39 a click on EN is remembered")
+    draw(w, "smooth")
+    check(CS.langShown() == "EN" and drew(enSub) and drew(enRow) and not drew(getText("UI_CookieSlicer_Sm_speedD")), "U40 and the whole page is in English")
+    draw(w, "check")
+    check(drew(CS.TEXTS_EN.Chk_copy or "\0") or drew(CS.TEXTS_EN.Tab_check), "U41 the check list too")
+    check(click(w, W.onLang, "TH") and CS.settings.lang == "TH", "U42 a click on TH goes back")
+    draw(w, "smooth")
+    check(drew(getText("UI_CookieSlicer_Sm_speedD")) and not drew(enRow), "U43 and the page is Thai again")
+    check(CS.text("Y_ram", 88, "x") == string.gsub(getText("UI_CookieSlicer_Y_ram", 88, "x"), "", "") , "U44 numbers go into a text the same way in both")
+    CS.settings.lang = "EN"
+    check(CS.text("Y_ram", 88, "x") == "88% used, x", "U45 English: '88% used, x'")
+else
+    check(CS.langShown() == "EN" and drew(enSub), "U38 English game: the window is in English")
+    check(hitOf(w, W.onLang, "TH") == nil and hitOf(w, W.onLang, "EN") == nil, "U39 Thai cannot be chosen (the game's English letters have no Thai)")
+    local tip = false
+    for _, t in ipairs(w.tips) do
+        if type(t.id) == "table" and t.id[1] == getText("UI_CookieSlicer_Lang_thTitle") then tip = true end
+    end
+    check(tip, "U40 and the mouse over TH says why")
+    CS.settings.lang = "TH"
+    draw(w, "smooth")
+    check(CS.langShown() == "EN" and drew(enRow), "U41 a saved 'TH' in an English game still shows English")
+end
+CS.setLang("auto")

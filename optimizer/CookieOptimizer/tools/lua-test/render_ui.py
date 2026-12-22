@@ -87,6 +87,10 @@ for scene, page in SHOTS:
     paint(draw(scene, page, None, None, False), '%s_%s_%s' % (lang, page, scene))
 paint(draw('ram', 'smooth', 300, 285, False), lang + '_smooth_tip')
 paint(draw('ram', 'ov', None, None, True), lang + '_ov_glass')
+if lang == 'TH':  # the window switched to English inside a Thai game
+    rt.execute('CookieSlicer.gameThai = nil CookieSlicer.setLang("EN")')
+    paint(draw('ram', 'smooth', None, None, False), 'TH_smooth_switched_to_EN')
+    rt.execute('CookieSlicer.setLang("auto")')
 mini = rt.eval('''function()
     UI_SCENE("ram")
     CookieSlicerMini.show()
