@@ -12,7 +12,7 @@
 --          queue a few frames later instead of in the frame the square arrives:
 --          2 ms per frame, +1 ms per 1000 squares waiting, at most 6 ms; squares
 --          that unload before their turn are skipped, and during the loading
---          screen nothing waits. Since 10 Nov (Pie OK) the server no longer
+--          screen nothing waits. The server no longer
 --          freezes while cells load (Cookie Slicer), so squares now arrive at a
 --          steady rate and all mods together in one frame made the picture jerk.
 --          On the dedicated server nothing is queued here.
