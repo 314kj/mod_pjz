@@ -101,7 +101,7 @@ local function drain(budget)
         local rec = item[1]
         if not rec.removed then
             n = n + 1
-            local ok, err = pcall(rec.fn, item[2], item[3])
+            local ok, err = pcall(rec.run or rec.fn, item[2], item[3])
             if not ok then
                 if not rec.dead then
                     rec.dead = true
@@ -174,6 +174,9 @@ local function patch(evName, ev)
             M.recs[fn] = rec
             M.wrapped = M.wrapped + 1
             profiled(w, fn)
+            -- while profiling: a call that waited counts for its own mod, not for this one
+            local CP = CookieProfiler
+            if CP and CP.wrap then rec.run = CP.wrap(evName, fn) end
         else
             M.recs[fn].removed = false
         end

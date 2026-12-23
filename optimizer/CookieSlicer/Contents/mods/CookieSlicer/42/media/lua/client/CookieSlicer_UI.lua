@@ -1,7 +1,7 @@
 -- Cookie Slicer (client): the window (black / mint), the "Cookie Slicer" button on the
 -- MAIN MENU and the in-game key (End by default, Options > Mods to change it).
 -- Since 1.8.0: one compact size (about 1040 x 640), tabs on top (Overview / Make it smooth /
--- RAM / Look / Check / About, and Admin for admins in game); a tab with more than fits
+-- Heavy mods (CookieSlicer_Heavy.lua) / RAM / Look / Check / About, and Admin for admins in game); a tab with more than fits
 -- scrolls. Overview: one line on how the game runs and why, with the button that fixes it,
 -- FPS and four numbers (point at one to see what it means). Every switch is one row: its
 -- name, one plain line, when it takes effect, and the long explanation under the mouse.
@@ -226,7 +226,7 @@ end
 
 -- our own icons: white shapes in media/ui/CookieSlicer/, tinted here (tools/make_icons.py draws them)
 local ICONS = {}
-local TAB_ICON = { ov = "gauge", smooth = "bolt", ram = "chip", shader = "eye", check = "shield", about = "info", admin = "wrench" }
+local TAB_ICON = { ov = "gauge", smooth = "bolt", ram = "chip", shader = "eye", heavy = "search", check = "shield", about = "info", admin = "wrench" }
 local TUNE_ICON = { tiered = "people", clothes = "shirt", weapons = "blade", uifps = "window", lighting = "bulb",
                     ragdolls = "fall", texcomp = "grid", texsize = "person", vehtex = "car", corpse = "shadow" }
 local GAUGE_ICON = { ram = "chip", pcram = "cpu", cpu = "gauge", main = "gear" }
@@ -868,7 +868,6 @@ function CookieSlicerWindow:drawPace(cx, y, cw)
     end
     y = self:para(T("Pace_list", tostring(#paced), tostring(listed)) .. (#paced > 0 and (" | " .. table.concat(paced, " | ")) or ""),
         cx + 4, y, cw - 8, C.soft, F.small) + 2
-    y = self:drawMeasure(cx, y, cw)
     if P.on then
         local saved, dead = 0, 0
         for _, rec in ipairs(P.paced) do
@@ -897,80 +896,6 @@ function CookieSlicerWindow:drawPace(cx, y, cw)
         y = self:para(T("Pace_wait"), cx + 4, y, cw - 8, C.dim, F.small) + 2
     end
     return y + gap - 2
-end
-
--- Cookie Profiler (shared/00_CookieProfiler.lua) from the window: one switch writes the
--- file the profiler reads at the next start, the page then lists the heaviest handlers
--- from the report it wrote. Admins only (the Pace block is).
-local MEASURE_FILE = "CookieSlicer_measure_client.txt"
-local REPORT_FILE = "CookieProfile_client_report.txt"
-
-local function readFirstLine(name)
-    if not getFileReader then return nil end
-    local ok, r = pcall(getFileReader, name, false)
-    if not ok or not r then return nil end
-    local okL, line = pcall(function() return r:readLine() end)
-    pcall(function() r:close() end)
-    return okL and line and tostring(line) or nil
-end
-
--- the first rows of "Top functions" in the report: share of the main thread, mod, file:line
-local function heavyRows(n)
-    if not getFileReader then return nil end
-    local ok, r = pcall(getFileReader, REPORT_FILE, false)
-    if not ok or not r then return nil end
-    local rows, inTop, skip = {}, false, 0
-    for _ = 1, 400 do
-        local okL, line = pcall(function() return r:readLine() end)
-        if not okL or not line then break end
-        line = tostring(line)
-        if string.sub(line, 1, 16) == "== Top functions" then
-            inTop, skip = true, 1
-        elseif inTop and skip > 0 then
-            skip = skip - 1
-        elseif inTop then
-            if line == "" or string.sub(line, 1, 3) == "== " then break end
-            line = string.gsub(line, "%s+", " ")
-            rows[#rows + 1] = line
-            if #rows >= n then break end
-        end
-    end
-    pcall(function() r:close() end)
-    return rows
-end
-
-function CookieSlicerWindow:drawMeasure(cx, y, cw)
-    local F = self.F
-    -- the files are read again every 2 s at most (this is drawn every frame)
-    local now = getTimestampMs()
-    local m = CookieSlicerWindow.measureCache
-    if not m or now - m.at > 2000 or now < m.at then
-        local want = string.lower(string.gsub(readFirstLine(MEASURE_FILE) or "", "%s", ""))
-        m = { at = now, on = want == "once" or want == "on", rows = heavyRows(6) }
-        CookieSlicerWindow.measureCache = m
-    end
-    local on = m.on
-    y = self:switchRow(cx, y, cw, T("Measure_switch"), on, CookieSlicerWindow.onMeasure, not on)
-    y = self:para(T(on and "Measure_next" or "Measure_note"), cx + 4, y + 2, cw - 8, C.dim, F.small) + 2
-    local rows = m.rows
-    if rows and #rows > 0 then
-        y = self:para(T("Measure_last"), cx + 4, y, cw - 8, C.soft, F.small) + 2
-        for _, line in ipairs(rows) do
-            y = self:para(line, cx + 8, y, cw - 12, C.soft, F.small) + 1
-        end
-        y = y + 2
-    end
-    return y
-end
-
-function CookieSlicerWindow:onMeasure(on)
-    if not getFileWriter then return end
-    local ok, w = pcall(getFileWriter, MEASURE_FILE, true, false)
-    if ok and w then
-        w:writeln(on and "once" or "off")
-        w:close()
-    end
-    CookieSlicerWindow.measureCache = nil
 end
 
 -- smoother driving + zombies in 3D (helper 1.4.0): what the helper says now, or what was just asked
@@ -1146,7 +1071,7 @@ end
 
 -- ---------------------------------------------------------------- tabs (top)
 
-local PAGES = { "ov", "smooth", "ram", "shader", "check", "about" }
+local PAGES = { "ov", "smooth", "heavy", "ram", "shader", "check", "about" }
 local PAGE_OLD = { perf = "ov", speed = "smooth", version = "about" } -- the pages up to 1.7.1
 CookieSlicerWindow.PAGES, CookieSlicerWindow.PAGE_OLD = PAGES, PAGE_OLD
 
@@ -1754,6 +1679,7 @@ end
 function CookieSlicerWindow:drawPage(x, y, w, fill)
     local pg = self.page
     if pg == "smooth" then return self:drawSmoothPage(x, y, w, fill) end
+    if pg == "heavy" and self.drawHeavyPage then return self:drawHeavyPage(x, y, w, fill) end
     if pg == "ram" then return self:drawRamPage(x, y, w, fill) end
     if pg == "check" then return self:drawCheckPage(x, y, w, fill) end
     if pg == "about" then return self:drawAbout(x, y, w) end

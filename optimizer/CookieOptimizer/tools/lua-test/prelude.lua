@@ -23,12 +23,12 @@ local function newEvent()
     end
     ev._list = list
     -- the game calls every handler in order; an error in one is logged and the next still runs
-    ev._fire = function(a, b)
+    ev._fire = function(a, b, c, d)
         local snapshot = {}
         for i, fn in ipairs(list) do snapshot[i] = fn end
         local errors = 0
         for _, fn in ipairs(snapshot) do
-            local ok, err = pcall(fn, a, b)
+            local ok, err = pcall(fn, a, b, c, d)
             if not ok then errors = errors + 1; ev._lastError = err end
         end
         return errors
