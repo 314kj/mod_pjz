@@ -9,6 +9,10 @@
 --   server: create  Zomboid\Lua\CookieProfile_server.txt  in the server's Zomboid folder
 -- Turn off: delete the file and restart.
 --
+-- Players switch it on from the Heavy mods tab of the Cookie Slicer window (for the next
+-- game start only), admins the server's from the same tab. The tab reads the live numbers
+-- from CookieProfiler.view(); CookieProfiler.reset() starts them again.
+--
 -- Output (every minute, in the same Zomboid\Lua folder):
 --   CookieProfile_<side>_report.txt   ranking since start (by mod, by handler, by event)
 --   CookieProfile_<side>_minutes.txt  one line per minute: fps, moved tiles, time in a
@@ -38,11 +42,13 @@ local MINUTES = "CookieProfile_" .. SIDE .. "_minutes.txt"
 local OWNER = "CookieSlicer"
 local TAG = (OWNER == "CookieSlicer" and "[CookieSlicer]" or "[CookieServerPatch]") .. " profiler"
 
--- The window's switch (Speed Slicer page, admins) writes this file: "once" = measure the
--- next start only (the file is set to "off" as soon as it has been read), "on" = every
--- start until it is switched off. Same measuring as the flag file above.
+-- The window's switch (Heavy mods tab) writes this file: "once" = measure the next game
+-- only, "on" = every start until it is switched off. Same measuring as the flag file above.
+-- "once" is set to "off" when a game (or the server) has really started, not when it is
+-- read: the game loads its Lua for the main menu first and again when joining a server.
 local MEASURE = "CookieSlicer_measure_" .. SIDE .. ".txt"
 
+local ONCE = false
 local function measureOn()
     if not getFileReader then return false end
     local ok, r = pcall(getFileReader, MEASURE, false)
@@ -50,15 +56,19 @@ local function measureOn()
     local okL, line = pcall(function() return r:readLine() end)
     pcall(function() r:close() end)
     line = okL and line and string.lower(string.gsub(tostring(line), "%s", "")) or ""
-    if line == "once" then
-        local okW, w = pcall(getFileWriter, MEASURE, true, false)
-        if okW and w then
-            w:writeln("off")
-            w:close()
-        end
-        return true
-    end
+    ONCE = line == "once"
+    if ONCE then return true end
     return line == "on"
+end
+
+local function spendOnce()
+    if not ONCE then return end
+    ONCE = false
+    local ok, w = pcall(getFileWriter, MEASURE, true, false)
+    if ok and w then
+        w:writeln("off")
+        w:close()
+    end
 end
 
 local function flagOn()
@@ -179,7 +189,12 @@ local childMs = {}
 
 -- Other Cookie files can say "count this function as that mod's":
 -- CookieProfiler.alias[fn] = { fn = original, tag = "lite" }
-CookieProfiler = { alias = {}, owner = OWNER }
+CookieProfiler = { alias = {}, owner = OWNER, side = SIDE }
+
+-- this frame (server: this tick): the measured functions that took time in it
+local frameNo = 0
+local touched, touchedN = {}, 0
+local lastOwn = 0        -- self time of the measured call that ended last
 
 local function statFor(label, fn)
     local src = CookieProfiler.alias[fn]
@@ -189,7 +204,9 @@ local function statFor(label, fn)
     local s = stats[key]
     if not s then
         s = { ev = label, mod = mod, wid = wid, side = side, file = base, line = line,
-              c = 0, m = 0, mx = 0, mv = 0, st = 0, c0 = 0, m0 = 0 }
+              c = 0, m = 0, mx = 0, mv = 0, st = 0, c0 = 0, m0 = 0,
+              f = -1, fm = 0,                       -- frame it ran in last, its time in that frame
+              bc = 0, bm = 0, bmv = 0, bst = 0, wx = 0 } -- counts at the last reset, longest since
         stats[key] = s
         statList[#statList + 1] = s
     end
@@ -213,12 +230,49 @@ local function wrap(label, fn)
         if own > 0 then
             s.m = s.m + own
             if MOVING then s.mv = s.mv + own else s.st = s.st + own end
+            if s.f ~= frameNo then
+                s.f, s.fm = frameNo, own
+                touchedN = touchedN + 1
+                touched[touchedN] = s
+            else
+                s.fm = s.fm + own
+            end
+            if own > s.wx then s.wx = own end
         end
+        lastOwn = own
         if dt > s.mx then s.mx = dt end
         return a, b, c, d
     end
 end
 CookieProfiler.wrap = wrap
+
+-- ------------------------------------------------------------------ commands per player (server)
+local ASKING = "CookieSlicerHeavy" -- the admins' own tab asking for these numbers: not counted
+local players = {}       -- name -> { n = commands, ms = handler time, mods = { module = commands } }
+
+local function playerRec(player)
+    local ok, name = pcall(function() return player:getUsername() end)
+    name = ok and name and tostring(name) or "?"
+    local p = players[name]
+    if not p then
+        p = { n = 0, ms = 0, mods = {} }
+        players[name] = p
+    end
+    return p
+end
+
+-- an OnClientCommand handler: its time also counts for the player who sent the command
+local function wrapCommand(label, fn)
+    local w = wrap(label, fn)
+    return function(module, command, player, args, ...)
+        lastOwn = 0
+        w(module, command, player, args, ...)
+        if lastOwn > 0 and player and module ~= ASKING then
+            local p = playerRec(player)
+            p.ms = p.ms + lastOwn
+        end
+    end
+end
 
 -- ------------------------------------------------------------------ Events.*.Add
 local patched = {}
@@ -237,7 +291,7 @@ local function patchEvent(name, ev)
         if type(fn) ~= "function" then return add(fn, ...) end
         local w = map[fn]
         if not w then
-            w = wrap(name, fn)
+            w = (SIDE == "server" and name == "OnClientCommand" and wrapCommand or wrap)(name, fn)
             map[fn] = w
             wrappedCount = wrappedCount + 1
         end
@@ -261,6 +315,8 @@ end
 local origTickAdd = rawget(Events.OnTick, "Add")
 local origBootAdd = Events.OnGameBoot and rawget(Events.OnGameBoot, "Add")
 local origStartAdd = Events.OnGameStart and rawget(Events.OnGameStart, "Add")
+local origServerStartAdd = Events.OnServerStarted and rawget(Events.OnServerStarted, "Add")
+local origCommandAdd = Events.OnClientCommand and rawget(Events.OnClientCommand, "Add")
 
 patchAllEvents()
 
@@ -450,6 +506,132 @@ local function writeMinute()
     lastMinute = t
 end
 
+-- ------------------------------------------------------------------ live view (Heavy mods tab)
+-- Everything here counts from the last reset (game start, or the tab's "Count again").
+local SLOW_MS = SIDE == "server" and 250 or 100  -- a frame / tick this long is a hitch
+local SLOW_KEEP = 30
+local GRACE_MS = 10000      -- the first seconds of a game always hitch
+local SLOTS, SLOT_MS = 60, 3000  -- the strip: the longest frame of every 3 s, 3 minutes
+local SHARE = 0.2           -- a mod is named in a hitch when it took this much of it
+local viewStart, viewFrames, viewMove, viewStand = startMs, 0, 0, 0
+local lastFrameMs = nil
+local slow, slowN, slowMods = {}, 0, {}
+local slots = {}            -- slot number -> longest frame
+
+function CookieProfiler.reset()
+    for i = 1, #statList do
+        local s = statList[i]
+        s.bc, s.bm, s.bmv, s.bst, s.wx = s.c, s.m, s.mv, s.st, 0
+    end
+    viewStart, viewFrames, viewMove, viewStand = now(), frames, moveSec, standSec
+    slow, slowN, slowMods, slots, players = {}, 0, {}, {}, {}
+end
+
+-- the frame that just ended took dt ms: what ran in it
+local function keepSlow(t, dt)
+    local by, list = {}, {}
+    for i = 1, touchedN do
+        local s = touched[i]
+        local e = by[s.mod]
+        if not e then
+            e = { n = s.mod, ms = 0 }
+            by[s.mod] = e
+            list[#list + 1] = e
+        end
+        e.ms = e.ms + s.fm
+    end
+    local mods = {}
+    for _, e in ipairs(topN(list, 3, function(x) return x.ms end)) do
+        if e.ms >= dt * SHARE and e.n ~= "vanilla" and e.n ~= "?" then
+            mods[#mods + 1] = e
+            slowMods[e.n] = (slowMods[e.n] or 0) + 1
+        end
+    end
+    slowN = slowN + 1
+    slow[#slow + 1] = { at = t, ms = dt, mods = mods }
+    if #slow > SLOW_KEEP then table.remove(slow, 1) end
+end
+
+local function endFrame(t)
+    local dt = lastFrameMs and (t - lastFrameMs) or 0
+    lastFrameMs = t
+    if t - viewStart > GRACE_MS and dt > 0 and dt < 60000 then
+        local k = floor(t / SLOT_MS)
+        if dt > (slots[k] or 0) then slots[k] = dt end
+        slots[k - SLOTS - 1] = nil
+        if dt >= SLOW_MS then keepSlow(t, dt) end
+    end
+    for i = 1, touchedN do touched[i] = nil end
+    touchedN = 0
+    frameNo = frameNo + 1
+end
+
+-- { sec, frames, ms, mods = { { n, w, ms, mx, mv, st, ev, sl } ... largest first, at most
+-- maxMods }, restN, restMs, slow = { { ago, ms, mods } ... newest first }, slowN, strip,
+-- players = { { n, c, ms, top } ... } (server) }. mv / st: ms while moving / standing.
+function CookieProfiler.view(maxMods, maxSlow)
+    local t = now()
+    local by, list, total = {}, {}, 0
+    for i = 1, #statList do
+        local s = statList[i]
+        local ms = s.m - s.bm
+        if ms > 0 then
+            local e = by[s.mod]
+            if not e then
+                e = { n = s.mod, w = s.wid, ms = 0, mx = 0, mv = 0, st = 0, evs = {} }
+                by[s.mod] = e
+                list[#list + 1] = e
+            end
+            e.ms, e.mv, e.st = e.ms + ms, e.mv + s.mv - s.bmv, e.st + s.st - s.bst
+            if s.wx > e.mx then e.mx = s.wx end
+            e.evs[s.ev] = (e.evs[s.ev] or 0) + ms
+            total = total + ms
+        end
+    end
+    local mods = topN(list, maxMods or 40, function(e) return e.ms end)
+    local shown = 0
+    for _, e in ipairs(mods) do
+        local best = 0
+        for ev, v in pairs(e.evs) do
+            if v > best then e.ev, best = ev, v end
+        end
+        e.evs = nil
+        e.sl = slowMods[e.n] or 0
+        shown = shown + e.ms
+    end
+    local out = { sec = (t - viewStart) / 1000, frames = frames - viewFrames, ms = total, mods = mods,
+        restN = #list - #mods, restMs = total - shown, slowN = slowN, slow = {}, strip = {},
+        move = moveSec - viewMove, stand = standSec - viewStand, slowMs = SLOW_MS }
+    for i = #slow, math.max(1, #slow - (maxSlow or SLOW_KEEP) + 1), -1 do
+        local e = slow[i]
+        out.slow[#out.slow + 1] = { ago = (t - e.at) / 1000, ms = e.ms, mods = e.mods }
+    end
+    local k = floor(t / SLOT_MS)
+    for i = 1, SLOTS do out.strip[i] = slots[k - SLOTS + i] or 0 end
+    if SIDE == "server" then
+        local ps = {}
+        for name, p in pairs(players) do
+            local top, best = nil, 0
+            for m, n in pairs(p.mods) do
+                if n > best then top, best = m, n end
+            end
+            ps[#ps + 1] = { n = name, c = p.n, ms = p.ms, top = top }
+        end
+        out.players = topN(ps, 8, function(p) return p.c end)
+    end
+    return out
+end
+
+if SIDE == "server" and origCommandAdd then
+    origCommandAdd(function(module, command, player)
+        if not player or module == ASKING then return end
+        local p = playerRec(player)
+        p.n = p.n + 1
+        module = tostring(module)
+        p.mods[module] = (p.mods[module] or 0) + 1
+    end)
+end
+
 -- ------------------------------------------------------------------ per-tick bookkeeping
 local function everySecond()
     if SIDE ~= "client" or not getPlayer then
@@ -481,6 +663,7 @@ local function onTick()
     frames = frames + 1
     framesMin = framesMin + 1
     local t = now()
+    endFrame(t)
     if t - lastSecond >= 1000 then
         lastSecond = t
         everySecond()
@@ -496,11 +679,21 @@ end
 origTickAdd(onTick)
 
 local function onStart()
+    spendOnce()
+    CookieProfiler.reset()
+    lastFrameMs = nil
     local n = scanClasses()
     print(TAG .. ": class methods measured " .. n)
 end
 if SIDE == "client" and origStartAdd then
     origStartAdd(onStart)
+end
+if SIDE == "server" and origServerStartAdd then
+    origServerStartAdd(function()
+        spendOnce()
+        CookieProfiler.reset()
+        lastFrameMs = nil
+    end)
 end
 if origBootAdd then
     origBootAdd(function()

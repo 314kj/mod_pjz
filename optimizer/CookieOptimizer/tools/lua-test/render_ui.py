@@ -91,6 +91,20 @@ SHOTS = [('ram', 'ov'), ('fine', 'ov'), ('menu', 'ov'), ('ram', 'smooth'), ('men
          ('other', 'check'), ('fine', 'about'), ('admin', 'admin'), ('fine', 'shader')]
 for scene, page in SHOTS:
     paint(draw(scene, page, None, None, False), '%s_%s_%s' % (lang, page, scene))
+for st in ('off', 'armed', 'early', 'quiet', 'me', 'cmp', 'cmpnone', 'server', 'srvoff', 'srvarmed', 'srvnone'):  # the Heavy mods tab
+    paint(rt.eval('''function(st)
+        UI_SCENE("admin")
+        CookieSlicer.settings.glass = 0
+        UI_HEAVY(st)
+        CookieSlicerWindow.toggle()
+        local w = CookieSlicerWindow.instance
+        w.page = "heavy"
+        MOUSE_X, MOUSE_Y = -1000, -1000
+        w:render()
+        DRAWS = {}
+        w:render()
+        return w
+    end''')(st), '%s_heavy_%s' % (lang, st))
 paint(draw('ram', 'smooth', 300, 285, False), lang + '_smooth_tip')
 paint(draw('ram', 'ov', None, None, True), lang + '_ov_glass')
 if lang == 'TH':  # the window switched to English inside a Thai game

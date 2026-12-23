@@ -49,7 +49,7 @@ local bad, n = {}, 0
 for _, size in ipairs({ { 1920, 1080 }, { 1366, 768 } }) do
     for _, scene in ipairs({ "menu", "fine", "ram", "other", "admin" }) do
         w = open(scene, size[1], size[2])
-        for _, page in ipairs({ "ov", "smooth", "ram", "shader", "check", "about", "admin" }) do
+        for _, page in ipairs({ "ov", "smooth", "heavy", "ram", "shader", "check", "about", "admin" }) do
             local ok, err = pcall(draw, w, page)
             n = n + 1
             if not ok then bad[#bad + 1] = scene .. "/" .. page .. ": " .. tostring(err) end
@@ -61,7 +61,7 @@ for _, size in ipairs({ { 1920, 1080 }, { 1366, 768 } }) do
         end
     end
 end
-check(#bad == 0, "U4 " .. n .. " views (5 states x 7 tabs x 2 screens) draw, no text past the window's sides" .. (bad[1] and (": " .. bad[1]) or ""))
+check(#bad == 0, "U4 " .. n .. " views (5 states x 8 tabs x 2 screens) draw, no text past the window's sides" .. (bad[1] and (": " .. bad[1]) or ""))
 check(#MISSING_TEXT == 0, "U5 every text the window asks for exists" .. (MISSING_TEXT[1] and (": " .. MISSING_TEXT[1]) or ""))
 
 -- overview: the top line says what is wrong, the button fixes it

@@ -110,9 +110,12 @@ end
 function ISPanel:setStencilRect(x, y, w, h) rec({ k = "clip", x = x, y = y, w = w, h = h }) end
 function ISPanel:clearStencilRect() rec({ k = "unclip" }) end
 
+SENT = {}
+function sendClientCommand(player, module, command, args) SENT[#SENT + 1] = command end
+
 -- the mod's own client files, the real ones (the game's options all answer nil here)
 -- in the game's order (Join.lua pulls the window in early with require)
-for _, f in ipairs({ "Core", "Errors", "Health", "UI", "Key", "Look", "Shader", "Texts", "Tune" }) do
+for _, f in ipairs({ "Core", "Errors", "Health", "UI", "Heavy", "Key", "Look", "Shader", "Texts", "Tune" }) do
     dofile(MOD_LUA .. "/client/CookieSlicer_" .. f .. ".lua")
 end
 local CS = CookieSlicer
@@ -166,5 +169,61 @@ function UI_SCENE(name)
             LIST = { { mod = "A", file = "a.lua", line = 10 } }, paced = {}, on = true, active = false, frameMs = 16,
             rate = { near = 10, seen = 20, unseen = 30, crowd = 0 }, probe = { last = { runs = 30, skips = 70 } },
             EVERY_SEEN = 3, EVERY_UNSEEN = 7, EVERY_CROWD = 15, zombies = 60, crowd = false, setAdminOff = function() end }
+    end
+end
+
+-- the Heavy mods tab: puts made-up measurements in place (after UI_SCENE). state: "off" |
+-- "armed" | "early" | "quiet" | "me" | "cmp" | "cmpnone" | "server" | "srvoff" | "srvarmed" | "srvnone"
+function UI_HEAVY(state)
+    if T_NOW < 1e12 then T_NOW = 1797940000000 end -- a real date
+    local H = CS.heavy
+    for _, k in ipairs({ "mine", "armAt", "srv", "srvAt", "askAt", "waitFrom", "sel", "kept", "base", "baseRead", "before" }) do H[k] = nil end
+    H.seg = "me"
+    FILES["CookieSlicer_measure_client.txt"], FILES["CookieSlicer_heavy_base.txt"] = nil, nil
+    CookieProfiler, getActivatedMods = nil, nil
+    if state == "off" then return end
+    if state == "armed" then FILES["CookieSlicer_measure_client.txt"] = "once\n"; return end
+    local function mod(n, ms, mx, ev, sl) return { n = n, w = "", ms = ms, mx = mx, mv = ms * 0.7, st = ms * 0.3, ev = ev, sl = sl or 0 } end
+    if string.sub(state, 1, 3) == "srv" or state == "server" then
+        H.seg = "server"
+        if state == "srvnone" then H.waitFrom, H.askAt = T_NOW - 9000, T_NOW; return end
+        local a = { on = state == "server", armed = state == "srvarmed", online = 4 }
+        if a.on then
+            a.view = { sec = 720, frames = 7056, ms = 345000, restN = 44, restMs = 21000, slowN = 3, slowMs = 250, move = 0, stand = 720,
+                mods = { mod("NPC mod", 148000, 180, "OnTick", 2), mod("Animals mod", 77000, 90, "OnTick", 1), mod("Shop mod", 42000, 60, "OnClientCommand"),
+                    mod("Car mod", 28000, 30, "EveryOneMinute"), mod("Map mod", 9000, 20, "LoadGridsquare"), mod("Bag mod", 7000, 12, "OnFillContainer"),
+                    mod("Weather mod", 5000, 8, "EveryTenMinutes"), mod("Radio mod", 4000, 8, "EveryTenMinutes") },
+                players = { { n = "Player A", c = 4080, ms = 108, top = "ShopMod" }, { n = "Player B", c = 1440, ms = 36, top = "X" },
+                    { n = "Player C", c = 1140, ms = 24, top = "X" }, { n = "Player D", c = 720, ms = 12, top = "X" } } }
+        end
+        H.askAt = T_NOW
+        Events.OnServerCommand._fire("CookieSlicerHeavy", "status", a)
+        return
+    end
+    local strip = {}
+    for i = 1, 60 do strip[i] = 18 + (i * 7) % 13 end
+    strip[20], strip[34], strip[52] = 120, 180, 310
+    local v = { sec = 720, frames = 33840, ms = 330000, restN = 0, restMs = 0, slowN = 3, slowMs = 100, move = 300, stand = 420, strip = strip,
+        mods = { mod("NPC mod", 100800, 240, "OnZombieUpdate", 1), mod("Animals mod", 64800, 60, "OnTick", 1), mod("vanilla", 50000, 9, "class render"),
+            mod("Car mod", 43200, 30, "OnTick", 1), mod("Map mod", 28800, 30, "LoadGridsquare"), mod("Bag mod", 21600, 12, "class render"),
+            mod("Weather mod", 14400, 8, "EveryTenMinutes"), mod("Radio mod", 6400, 8, "EveryTenMinutes") },
+        slow = { { ago = 24, ms = 310, mods = { { n = "NPC mod", ms = 240 }, { n = "Animals mod", ms = 60 } } }, { ago = 78, ms = 180, mods = { { n = "Car mod", ms = 90 } } },
+            { ago = 120, ms = 120, mods = {} } } }
+    if state == "early" then v.sec, v.frames, v.mods, v.slow, v.slowN = 12, 500, {}, {}, 0 end
+    if state == "early" or state == "quiet" then strip[20], strip[34], strip[52] = 20, 20, 20 end
+    if state == "quiet" then
+        for _, m in ipairs(v.mods) do m.ms = m.ms / 10 end
+        v.slow, v.slowN = {}, 0
+    end
+    CookieProfiler = { side = "client", view = function() return v end, reset = function() v.sec = 0 end }
+    getActivatedMods = function()
+        local l = { "\\ZombieBuddy", "\\IBProfiler", "\\CookieSlicer", "\\A" }
+        return { size = function() return #l end, get = function(self, i) return l[i + 1] end }
+    end
+    if string.sub(state, 1, 3) == "cmp" then
+        H.seg = "cmp"
+        if state == "cmp" then
+            FILES["CookieSlicer_heavy_base.txt"] = "at=" .. string.format("%.0f", T_NOW - 2 * 86400000) .. "\nfps=39.0\nmod=22.00 NPC mod\nmod=9.00 Animals mod\nmod=4.00 Car mod\nmod=7.00 Old mod\n"
+        end
     end
 end
