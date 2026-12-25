@@ -85,7 +85,7 @@ public final class Others {
     static Set<String> asideFor(String kinds, boolean keep) {
         Set<String> s = new LinkedHashSet<>();
         if (keep || kinds == null) return s;
-        if (kinds.contains("chad")) { s.add("speed"); s.add("smooth"); s.add("loadbox"); s.add("logo"); }
+        if (kinds.contains("chad")) { s.add("speed"); s.add("smooth"); s.add("loadbox"); s.add("logo"); s.add("join"); }
         if (kinds.contains("pz4cpu")) s.add("smooth");
         return s;
     }
@@ -157,6 +157,7 @@ public final class Others {
         SmoothHooks.aside = now.contains("smooth");
         LoadHook.aside = now.contains("loadbox");
         LogoHook.aside = now.contains("logo");
+        JoinHooks.aside = now.contains("join");
         System.out.println("[CookieSlicerHelper] other optimizer in this game: " + (kinds.isEmpty() ? "none" : kinds)
             + (now.isEmpty() ? (keep && !kinds.isEmpty() ? " (kept on by the player: ours runs too)" : "")
                 : "; standing aside (the game's own code there): " + String.join(", ", now)));

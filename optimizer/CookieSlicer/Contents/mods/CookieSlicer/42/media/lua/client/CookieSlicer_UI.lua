@@ -838,6 +838,10 @@ function CookieSlicerWindow:onLogo(on)
     if CS.requestLogo then CS.requestLogo(on) end
 end
 
+function CookieSlicerWindow:onJoinFast(on)
+    if CS.requestJoin then CS.requestJoin(on) end
+end
+
 function CookieSlicerWindow:onCopy(text)
     pcall(function() Clipboard.setClipboard(tostring(text)) end)
     self.copied = text
@@ -1314,6 +1318,12 @@ function CookieSlicerWindow:tiles()
             out[#out + 1] = { icon = "skip", title = T("Tile_logo"), gain = T("Gain_logo"), on = on, restart = true,
                 fn = CookieSlicerWindow.onLogo, arg = not on, tip = { title = T("Sm_logo"), body = T("Sm_logoNote") } }
         end
+        if CS.helperHas(CS.JOIN_HELPER_MIN) and pc.join_fast ~= nil then
+            local on = tostring(pc.join_fast) ~= "0"
+            if CS.joinAsked ~= nil and CS.joinAskedT and getTimestampMs() - CS.joinAskedT < 6000 then on = CS.joinAsked == 1 end
+            out[#out + 1] = { icon = "bolt", title = T("Tile_join"), gain = T("Gain_join"), on = on,
+                fn = CookieSlicerWindow.onJoinFast, arg = not on, tip = { title = T("Sm_join"), body = T("Sm_joinNote") } }
+        end
     end
     for _, item in ipairs(CS.TUNE) do
         local good = CS.tuneIsGood(item)
@@ -1447,6 +1457,17 @@ function CookieSlicerWindow:boostRows(x, y, w)
         y = self:optRow(x, y, w, { icon = "skip", title = T("Sm_logo"), desc = T("Sm_logoD"), when = T("W_restart"), whenWarn = true,
             tip = { title = T("Sm_logo"), body = T("Sm_logoNote"), yours = said },
             on = nextOn2, fn = CookieSlicerWindow.onLogo, arg = not nextOn2 })
+    end
+    -- faster join (helper 1.8.0)
+    if CS.helperHas(CS.JOIN_HELPER_MIN) and pc.join_fast ~= nil then
+        local on = tostring(pc.join_fast) ~= "0"
+        if CS.joinAsked ~= nil and CS.joinAskedT and getTimestampMs() - CS.joinAskedT < 6000 then on = CS.joinAsked == 1 end
+        local said
+        local j = CS.lastJoin and CS.lastJoin()
+        if j then said = T("Hl_join", CS.minSec(j.total), T("Stage_" .. j.slowest), CS.minSec(j.slowestS)) end
+        y = self:optRow(x, y, w, { icon = "bolt", title = T("Sm_join"), desc = T("Sm_joinD"),
+            tip = { title = T("Sm_join"), body = T("Sm_joinNote"), yours = said },
+            on = on, fn = CookieSlicerWindow.onJoinFast, arg = not on })
     end
     return y
 end

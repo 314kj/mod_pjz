@@ -72,13 +72,23 @@ public final class LoadHook {
         }
         if (blocks.isEmpty()) {
             if (unexpected || kicked) blocks.add(block("unknown", ""));
-            else if (slow) blocks.add(block("slow", ""));
+            else if (slow) blocks.add(block("slow", slowDetail(now)));
             else return;
         }
         int sw = core.getScreenWidth(), sh = core.getScreenHeight();
         // under the game's own red message when there is one, else at the top
         int y = (unexpected || kicked) ? sh / 2 + 70 : 40;
         box(blocks, sw, sh, y);
+    }
+
+    /** "loading the world, 4 min" - which part of the join has been running, and for how long */
+    static String slowDetail(long now) {
+        String stage = JoinTimer.stage();
+        if (stage.isEmpty()) return "";
+        String name = textOrNull("Stage_" + stage);
+        if (name == null || name.isEmpty()) return "";
+        long min = Math.max(0, now - JoinTimer.stageSince()) / 60_000;
+        return min >= 1 ? name + ", " + min + " min" : name;
     }
 
     static boolean unexpectedError() {
@@ -188,6 +198,13 @@ public final class LoadHook {
         EN.put("Fix_slow", "Loading is taking longer than usual");
         EN.put("Fix_slow_1", "The first join after mod updates can take 3-5 minutes");
         EN.put("Fix_slow_2", "Over 10 minutes: close the game and join again");
+        EN.put("Stage_steam", "asking Steam about the server's mods");
+        EN.put("Stage_workshop", "Steam is downloading mods");
+        EN.put("Stage_scripts", "reading the mods' items");
+        EN.put("Stage_files", "checking the mods' files");
+        EN.put("Stage_lua", "starting the mods");
+        EN.put("Stage_world", "loading the world");
+        EN.put("Stage_assets", "loading pictures and models");
         EN.put("Fix_ram", "Not enough memory (RAM) for the game");
         EN.put("Fix_ram_1", "Close the game, run CookieSlicer-Setup and press 1 (sets the game RAM for your PC)");
         EN.put("Fix_ram_2", "Close other programs that use a lot of RAM (browser, recording)");

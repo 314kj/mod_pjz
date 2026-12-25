@@ -121,7 +121,7 @@ end
 local CS = CookieSlicer
 
 local function helper(more)
-    local pc = { fresh = true, present = true, helper = "1.7.0", heap_live_mb = "3300", heap_used_mb = "3600", heap_max_mb = "6144",
+    local pc = { fresh = true, present = true, helper = "1.8.0", join_fast = "1", heap_live_mb = "3300", heap_used_mb = "3600", heap_max_mb = "6144",
         heap_committed_mb = "4600", heap_recommend_mb = "6144", heap_safe_mb = "10240", heap_peak_mb = "3900", soft_max_mb = "5000",
         ram_free_mb = "6250", ram_total_mb = "16300", cpu_total = "41", main_thread = "63",
         speed_classes = "3", speed_now = "1", speed_next = "1", speed_ev_fast = "97", speed_ev_searched = "100", speed_err_cut = "1204",

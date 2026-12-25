@@ -49,6 +49,7 @@ end
 
 -- the memory cleaner for the next game start (helper 1.7.0; gc.txt): G1, or the game's own
 CS.GC_HELPER_MIN = "1.7.0"
+CS.JOIN_HELPER_MIN = "1.8.0"
 function CS.requestGc(g1)
     CS.request({ gc = g1 and "g1" or "default" })
     CS.gcAsked = g1 and 1 or 0
@@ -139,7 +140,39 @@ function CS.healthLines()
         if CS.gcAsked ~= nil and CS.gcAskedT and getTimestampMs() - CS.gcAskedT < 6000 then gc = CS.gcAsked == 1 end
         if gc ~= (now == "G1") then add("mint", T("Hl_gcNext"), true) end
     end
+    -- joining a server (helper 1.8.0): how long the last join took and where the time went
+    if CS.helperHas(CS.JOIN_HELPER_MIN) then
+        local j = CS.lastJoin()
+        if j then
+            add("soft", T("Hl_join", CS.minSec(j.total), T("Stage_" .. j.slowest), CS.minSec(j.slowestS)))
+            if j.items > 0 then add("dim", T("Hl_joinItems", tostring(j.items), CS.minSec(j.workshop))) end
+        end
+        if tostring(pc.join_fast) == "0" then add("dim", T("Hl_joinOff")) end
+    end
     return out, keep, gc
+end
+
+-- "3:42" from seconds
+function CS.minSec(s)
+    s = math.floor(tonumber(s) or 0)
+    return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+
+-- the last finished join, from the helper's report (Zomboid/Lua/CookieSlicer_join.txt), or nil
+function CS.lastJoin()
+    local j = CS.readKV("CookieSlicer_join.txt")
+    if not j or not tonumber(j.total_s) then return nil end
+    local slowest = tostring(j.slowest or "")
+    if not tonumber(j[slowest .. "_s"]) then return nil end
+    return { total = tonumber(j.total_s), slowest = slowest, slowestS = tonumber(j[slowest .. "_s"]),
+        items = tonumber(j.items) or 0, workshop = tonumber(j.workshop_s) or 0, warm = tostring(j.warm or "") }
+end
+
+-- faster join on / off (helper 1.8.0; join.txt): Workshop items together now, mod files read ahead from the next start
+function CS.requestJoin(on)
+    CS.request({ join = on and 1 or 0 })
+    CS.joinAsked = on and 1 or 0
+    CS.joinAskedT = getTimestampMs()
 end
 
 -- skip the logos at the next game start, or show them (helper 1.7.0; logo.txt)
@@ -229,5 +262,16 @@ function CS.healthItems()
     if CS.helperHas(CS.GC_HELPER_MIN) and tostring(pc.gc_start_note) == "failed" then
         add("gc", "warn", T("Hl_gcFailed"))
     end
+    -- joining a server (helper 1.8.0)
+    if CS.helperHas(CS.JOIN_HELPER_MIN) then
+        local jn = CS.lastJoin()
+        if jn then
+            local sub = {}
+            if jn.items > 0 then sub[#sub + 1] = T("Hl_joinItems", tostring(jn.items), CS.minSec(jn.workshop)) end
+            if tostring(pc.join_fast) == "0" then sub[#sub + 1] = T("Hl_joinOff") end
+            add("join", "info", T("Hl_join", CS.minSec(jn.total), T("Stage_" .. jn.slowest), CS.minSec(jn.slowestS)), sub)
+        end
+    end
+
     return out, keep, gc
 end

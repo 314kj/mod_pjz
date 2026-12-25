@@ -238,3 +238,38 @@ check(click(w, W.onSpeed, false) and string.find(FILES["CookieSlicer_request.txt
 check(io == nil or texes >= 20, "U48 the tabs, numbers and tiles have their pictures (" .. texes .. " drawn)")
 for _, page in ipairs({ "smooth", "ram", "check", "about", "shader" }) do draw(w, page) end
 check(#MISSING_TEX == 0, "U49 every picture the window asks for is in the mod" .. (#MISSING_TEX > 0 and (": " .. table.concat(MISSING_TEX, ", ")) or ""))
+
+-- faster join (helper 1.8.0)
+w = open("fine")
+CS.pc.helper = "1.7.0"
+CS.pc.join_fast = nil
+draw(w, "smooth")
+check(hitOf(w, W.onJoinFast, false) == nil and hitOf(w, W.onJoinFast, true) == nil, "U50 an older helper: no 'Faster join' row")
+CS.pc.helper = "1.8.0"
+CS.pc.join_fast = "1"
+FILES = {}
+FILES["CookieSlicer_join.txt"] = "t=1\ntotal_s=223\nsteam_s=0\nworkshop_s=41\nscripts_s=30\nfiles_s=80\nlua_s=49\nworld_s=50\nassets_s=14\nslowest=files\nitems=2\nwarm=done\n"
+draw(w, "smooth")
+check(click(w, W.onJoinFast, false) and string.find(FILES["CookieSlicer_request.txt"] or "", "join=0", 1, true) ~= nil,
+    "U51 helper 1.8.0: 'Faster join' is a switch (off asks the helper)")
+local j = CS.lastJoin()
+check(j ~= nil and j.total == 223 and j.slowest == "files" and j.slowestS == 80 and j.items == 2 and CS.minSec(223) == "3:43",
+    "U52 the last join is read from the helper's report (3:43, longest part: checking the mods' files)")
+local items = CS.healthItems()
+local said, saidItems = false, false
+for _, it in ipairs(items) do
+    if it.id == "join" then
+        if string.find(it.title, "3:43", 1, true) and string.find(it.title, "1:20", 1, true) and it.level == "info" then said = true end
+        for _, s in ipairs(it.sub) do if string.find(s, "0:41", 1, true) then saidItems = true end end
+    end
+end
+check(said and saidItems, "U53 the Check list says how long the last join took, the longest part, and Steam's downloads")
+FILES["CookieSlicer_join.txt"] = "total_s=abc\n"
+check(CS.lastJoin() == nil, "U54 a broken report is ignored")
+FILES["CookieSlicer_join.txt"] = nil
+CS.joinAsked = nil -- the click above is long ago
+draw(w, "ov")
+check(hitOf(w, W.onJoinFast, false) ~= nil, "U55 Overview has the 'Faster join' tile")
+CS.pc.join_fast = "0"
+draw(w, "ov")
+check(hitOf(w, W.onJoinFast, true) ~= nil, "U56 switched off: the tile offers to switch it on")
