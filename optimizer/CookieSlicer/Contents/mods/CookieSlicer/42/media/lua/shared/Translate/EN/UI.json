@@ -626,5 +626,20 @@
     "UI_CookieSlicer_Hv_none": "none",
     "UI_CookieSlicer_Hv_same": "same",
     "UI_CookieSlicer_Hv_cpMe": "Cookie Slicer %1: my PC, %2 min measured, FPS %3",
-    "UI_CookieSlicer_Hv_cpSrv": "Cookie Slicer %1: server, %2 min measured, %3 rounds per second"
+    "UI_CookieSlicer_Hv_cpSrv": "Cookie Slicer %1: server, %2 min measured, %3 rounds per second",
+    "UI_CookieSlicer_Sm_join": "Faster join",
+    "UI_CookieSlicer_Sm_joinD": "Less waiting when you join the server",
+    "UI_CookieSlicer_Sm_joinNote": "Steam fetches the server's mods several at a time instead of one after another, and the mods' files are read while you are still at the main menu. The game you get is the same",
+    "UI_CookieSlicer_Tile_join": "Faster join",
+    "UI_CookieSlicer_Gain_join": "less waiting",
+    "UI_CookieSlicer_Hl_join": "Last join: %1 min. Longest part: %2 (%3).",
+    "UI_CookieSlicer_Hl_joinItems": "Steam fetched %1 mods in that join (%2).",
+    "UI_CookieSlicer_Hl_joinOff": "Faster join: off (the game's own way).",
+    "UI_CookieSlicer_Stage_steam": "asking Steam about the server's mods",
+    "UI_CookieSlicer_Stage_workshop": "Steam is downloading mods",
+    "UI_CookieSlicer_Stage_scripts": "reading the mods' items",
+    "UI_CookieSlicer_Stage_files": "checking the mods' files",
+    "UI_CookieSlicer_Stage_lua": "starting the mods",
+    "UI_CookieSlicer_Stage_world": "loading the world",
+    "UI_CookieSlicer_Stage_assets": "loading pictures and models"
 }

@@ -626,5 +626,20 @@
     "UI_CookieSlicer_Hv_none": "ไม่มี",
     "UI_CookieSlicer_Hv_same": "เท่าเดิม",
     "UI_CookieSlicer_Hv_cpMe": "Cookie Slicer %1: เครื่องฉัน วัด %2 นาที FPS %3",
-    "UI_CookieSlicer_Hv_cpSrv": "Cookie Slicer %1: เซิฟ วัด %2 นาที %3 รอบต่อวินาที"
+    "UI_CookieSlicer_Hv_cpSrv": "Cookie Slicer %1: เซิฟ วัด %2 นาที %3 รอบต่อวินาที",
+    "UI_CookieSlicer_Sm_join": "เข้าเซิฟไวขึ้น",
+    "UI_CookieSlicer_Sm_joinD": "รอน้อยลงตอนกดเข้าเซิฟ",
+    "UI_CookieSlicer_Sm_joinNote": "ให้ Steam โหลดม็อดของเซิฟทีละหลายตัวแทนทีละตัว และอ่านไฟล์ม็อดรอไว้ตั้งแต่คุณยังอยู่หน้าเมนู ตัวเกมที่ได้เหมือนเดิม",
+    "UI_CookieSlicer_Tile_join": "เข้าเซิฟไว",
+    "UI_CookieSlicer_Gain_join": "รอน้อยลง",
+    "UI_CookieSlicer_Hl_join": "เข้าเซิฟรอบล่าสุด: %1 นาที ช่วงที่นานสุด: %2 (%3)",
+    "UI_CookieSlicer_Hl_joinItems": "รอบนั้น Steam โหลดม็อด %1 ตัว (%2)",
+    "UI_CookieSlicer_Hl_joinOff": "เข้าเซิฟไวขึ้น: ปิดอยู่ (ใช้วิธีของเกมเอง)",
+    "UI_CookieSlicer_Stage_steam": "ถาม Steam เรื่องม็อดของเซิฟ",
+    "UI_CookieSlicer_Stage_workshop": "Steam กำลังโหลดม็อด",
+    "UI_CookieSlicer_Stage_scripts": "อ่านรายการของในม็อด",
+    "UI_CookieSlicer_Stage_files": "ตรวจไฟล์ม็อด",
+    "UI_CookieSlicer_Stage_lua": "เริ่มการทำงานของม็อด",
+    "UI_CookieSlicer_Stage_world": "โหลดโลก",
+    "UI_CookieSlicer_Stage_assets": "โหลดรูปและโมเดล"
 }

@@ -56,7 +56,7 @@ import java.util.Map;
  * Copyright (c) AKA / Cookie Cheetah. All rights reserved.
  */
 public final class Helper implements Runnable {
-    public static final String VERSION = "1.7.0";
+    public static final String VERSION = "1.8.0";
     static final long MB = 1024L * 1024L;
     static final String PC_FILE = "CookieSlicer_pc.txt";
     static final String REQUEST_FILE = "CookieSlicer_request.txt";
@@ -177,6 +177,18 @@ public final class Helper implements Runnable {
                 } catch (Throwable t) {
                     System.out.println("[CookieSlicerHelper] room fix off (the game runs as usual): " + t);
                 }
+            }
+            // joining a server (1.8.0): Workshop items together, the last server's mod files read ahead
+            try {
+                boolean fast = savedJoin(state);
+                JoinHooks.want = fast;
+                Warm.want = fast;
+                if (inst != null && !Others.aside("join")) inst.addTransformer(new JoinPatcher(), false);
+                else JoinHooks.aside = true;
+                JoinTimer.start(lua);
+                Warm.start(state);
+            } catch (Throwable t) {
+                System.out.println("[CookieSlicerHelper] faster join off (the game runs as usual): " + t);
             }
             try {
                 ConsoleWatch.start(cache, lua);
@@ -330,6 +342,10 @@ public final class Helper implements Runnable {
         }
         m.putAll(jsonInfo);
         m.put("load_box", Integer.toString(LoadPatcher.hooked));
+        m.put("join_hook", Integer.toString(JoinPatcher.hooked));
+        m.put("join_fast", JoinHooks.want ? "1" : "0");
+        m.put("join_warm", Warm.state);
+        m.put("join_warm_files", Integer.toString(Warm.files.get()));
         // speed-ups (1.3.0): on now / at the next start, what they did since the game started
         m.put("speed_now", speedPatching && SpeedHooks.want ? "1" : "0");
         m.put("speed_next", savedSpeed(stateDir) ? "1" : "0");
@@ -549,6 +565,8 @@ public final class Helper implements Runnable {
         if (gcr != null && !gcr.isEmpty()) GcChoice.set(gcr, stateDir);
         String lg = r.get("logo");
         if (lg != null && !lg.isEmpty()) setLogo(!"0".equals(lg.trim()));
+        String jn = r.get("join");
+        if (jn != null && !jn.isEmpty()) setJoin(!"0".equals(jn.trim()));
         String sw = r.get("stall");
         if (sw != null && !sw.isEmpty()) setStall(!"0".equals(sw.trim()));
         long rec = parse(r.get("record"), -1);
@@ -626,6 +644,30 @@ public final class Helper implements Runnable {
         if (stateDir == null) return;
         try {
             Files.write(new File(stateDir, LogoHook.SWITCH_FILE).toPath(), ("logo=" + (on ? 1 : 0) + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
+            // on/off still holds for this game
+        }
+    }
+
+    // ================================================================ faster join (1.8.0)
+
+    static final String JOIN_FILE = "join.txt";
+
+    /** join.txt next to the jar: "fast=0" = the game's own way; no file = on */
+    static boolean savedJoin(File stateDir) {
+        if (stateDir == null) return true;
+        File f = new File(stateDir, JOIN_FILE);
+        return !(f.isFile() && "0".equals(read(f).get("fast")));
+    }
+
+    /** on/off now (Workshop items together) and for the next start (reading ahead) */
+    void setJoin(boolean on) {
+        JoinHooks.want = on;
+        Warm.want = on;
+        if (!on) Warm.stop();
+        if (stateDir == null) return;
+        try {
+            Files.write(new File(stateDir, JOIN_FILE).toPath(), ("fast=" + (on ? 1 : 0) + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException ignored) {
             // on/off still holds for this game
         }

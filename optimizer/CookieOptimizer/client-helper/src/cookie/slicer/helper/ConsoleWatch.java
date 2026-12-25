@@ -145,6 +145,12 @@ final class ConsoleWatch implements Runnable {
     }
 
     static void line(String line, long now) {
+        if (!line.contains("[CookieSlicer")) {
+            String before = JoinTimer.stage();
+            JoinTimer.line(line, now);
+            Warm.line(line);
+            if (!before.equals(JoinTimer.stage())) dirty = true; // the diag file says which part the join is in
+        }
         if (line.contains("CookieSlicer")) return; // our own lines
         if (NEW_ATTEMPT.matcher(line).find()) {
             synchronized (problems) {
@@ -221,6 +227,12 @@ final class ConsoleWatch implements Runnable {
             m.put("p" + i, p.code + "|" + p.count + "|" + p.last + "|" + p.detail.replace('|', '/').replace('\n', ' '));
         }
         m.put("n", Integer.toString(i));
+        // where a running join is (1.8.0): kept in the "last time" file when the game is closed mid-join
+        String stage = JoinTimer.stage();
+        if (!stage.isEmpty()) {
+            m.put("stage", stage);
+            m.put("stage_t", Long.toString(JoinTimer.stageSince()));
+        }
         Helper.write(f, m);
     }
 

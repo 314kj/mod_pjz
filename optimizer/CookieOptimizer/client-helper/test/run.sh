@@ -17,6 +17,7 @@
 #               real classes: the fields it reads exist, a mod's Lua hanging on the real Lua thread
 #               is named with file and line
 #   BootTest    1.7.0 logo skip (also on the real TISLogoState with PZ_JAR) and the memory-cleaner choice
+#   FastJoinTest / RealJoinTest  1.8.0 faster join (see below)
 #   RoomTest    1.5.0 room fix: the place in the real IsoLightSwitch (with PZ_JAR)
 #   RealRoomTest  1.5.0 the patched IsoLightSwitch passes Java 25's bytecode check; chunkLoaded on a real
 #               chunk whose square points at a cleared room: the game's code throws, the patched one
@@ -27,7 +28,7 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf build/test && mkdir -p build/test/out
-javac --release 21 -encoding UTF-8 -cp "$PZ_COMPILE_JAR" -d build/test $(find src -name '*.java') test/HelperTest.java test/ShaderTest.java test/JoinTest.java test/RamTest.java test/RecTest.java test/SpeedPatchWrite.java test/SmoothTest.java test/RoomTest.java test/StallTest.java test/BootTest.java
+javac --release 21 -encoding UTF-8 -cp "$PZ_COMPILE_JAR" -d build/test $(find src -name '*.java') test/HelperTest.java test/ShaderTest.java test/JoinTest.java test/RamTest.java test/RecTest.java test/SpeedPatchWrite.java test/SmoothTest.java test/RoomTest.java test/StallTest.java test/BootTest.java test/FastJoinTest.java
 java -cp build/test cookie.slicer.helper.HelperTest build/test/out
 java -cp build/test cookie.slicer.helper.RecTest build/test/out
 if [ -z "$PZ_JAR" ] || [ -z "$JAVA25" ] || [ -z "$PZ_STDLIB" ]; then
@@ -53,6 +54,17 @@ if [ -n "$PZ_JAR" ] && [ -n "$JAVA25" ]; then
 fi
 if [ -n "$PZ_JAR" ] && [ -n "$JAVA25" ]; then
   "$JAVA25" --enable-native-access=ALL-UNNAMED -cp "$PZ_JAR:build/test" cookie.slicer.helper.JoinTest build/test/out "$PZ_JAR" "${CONSOLE_TXT:-}"
+fi
+# 1.8.0 faster join: the timer, the read-ahead, the patch place in the real ConnectToServerState; then the
+# game's real Workshop item code with a stand-in for Steam (test/real/zombie/core/znet/SteamWorkshop.java).
+# JOIN_LOGS: optional real DebugLog files of joins (space separated)
+if [ -n "$PZ_JAR" ] && [ -n "$JAVA25" ]; then
+  "$JAVA25" -cp "build/test:build/smooth/pz.jar" cookie.slicer.helper.FastJoinTest build/test/out build/smooth/pz.jar ${JOIN_LOGS:-}
+  rm -rf build/join && mkdir -p build/join/drive
+  javac --release 21 -nowarn -encoding UTF-8 -cp "$PZ_COMPILE_JAR:build/test" -d build/join/drive test/real/zombie/core/znet/SteamWorkshop.java test/real/zombie/gameStates/JoinDrive.java test/real/RealJoinTest.java
+  "$JAVA25" -cp "build/join/drive:build/test:build/smooth/pz.jar" cookie.slicer.helper.RealJoinTest
+else
+  java -cp build/test cookie.slicer.helper.FastJoinTest build/test/out
 fi
 if [ -n "$JAVA25" ]; then
   "$JAVA25" -XX:+UseZGC -XX:+IgnoreUnrecognizedVMOptions -XX:+UseCompactObjectHeaders -XX:+UseStringDeduplication \
